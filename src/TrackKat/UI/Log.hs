@@ -7,8 +7,11 @@ module TrackKat.UI.Log (
     Mark,
     start,
     since,
+    lastLine,
     logMax,
 ) where
+
+import Data.Maybe (listToMaybe)
 
 -- | The latest lines logged, about 'logMax' characters of them, and how
 -- many came before them.
@@ -61,3 +64,7 @@ since (Mark seen) b =
     ( drop (seen - bookDropped b) (bookOldest b ++ reverse (bookNewest b))
     , Mark (bookDropped b + bookKept b)
     )
+
+-- | The last line of some written, unless all are blank.
+lastLine :: [String] -> Maybe String
+lastLine = listToMaybe . dropWhile null . reverse . concatMap lines

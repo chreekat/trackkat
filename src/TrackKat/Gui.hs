@@ -51,7 +51,9 @@ import Control.Monad (forM_, void, when)
 import Data.Bifunctor (first)
 import Data.Bits (shiftL, shiftR, testBit, (.&.), (.|.))
 import Data.Either (isRight)
+import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
+import Data.Ord (Down (..))
 import Foreign.C.String (CWString, peekCWString, withCWString)
 import Foreign.C.Types (CFloat (..), CInt (..), CUInt (..))
 import Foreign.Marshal.Array (allocaArray, withArray, withArrayLen)
@@ -75,6 +77,7 @@ import TrackKat.Gui.Curve (registerCurve)
 import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
 import TrackKat.Gui.Live (registerLive)
 import TrackKat.Gui.Log (makeLog)
+import TrackKat.Gui.LogLine (makeLogLine)
 import TrackKat.Gui.Masthead (registerMasthead)
 import TrackKat.Gui.Settings (newSettings, pushSetting, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
@@ -158,17 +161,20 @@ withGui HaskellWindow w work = do
         tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
         -- See Note [The groups cbits/gui.c leaves out].
         withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts (groupBits [minBound ..])
-        makeGroupOf AidsGroup (makeAids kit guiLog settings window)
-        makeGroupOf BottomRowGroup (makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
+        groups <-
+            mapM
+                (\(g, make) -> (,) g <$> (make >>= orFail))
+                [ (AidsGroup, makeAids kit guiLog settings window)
+                , (LogLineGroup, makeLogLine kit guiLog logWindow window)
+                , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
+                ]
+        placeGroups groups
         showPushes settings
         startTray tray
         case w of
             WindowShown -> raiseWindow window
             WindowHidden -> pure ()
     orFail = either (throwIO . Failed) pure
-    makeGroupOf g make = do
-        made <- make >>= orFail
-        c_group_after (groupNumber g) >>= placeAfter made
     messageLoop msg =
         getMessage msg Nothing >>= \more -> when more $ do
             handled <- c_dialog_message msg
@@ -181,12 +187,19 @@ withGui HaskellWindow w work = do
 -- time. hts_gui_build is told, as bits, which it leaves out, and each is
 -- made here after it, then put where Tab reaches it among cbits/gui.c's
 -- controls, after the one hts_gui_group_after names: where cbits/gui.c
--- would have made it.
+-- would have made it ('placeGroups').
 
--- | A group of the window's controls made here, as cbits/gui.c numbers
--- them.
-data Group = BottomRowGroup | AidsGroup
-    deriving (Enum, Bounded)
+-- | A group of the window's controls made here, in the order cbits/gui.c
+-- comes to them, and numbered as it.
+data Group = AidsGroup | LogLineGroup | BottomRowGroup
+    deriving (Enum, Bounded, Ord, Eq)
+
+-- | Put groups where Tab reaches them among cbits/gui.c's controls. The
+-- last are placed first, so that groups following the same control keep
+-- their order after it.
+placeGroups :: [(Group, HWND)] -> IO ()
+placeGroups groups =
+    forM_ (sortOn (Down . fst) groups) $ \(g, made) -> c_group_after (groupNumber g) >>= placeAfter made
 
 groupNumber :: Group -> CInt
 groupNumber = fromIntegral . fromEnum

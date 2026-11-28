@@ -56,6 +56,8 @@ module TrackKat.Gui.Win32 (
     bstChecked,
     ssNotify,
     ssEtchedHorz,
+    ssEtchedFrame,
+    ssEndEllipsis,
 
     -- * Trackbars
     trackbarClass,
@@ -297,7 +299,9 @@ bmSetCheck = #{const BM_SETCHECK}
 bstChecked :: WPARAM
 bstChecked = #{const BST_CHECKED}
 
-ssNotify, ssEtchedHorz :: DWORD
+ssNotify, ssEtchedHorz, ssEtchedFrame, ssEndEllipsis :: DWORD
+ssEtchedFrame = #{const SS_ETCHEDFRAME}
+ssEndEllipsis = #{const SS_ENDELLIPSIS}
 ssNotify = #{const SS_NOTIFY}
 ssEtchedHorz = #{const SS_ETCHEDHORZ}
 

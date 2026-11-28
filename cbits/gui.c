@@ -2668,10 +2668,10 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
     return g;
 }
 
-/* The groups of controls TrackKat.Gui makes instead, numbered as
- * hts_gui_build's skip bits. See Note [The groups cbits/gui.c leaves out] in
- * TrackKat.Gui. */
-enum { GROUP_BOTTOM_ROW, GROUP_AIDS, GROUPS };
+/* The groups of controls TrackKat.Gui makes instead, in the order
+ * build_window comes to them, numbered as hts_gui_build's skip bits. See
+ * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
+enum { GROUP_AIDS, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2859,14 +2859,16 @@ static void build_window(unsigned skip)
     lift_cover(0);
 
     /* The log: its latest line, and the rest in a window of its own. */
-    tip(control(L"STATIC", L"Log", SS_LEFT, 20, LOG_Y + 10, 30, 18, 0), L"The log: what trackkat reports");
-    log_line = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 54, LOG_Y + 10, 450, 18, 0),
-                   L"The latest line of the log; Open log shows the rest");
-    SendMessageW(log_line, WM_SETFONT, (WPARAM)mono_font, FALSE);
-    tip(control(L"BUTTON", L"Copy log", WS_TABSTOP | BS_PUSHBUTTON, 512, LOG_Y + 6, 90, 24, ID_COPY_LOG),
-        L"Copy the whole log, to paste into a bug report");
-    tip(control(L"BUTTON", L"Open log", WS_TABSTOP | BS_PUSHBUTTON, 610, LOG_Y + 6, 90, 24, ID_OPEN_LOG),
-        L"Open the log, all that trackkat reports, in a window of its own");
+    if (!left_out(skip, GROUP_LOG_LINE)) {
+        tip(control(L"STATIC", L"Log", SS_LEFT, 20, LOG_Y + 10, 30, 18, 0), L"The log: what trackkat reports");
+        log_line = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 54, LOG_Y + 10, 450, 18, 0),
+                       L"The latest line of the log; Open log shows the rest");
+        SendMessageW(log_line, WM_SETFONT, (WPARAM)mono_font, FALSE);
+        tip(control(L"BUTTON", L"Copy log", WS_TABSTOP | BS_PUSHBUTTON, 512, LOG_Y + 6, 90, 24, ID_COPY_LOG),
+            L"Copy the whole log, to paste into a bug report");
+        tip(control(L"BUTTON", L"Open log", WS_TABSTOP | BS_PUSHBUTTON, 610, LOG_Y + 6, 90, 24, ID_OPEN_LOG),
+            L"Open the log, all that trackkat reports, in a window of its own");
+    }
 
     /* How trackkat runs, and the way out. */
     if (!left_out(skip, GROUP_BOTTOM_ROW)) {
@@ -2895,7 +2897,8 @@ static void build_window(unsigned skip)
     tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
     place_bindings_tip();
     group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
-    control(L"STATIC", L"", SS_ETCHEDFRAME, 10, LOG_Y, 700, 36, 0);
+    if (!(skip >> GROUP_LOG_LINE & 1))
+        control(L"STATIC", L"", SS_ETCHEDFRAME, 10, LOG_Y, 700, 36, 0);
 }
 
 /* ---- The settings file ---------------------------------------------------- */

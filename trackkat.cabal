@@ -118,6 +118,7 @@ library
       TrackKat.Gui.Kit
       TrackKat.Gui.Live
       TrackKat.Gui.Log
+      TrackKat.Gui.LogLine
       TrackKat.Gui.Masthead
       TrackKat.Gui.Paint
       TrackKat.Gui.Settings

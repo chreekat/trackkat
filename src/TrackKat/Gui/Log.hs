@@ -1,9 +1,9 @@
 {-# LANGUAGE LambdaCase #-}
 
 -- | The log's own window, with window = haskell: the whole log, and
--- trackkat's version, to copy into a bug report. cbits/gui.c's Open log
--- shows it.
-module TrackKat.Gui.Log (makeLog) where
+-- trackkat's version, to copy into a bug report. The window's log line
+-- ("TrackKat.Gui.LogLine") opens it.
+module TrackKat.Gui.Log (makeLog, copyWholeLog) where
 
 import Control.Monad (unless, void)
 import Data.Bits (shiftR, (.&.), (.|.))
@@ -92,8 +92,11 @@ logProc kit parts mark white w msg wp lp
     withParts act = readIORef parts >>= mapM_ act
     low x = x .&. 0xFFFF :: WPARAM
 
--- | The main window's Copy log asks the log window for it, as WM_APP_COPY_LOG
--- in cbits/gui.c.
+-- | Have a log window copy the whole log to the clipboard.
+copyWholeLog :: HWND -> IO ()
+copyWholeLog w = void (send w wmAppCopyLog 0 0)
+
+-- | Asking for 'copyWholeLog', as WM_APP_COPY_LOG in cbits/gui.c.
 wmAppCopyLog :: WindowMessage
 wmAppCopyLog = wM_APP + 6
 
