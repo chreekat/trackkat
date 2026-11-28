@@ -11,6 +11,9 @@ module TrackKat.Gui.Calls (
     setScrollRange,
     setScrollPos,
     raiseWindow,
+    placeAfter,
+    setText,
+    enableWindow,
     pointerParam,
 ) where
 
@@ -21,7 +24,7 @@ import Foreign.C.Types (CInt (..), CIntPtr (..))
 import Foreign.Ptr (Ptr, nullPtr, ptrToWordPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HMENU, HWND)
 import Graphics.Win32.Message (WindowMessage)
-import Graphics.Win32.Window (sWP_NOACTIVATE, sWP_NOMOVE, sWP_NOZORDER, sW_RESTORE, sW_SHOW)
+import Graphics.Win32.Window (sWP_NOACTIVATE, sWP_NOMOVE, sWP_NOSIZE, sWP_NOZORDER, sW_RESTORE, sW_SHOW)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Types (BOOL, DWORD, HINSTANCE, LPARAM, LPCTSTR, LPVOID, LRESULT, UINT, WPARAM)
 
@@ -38,6 +41,8 @@ foreign import ccall safe "windows.h ScrollWindowEx"
 foreign import ccall safe "windows.h SetScrollInfo" c_SetScrollInfo :: HWND -> CInt -> Ptr () -> BOOL -> IO CInt
 foreign import ccall safe "windows.h SetScrollPos" c_SetScrollPos :: HWND -> CInt -> CInt -> BOOL -> IO CInt
 foreign import ccall safe "windows.h SetForegroundWindow" c_SetForegroundWindow :: HWND -> IO BOOL
+foreign import ccall safe "windows.h SetWindowTextW" c_SetWindowText :: HWND -> LPCTSTR -> IO BOOL
+foreign import ccall safe "windows.h EnableWindow" c_EnableWindow :: HWND -> BOOL -> IO BOOL
 
 -- | A window of an extended style, class, text and style, at x, y, w, h,
 -- with a parent or owner (or none) and a child's ID; null if it couldn't be
@@ -86,6 +91,17 @@ raiseWindow wnd = do
     void (c_SetForegroundWindow wnd)
 
 foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
+
+-- | Put a window just behind another of its siblings, and so after it in
+-- Tab order.
+placeAfter :: HWND -> HWND -> IO ()
+placeAfter wnd sibling = void (c_SetWindowPos wnd sibling 0 0 0 0 (sWP_NOMOVE .|. sWP_NOSIZE .|. sWP_NOACTIVATE))
+
+setText :: HWND -> String -> IO ()
+setText wnd text = withCWString text (void . c_SetWindowText wnd)
+
+enableWindow :: HWND -> Bool -> IO ()
+enableWindow wnd on = void (c_EnableWindow wnd on)
 
 -- | A pointer as a message's WPARAM or LPARAM.
 pointerParam :: (Num n) => Ptr a -> n

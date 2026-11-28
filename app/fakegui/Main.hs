@@ -47,6 +47,8 @@ settings =
     , ("y", "1:4")
     , ("z", "1:2.5")
     , ("lean", "view")
+    , ("ignore lights", "off")
+    , ("tracker", "old")
     , ("npclient", "trackkat")
     , ("startup", "off")
     , ("updates", "on")

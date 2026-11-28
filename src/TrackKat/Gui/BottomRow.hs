@@ -9,7 +9,7 @@ import Graphics.Win32.Message (wM_COMMAND, wM_CREATE)
 import Graphics.Win32.Window (WindowClosure, defWindowProc, wS_TABSTOP)
 import System.Win32.Types (WPARAM)
 
-import TrackKat.Gui.Controls (Switch (..), control, makeSwitch)
+import TrackKat.Gui.Controls (Switch (..), control, makeSwitch, switchField)
 import TrackKat.Gui.Kit (Kit)
 import TrackKat.Gui.Paint (Font (..), makeGroup)
 import TrackKat.Gui.Settings
@@ -61,7 +61,8 @@ build kit settings w = do
     tips <- makeTips kit w
     let make cls text style rect ident = control kit w cls text style rect (fromIntegral ident) UiFont
     _ <- make "STATIC" "" ssEtchedHorz (0, 0, contentWidth, 2) (0 :: Int)
-    mapM_ (makeSwitch kit w tips settings) switches
+    mapM_ (makeSwitch kit w tips) switches
+    mapM_ (addField settings . switchField w) switches
     edit <- make "BUTTON" "Edit settings file" (wS_TABSTOP .|. bS_PUSHBUTTON) (440, 10, 130, 26) editId
     tip tips edit "Open trackkat.conf in a text editor; trackkat applies it each time it is saved"
     quitButton <- make "BUTTON" "Quit trackkat" (wS_TABSTOP .|. bS_PUSHBUTTON) (590, 10, 116, 26) quitId

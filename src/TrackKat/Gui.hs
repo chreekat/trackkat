@@ -49,7 +49,7 @@ import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (Exception, bracket, finally, throwIO, try)
 import Control.Monad (forM_, void, when)
 import Data.Bifunctor (first)
-import Data.Bits (shiftL, shiftR, testBit, (.&.))
+import Data.Bits (shiftL, shiftR, testBit, (.&.), (.|.))
 import Data.Either (isRight)
 import Data.Maybe (fromMaybe)
 import Foreign.C.String (CWString, peekCWString, withCWString)
@@ -68,8 +68,9 @@ import TrackKat.Config (KeyOrButton, WhichWindow (..), keyFromCodes, renderKeyOr
 import TrackKat.Controls (Hotkey (..))
 import TrackKat.Display
 import TrackKat.Frame (Blob (..))
+import TrackKat.Gui.Aids (makeAids)
 import TrackKat.Gui.BottomRow (makeBottomRow)
-import TrackKat.Gui.Calls (raiseWindow)
+import TrackKat.Gui.Calls (placeAfter, raiseWindow)
 import TrackKat.Gui.Curve (registerCurve)
 import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
 import TrackKat.Gui.Live (registerLive)
@@ -89,6 +90,7 @@ import TrackKat.UI.Tray (TrayChoice (..))
 foreign import ccall safe "hts_gui_start" c_start :: CInt -> IO CInt
 foreign import ccall safe "hts_gui_build" c_build :: HWND -> HWND -> HWND -> CInt -> Ptr HANDLE -> CUInt -> IO ()
 foreign import ccall safe "hts_gui_refresh" c_refresh :: IO ()
+foreign import ccall unsafe "hts_gui_group_after" c_group_after :: CInt -> IO HWND
 foreign import ccall unsafe "windows.h SetProcessDPIAware" c_SetProcessDPIAware :: IO BOOL
 foreign import ccall unsafe "hts_gui_ask" c_ask :: CInt -> IO ()
 foreign import ccall safe "hts_gui_dialog_message" c_dialog_message :: LPMSG -> IO CInt
@@ -155,14 +157,18 @@ withGui HaskellWindow w work = do
         logWindow <- makeLog kit guiLog >>= orFail
         tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
         -- See Note [The groups cbits/gui.c leaves out].
-        withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts groupBottomRow
-        _ <- makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window >>= orFail
+        withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts (groupBits [minBound ..])
+        makeGroupOf AidsGroup (makeAids kit guiLog settings window)
+        makeGroupOf BottomRowGroup (makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
         showPushes settings
         startTray tray
         case w of
             WindowShown -> raiseWindow window
             WindowHidden -> pure ()
     orFail = either (throwIO . Failed) pure
+    makeGroupOf g make = do
+        made <- make >>= orFail
+        c_group_after (groupNumber g) >>= placeAfter made
     messageLoop msg =
         getMessage msg Nothing >>= \more -> when more $ do
             handled <- c_dialog_message msg
@@ -172,13 +178,22 @@ withGui HaskellWindow w work = do
 -- Note [The groups cbits/gui.c leaves out]
 -- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 -- The window's groups of controls move from cbits/gui.c to Haskell one at a
--- time. hts_gui_build is told, as its GROUP_ bits, which it leaves out, and
--- each is made here after it, to come after its controls when Tab moves
--- through them, as it did in cbits/gui.c.
+-- time. hts_gui_build is told, as bits, which it leaves out, and each is
+-- made here after it, then put where Tab reaches it among cbits/gui.c's
+-- controls, after the one hts_gui_group_after names: where cbits/gui.c
+-- would have made it.
 
--- | The groups cbits/gui.c leaves out: its GROUP_BOTTOM_ROW.
-groupBottomRow :: CUInt
-groupBottomRow = 0x1
+-- | A group of the window's controls made here, as cbits/gui.c numbers
+-- them.
+data Group = BottomRowGroup | AidsGroup
+    deriving (Enum, Bounded)
+
+groupNumber :: Group -> CInt
+groupNumber = fromIntegral . fromEnum
+
+-- | Groups as hts_gui_build's skip bits.
+groupBits :: [Group] -> CUInt
+groupBits = foldr ((.|.) . shiftL 1 . fromEnum) 0
 
 -- | A Windows error code that making the window failed with.
 newtype Failed = Failed Int

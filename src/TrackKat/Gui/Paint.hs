@@ -18,6 +18,7 @@ module TrackKat.Gui.Paint (
     Font (..),
     Colour (..),
     solidBrush,
+    labelColours,
     draw,
     fillRect,
     textWidth,
@@ -79,6 +80,8 @@ foreign import ccall unsafe "windows.h Polygon" c_Polygon :: HDC -> Ptr CInt -> 
 foreign import ccall unsafe "windows.h RoundRect"
     c_RoundRect :: HDC -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO BOOL
 foreign import ccall unsafe "windows.h SetBkColor" c_SetBkColor :: HDC -> DWORD -> IO DWORD
+foreign import ccall unsafe "windows.h GetSysColor" c_GetSysColor :: CInt -> IO DWORD
+foreign import ccall unsafe "windows.h GetSysColorBrush" c_GetSysColorBrush :: CInt -> IO HANDLE
 foreign import ccall unsafe "windows.h DrawFocusRect" c_DrawFocusRect :: HDC -> LPRECT -> IO BOOL
 foreign import ccall unsafe "windows.h GetStockObject" c_GetStockObject :: INT -> IO HANDLE
 foreign import ccall unsafe "windows.h SetTextCharacterExtra" c_SetTextCharacterExtra :: HDC -> CInt -> IO CInt
@@ -227,6 +230,14 @@ colourRef (RGB r g b) = fromIntegral r .|. fromIntegral g * 256 .|. fromIntegral
 
 solidBrush :: Colour -> IO HANDLE
 solidBrush = c_CreateSolidBrush . colourRef
+
+-- | Colour a label's text, on the button face, as asked by
+-- WM_CTLCOLORSTATIC with its DC, returning the brush to answer with.
+labelColours :: Colour -> HDC -> IO HANDLE
+labelColours c dc = do
+    _ <- c_SetTextColor dc (colourRef c)
+    _ <- c_SetBkColor dc =<< c_GetSysColor (fromIntegral cOLOR_BTNFACE)
+    c_GetSysColorBrush (fromIntegral cOLOR_BTNFACE)
 
 -- | Fill left, top, right, bottom with a colour.
 fillRect :: Canvas -> RECT -> Colour -> IO ()

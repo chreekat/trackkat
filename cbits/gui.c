@@ -2668,9 +2668,23 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
     return g;
 }
 
-/* The groups of controls TrackKat.Gui makes instead, as hts_gui_build is
- * told them. */
-#define GROUP_BOTTOM_ROW 0x1
+/* The groups of controls TrackKat.Gui makes instead, numbered as
+ * hts_gui_build's skip bits. See Note [The groups cbits/gui.c leaves out] in
+ * TrackKat.Gui. */
+enum { GROUP_BOTTOM_ROW, GROUP_AIDS, GROUPS };
+
+/* The control each group left out follows in Tab order. */
+static HWND group_after[GROUPS];
+
+/* Whether a group is left out; if so, note the control it follows, the
+ * last made so far. */
+static int left_out(unsigned skip, int group)
+{
+    if (!(skip >> group & 1))
+        return 0;
+    group_after[group] = GetWindow(GetWindow(main_hwnd, GW_CHILD), GW_HWNDLAST);
+    return 1;
+}
 
 /* Build the window's controls, leaving out the groups given. */
 static void build_window(unsigned skip)
@@ -2784,43 +2798,44 @@ static void build_window(unsigned skip)
             control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, right, y + 49, 142, 16, 0), note_tip);
         SendMessageW(curve_note[i], WM_SETFONT, (WPARAM)small_font, FALSE);
     }
-    control(L"STATIC", L"", SS_ETCHEDHORZ, 22, AIDS_Y - 8, 676, 2, 0);
-
     /* Aids to the response. */
-    static const wchar_t smoothing_tip[] =
-        L"Calm the view while your head is still, for a little lag when you move";
-    static const wchar_t steadiness_tip[] =
-        L"Raise it if the view jitters while you are still; lower it if it feels floaty";
-    static const wchar_t responsiveness_tip[] =
-        L"Raise it if the view lags behind your head; lower it if slow moves jitter";
-    aids_label = tip(label(L"Aids", 22, AIDS_Y, 44), smoothing_tip);
-    field_ctl[F_SMOOTHING] = tip(
-        control(L"BUTTON", L"Smoothing", WS_TABSTOP | BS_AUTOCHECKBOX, 70, AIDS_Y, 90, 22, ID_FIELD + F_SMOOTHING),
-        smoothing_tip);
-    tip(label(L"Steadiness", 170, AIDS_Y, 66), steadiness_tip);
-    field_ctl[F_STEADINESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 236, AIDS_Y - 4,
-                                          120, 26, ID_FIELD + F_STEADINESS),
-                                  steadiness_tip);
-    slider_value[0] = tip(label(L"", 358, AIDS_Y, 30), steadiness_tip);
-    tip(label(L"Responsiveness", 396, AIDS_Y, 94), responsiveness_tip);
-    field_ctl[F_RESPONSIVENESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 490,
-                                              AIDS_Y - 4, 120, 26, ID_FIELD + F_RESPONSIVENESS),
-                                      responsiveness_tip);
-    slider_value[1] = tip(label(L"", 612, AIDS_Y, 30), responsiveness_tip);
-    for (int i = F_STEADINESS; i <= F_RESPONSIVENESS; i++) {
-        SendMessageW(field_ctl[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
-        SendMessageW(field_ctl[i], TBM_SETPAGESIZE, 0, 5);
+    if (!left_out(skip, GROUP_AIDS)) {
+        control(L"STATIC", L"", SS_ETCHEDHORZ, 22, AIDS_Y - 8, 676, 2, 0);
+        static const wchar_t smoothing_tip[] =
+            L"Calm the view while your head is still, for a little lag when you move";
+        static const wchar_t steadiness_tip[] =
+            L"Raise it if the view jitters while you are still; lower it if it feels floaty";
+        static const wchar_t responsiveness_tip[] =
+            L"Raise it if the view lags behind your head; lower it if slow moves jitter";
+        aids_label = tip(label(L"Aids", 22, AIDS_Y, 44), smoothing_tip);
+        field_ctl[F_SMOOTHING] = tip(
+            control(L"BUTTON", L"Smoothing", WS_TABSTOP | BS_AUTOCHECKBOX, 70, AIDS_Y, 90, 22, ID_FIELD + F_SMOOTHING),
+            smoothing_tip);
+        tip(label(L"Steadiness", 170, AIDS_Y, 66), steadiness_tip);
+        field_ctl[F_STEADINESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 236,
+                                              AIDS_Y - 4, 120, 26, ID_FIELD + F_STEADINESS),
+                                      steadiness_tip);
+        slider_value[0] = tip(label(L"", 358, AIDS_Y, 30), steadiness_tip);
+        tip(label(L"Responsiveness", 396, AIDS_Y, 94), responsiveness_tip);
+        field_ctl[F_RESPONSIVENESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 490,
+                                                  AIDS_Y - 4, 120, 26, ID_FIELD + F_RESPONSIVENESS),
+                                          responsiveness_tip);
+        slider_value[1] = tip(label(L"", 612, AIDS_Y, 30), responsiveness_tip);
+        for (int i = F_STEADINESS; i <= F_RESPONSIVENESS; i++) {
+            SendMessageW(field_ctl[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
+            SendMessageW(field_ctl[i], TBM_SETPAGESIZE, 0, 5);
+        }
+        field_ctl[F_LEAN] = tip(control(L"BUTTON", L"Lean follows the view", WS_TABSTOP | BS_AUTOCHECKBOX, 70,
+                                        AIDS_Y + 26, 160, 22, ID_FIELD + F_LEAN),
+                                L"On, leaning follows where you look; off, it moves you the same way always");
+        field_ctl[F_LIGHTS] = tip(
+            control(L"BUTTON", L"Ignore still lights", WS_TABSTOP | BS_AUTOCHECKBOX, 246, AIDS_Y + 26, 140, 22,
+                    ID_FIELD + F_LIGHTS),
+            L"Learn bright lights that stay put, such as a lamp, and ignore them");
+        field_ctl[F_TRACKER] = tip(control(L"BUTTON", L"New tracker", WS_TABSTOP | BS_AUTOCHECKBOX, 402, AIDS_Y + 26,
+                                           110, 22, ID_FIELD + F_TRACKER),
+                                   L"Try the reworked tracking. Uncheck to go back");
     }
-    field_ctl[F_LEAN] = tip(control(L"BUTTON", L"Lean follows the view", WS_TABSTOP | BS_AUTOCHECKBOX, 70,
-                                    AIDS_Y + 26, 160, 22, ID_FIELD + F_LEAN),
-                            L"On, leaning follows where you look; off, it moves you the same way always");
-    field_ctl[F_LIGHTS] = tip(
-        control(L"BUTTON", L"Ignore still lights", WS_TABSTOP | BS_AUTOCHECKBOX, 246, AIDS_Y + 26, 140, 22,
-                ID_FIELD + F_LIGHTS),
-        L"Learn bright lights that stay put, such as a lamp, and ignore them");
-    field_ctl[F_TRACKER] = tip(control(L"BUTTON", L"New tracker", WS_TABSTOP | BS_AUTOCHECKBOX, 402, AIDS_Y + 26, 110,
-                                       22, ID_FIELD + F_TRACKER),
-                               L"Try the reworked tracking. Uncheck to go back");
 
     /* The calibration, and under its cover the two buttons that change it. */
     static const wchar_t calibration_tip[] =
@@ -2854,7 +2869,7 @@ static void build_window(unsigned skip)
         L"Open the log, all that trackkat reports, in a window of its own");
 
     /* How trackkat runs, and the way out. */
-    if (!(skip & GROUP_BOTTOM_ROW)) {
+    if (!left_out(skip, GROUP_BOTTOM_ROW)) {
         control(L"STATIC", L"", SS_ETCHEDHORZ, 0, MODES_Y, CLIENT_W, 2, 0);
         field_ctl[F_STARTUP] = tip(
             control(L"BUTTON", L"Start with Windows", WS_TABSTOP | BS_AUTOCHECKBOX, 14, MODES_Y + 12, 130, 22,
@@ -3609,6 +3624,9 @@ void hts_gui_build(HWND tray, HWND main, HWND log, int given_dpi, const HFONT *f
     build_window(skip);
     refresh();
 }
+
+/* The control a group hts_gui_build left out follows in Tab order. */
+HWND hts_gui_group_after(int group) { return group >= 0 && group < GROUPS ? group_after[group] : NULL; }
 
 /* Save the changes waiting to be, now: for TrackKat.Gui.BottomRow's Edit
  * settings file. */

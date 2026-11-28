@@ -56,6 +56,14 @@ module TrackKat.Gui.Win32 (
     bstChecked,
     ssNotify,
     ssEtchedHorz,
+
+    -- * Trackbars
+    trackbarClass,
+    tbsNoTicks,
+    tbmGetPos,
+    tbmSetPos,
+    tbmSetRange,
+    tbmSetPageSize,
     emGetSel,
     emSetSel,
     emReplaceSel,
@@ -292,6 +300,18 @@ bstChecked = #{const BST_CHECKED}
 ssNotify, ssEtchedHorz :: DWORD
 ssNotify = #{const SS_NOTIFY}
 ssEtchedHorz = #{const SS_ETCHEDHORZ}
+
+trackbarClass :: String
+trackbarClass = "msctls_trackbar32"
+
+tbsNoTicks :: DWORD
+tbsNoTicks = #{const TBS_NOTICKS}
+
+tbmGetPos, tbmSetPos, tbmSetRange, tbmSetPageSize :: WindowMessage
+tbmGetPos = #{const TBM_GETPOS}
+tbmSetPos = #{const TBM_SETPOS}
+tbmSetRange = #{const TBM_SETRANGE}
+tbmSetPageSize = #{const TBM_SETPAGESIZE}
 
 emGetSel, emSetSel, emReplaceSel, emGetFirstVisibleLine, emLineFromChar, emLineIndex, emLineScroll, emScrollCaret, emSetLimitText :: WindowMessage
 emGetSel = #{const EM_GETSEL}

@@ -23,3 +23,5 @@ tests = group "Settings" $ do
             && map (toggleChecked (Toggle "view" "screen" Checked)) ["view", "screen", "?"] == [Checked, Unchecked, Checked]
     check "a switch writes its own words" $
         map (toggleValue (Toggle "on" "off" Unchecked)) [Checked, Unchecked] == ["on", "off"]
+    check "a slider shows a number as the nearest position in its range, and nothing else" $
+        map sliderPosition ["45", "45.6", "150", "-3", "x", ""] == [Just 45, Just 46, Just 100, Just 0, Nothing, Nothing]

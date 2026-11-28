@@ -22,7 +22,11 @@ module TrackKat.UI.Settings (
     Toggle (..),
     toggleChecked,
     toggleValue,
+    sliderRange,
+    sliderPosition,
 ) where
+
+import Text.Read (readMaybe)
 
 -- | Settings by name, each the latest of its name, oldest first.
 data Desk = Desk
@@ -75,3 +79,14 @@ toggleChecked (Toggle on off other) value
 toggleValue :: Toggle -> Check -> String
 toggleValue (Toggle on _ _) Checked = on
 toggleValue (Toggle _ off _) Unchecked = off
+
+-- | The positions of a slider showing a setting, least and greatest.
+sliderRange :: (Int, Int)
+sliderRange = (0, 100)
+
+-- | Where a slider shows a setting's value: the nearest position to it, if
+-- it is a number.
+sliderPosition :: String -> Maybe Int
+sliderPosition value = clamp . round <$> (readMaybe value :: Maybe Double)
+  where
+    clamp = max (fst sliderRange) . min (snd sliderRange)

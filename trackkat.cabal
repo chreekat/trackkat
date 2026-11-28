@@ -110,6 +110,7 @@ library
   if os(windows)
     exposed-modules:
       TrackKat.Gui
+      TrackKat.Gui.Aids
       TrackKat.Gui.BottomRow
       TrackKat.Gui.Calls
       TrackKat.Gui.Controls
