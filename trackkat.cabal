@@ -80,6 +80,7 @@ library
     TrackKat.Tracker.Still
     TrackKat.Tracker.Trail
     TrackKat.Trackers
+    TrackKat.UI.Cover
     TrackKat.UI.Curve
     TrackKat.UI.Draw
     TrackKat.UI.HeadView
@@ -112,6 +113,7 @@ library
       TrackKat.Gui
       TrackKat.Gui.Aids
       TrackKat.Gui.BottomRow
+      TrackKat.Gui.Calibration
       TrackKat.Gui.Calls
       TrackKat.Gui.Controls
       TrackKat.Gui.Curve
@@ -281,6 +283,7 @@ test-suite tests
     Test.Tracker.Step
     Test.Tracker.Trail
     Test.Trackers
+    Test.UI.Cover
     Test.UI.Curve
     Test.UI.HeadView
     Test.UI.Live

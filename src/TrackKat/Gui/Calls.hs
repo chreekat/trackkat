@@ -14,6 +14,7 @@ module TrackKat.Gui.Calls (
     placeAfter,
     setText,
     enableWindow,
+    setFocus,
     pointerParam,
 ) where
 
@@ -43,6 +44,7 @@ foreign import ccall safe "windows.h SetScrollPos" c_SetScrollPos :: HWND -> CIn
 foreign import ccall safe "windows.h SetForegroundWindow" c_SetForegroundWindow :: HWND -> IO BOOL
 foreign import ccall safe "windows.h SetWindowTextW" c_SetWindowText :: HWND -> LPCTSTR -> IO BOOL
 foreign import ccall safe "windows.h EnableWindow" c_EnableWindow :: HWND -> BOOL -> IO BOOL
+foreign import ccall safe "windows.h SetFocus" c_SetFocus :: HWND -> IO HWND
 
 -- | A window of an extended style, class, text and style, at x, y, w, h,
 -- with a parent or owner (or none) and a child's ID; null if it couldn't be
@@ -102,6 +104,10 @@ setText wnd text = withCWString text (void . c_SetWindowText wnd)
 
 enableWindow :: HWND -> Bool -> IO ()
 enableWindow wnd on = void (c_EnableWindow wnd on)
+
+-- | Give a window the keyboard.
+setFocus :: HWND -> IO ()
+setFocus wnd = void (c_SetFocus wnd)
 
 -- | A pointer as a message's WPARAM or LPARAM.
 pointerParam :: (Num n) => Ptr a -> n

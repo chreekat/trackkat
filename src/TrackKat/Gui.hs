@@ -72,6 +72,7 @@ import TrackKat.Display
 import TrackKat.Frame (Blob (..))
 import TrackKat.Gui.Aids (makeAids)
 import TrackKat.Gui.BottomRow (makeBottomRow)
+import TrackKat.Gui.Calibration (makeCalibration)
 import TrackKat.Gui.Calls (placeAfter, raiseWindow)
 import TrackKat.Gui.Curve (registerCurve)
 import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
@@ -165,6 +166,7 @@ withGui HaskellWindow w work = do
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
                 [ (AidsGroup, makeAids kit guiLog settings window)
+                , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
                 , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
                 ]
@@ -191,7 +193,7 @@ withGui HaskellWindow w work = do
 
 -- | A group of the window's controls made here, in the order cbits/gui.c
 -- comes to them, and numbered as it.
-data Group = AidsGroup | LogLineGroup | BottomRowGroup
+data Group = AidsGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
     deriving (Enum, Bounded, Ord, Eq)
 
 -- | Put groups where Tab reaches them among cbits/gui.c's controls. The
@@ -482,7 +484,7 @@ showStats st = tell (\s -> s{shownStats = st}) >> withCWString st c_stats
 
 -- | What the window says of the calibration, on a line or two.
 showCalibration :: String -> IO ()
-showCalibration s = withCWString s c_calibration
+showCalibration c = tell (\s -> s{shownCalibration = c}) >> withCWString c c_calibration
 
 -- | Show a setting's value, by its name in the settings file.
 showSetting :: String -> String -> IO ()

@@ -21,7 +21,10 @@ module TrackKat.Gui.Paint (
     labelColours,
     draw,
     fillRect,
+    fillFace,
+    hatch,
     textWidth,
+    textSize,
     textAt,
     Lines (..),
     textHeight,
@@ -65,6 +68,7 @@ foreign import ccall unsafe "windows.h LoadImageW"
     c_LoadImage :: HINSTANCE -> LPCTSTR -> UINT -> CInt -> CInt -> UINT -> IO HICON
 foreign import ccall unsafe "windows.h LoadIconW" c_LoadIcon :: HINSTANCE -> LPCTSTR -> IO HICON
 foreign import ccall unsafe "windows.h CreateSolidBrush" c_CreateSolidBrush :: DWORD -> IO HANDLE
+foreign import ccall unsafe "windows.h CreateHatchBrush" c_CreateHatchBrush :: INT -> DWORD -> IO HANDLE
 foreign import ccall unsafe "windows.h CreatePen" c_CreatePen :: INT -> CInt -> DWORD -> IO HANDLE
 foreign import ccall unsafe "windows.h DeleteObject" c_DeleteObject :: HANDLE -> IO BOOL
 foreign import ccall unsafe "windows.h SelectObject" c_SelectObject :: HDC -> HANDLE -> IO HANDLE
@@ -248,12 +252,30 @@ fillRect (Canvas _ dc) r c = do
     _ <- allocaRECT $ \p -> pokeRECT p r >> c_FillRect dc p brush
     () <$ c_DeleteObject brush
 
+-- | Fill left, top, right, bottom with the colour of buttons and dialogs.
+fillFace :: Canvas -> RECT -> IO ()
+fillFace (Canvas _ dc) r = do
+    brush <- c_GetSysColorBrush (fromIntegral cOLOR_BTNFACE)
+    () <$ allocaRECT (\p -> pokeRECT p r >> c_FillRect dc p brush)
+
+-- | Hatch left, top, right, bottom with lines of a colour up to the right,
+-- over what is there.
+hatch :: Canvas -> RECT -> Colour -> IO ()
+hatch (Canvas _ dc) r c = do
+    _ <- c_SetBkMode dc tRANSPARENT
+    bracket (c_CreateHatchBrush hsBDiagonal (colourRef c)) c_DeleteObject $ \brush ->
+        () <$ allocaRECT (\p -> pokeRECT p r >> c_FillRect dc p brush)
+
 -- | How wide text is on one line in a font.
 textWidth :: Canvas -> Font -> String -> IO CInt
-textWidth cv font s = do
+textWidth cv font s = fst <$> textSize cv font s
+
+-- | How wide and tall text is on one line in a font.
+textSize :: Canvas -> Font -> String -> IO (CInt, CInt)
+textSize cv font s = do
     selectFont cv font
-    (_, _, right, _) <- drawText (canvasDC cv) s (0, 0, 0, 0) (dtSingleLine .|. dtNoPrefix .|. dtCalcRect)
-    pure (fromIntegral right)
+    (_, _, right, bottom) <- drawText (canvasDC cv) s (0, 0, 0, 0) (dtSingleLine .|. dtNoPrefix .|. dtCalcRect)
+    pure (fromIntegral right, fromIntegral bottom)
 
 -- | Draw text on one line, centred down x, y, w, h and ended with an
 -- ellipsis if it doesn't fit, aligned by DT_LEFT and the like.

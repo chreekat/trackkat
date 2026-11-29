@@ -2671,7 +2671,7 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
 /* The groups of controls TrackKat.Gui makes instead, in the order
  * build_window comes to them, numbered as hts_gui_build's skip bits. See
  * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_AIDS, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
+enum { GROUP_AIDS, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2838,25 +2838,27 @@ static void build_window(unsigned skip)
     }
 
     /* The calibration, and under its cover the two buttons that change it. */
-    static const wchar_t calibration_tip[] =
-        L"What trackkat has learned: how the camera is tipped, where your neck pivots";
-    calibration_title = tip(control(L"STATIC", L"Calibration · learned as you play", SS_OWNERDRAW, 22, CAL_Y + 2,
-                                    COVER_X - 34, 18, 0),
-                            calibration_tip);
-    calibration_text = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 22, CAL_Y + 21, COVER_X - 34, 32, 0),
-                           calibration_tip);
-    SendMessageW(calibration_text, WM_SETFONT, (WPARAM)small_font, FALSE);
-    cover = tip(control(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, COVER_X, CAL_Y + 6, COVER_W, 38, ID_COVER),
-                L"Covers Calibrate now and Clear calibration against mistakes; click to lift");
-    cover_buttons[0] =
-        tip(control(L"BUTTON", L"Calibrate now", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 8, CAL_Y + 22, 104, 26,
-                    ID_CALIBRATE),
-            L"Click, then turn your head left and right for five seconds, to learn level");
-    cover_buttons[1] = tip(control(L"BUTTON", L"Clear calibration", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 116,
-                                   CAL_Y + 22, 106, 26, ID_CLEAR_CALIBRATION),
-                           L"Forget what trackkat has learned; it learns again as you turn your head");
-    cover_frame = control(L"STATIC", L"", SS_ETCHEDFRAME, COVER_X, CAL_Y + 14, COVER_W, 40, 0);
-    lift_cover(0);
+    if (!left_out(skip, GROUP_CALIBRATION)) {
+        static const wchar_t calibration_tip[] =
+            L"What trackkat has learned: how the camera is tipped, where your neck pivots";
+        calibration_title = tip(control(L"STATIC", L"Calibration · learned as you play", SS_OWNERDRAW, 22, CAL_Y + 2,
+                                        COVER_X - 34, 18, 0),
+                                calibration_tip);
+        calibration_text = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 22, CAL_Y + 21, COVER_X - 34, 32, 0),
+                               calibration_tip);
+        SendMessageW(calibration_text, WM_SETFONT, (WPARAM)small_font, FALSE);
+        cover = tip(control(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, COVER_X, CAL_Y + 6, COVER_W, 38, ID_COVER),
+                    L"Covers Calibrate now and Clear calibration against mistakes; click to lift");
+        cover_buttons[0] =
+            tip(control(L"BUTTON", L"Calibrate now", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 8, CAL_Y + 22, 104, 26,
+                        ID_CALIBRATE),
+                L"Click, then turn your head left and right for five seconds, to learn level");
+        cover_buttons[1] = tip(control(L"BUTTON", L"Clear calibration", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 116,
+                                       CAL_Y + 22, 106, 26, ID_CLEAR_CALIBRATION),
+                               L"Forget what trackkat has learned; it learns again as you turn your head");
+        cover_frame = control(L"STATIC", L"", SS_ETCHEDFRAME, COVER_X, CAL_Y + 14, COVER_W, 40, 0);
+        lift_cover(0);
+    }
 
     /* The log: its latest line, and the rest in a window of its own. */
     if (!left_out(skip, GROUP_LOG_LINE)) {

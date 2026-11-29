@@ -57,6 +57,7 @@ module TrackKat.Gui.Win32 (
     ssNotify,
     ssEtchedHorz,
     ssEtchedFrame,
+    ssOwnerDraw,
     ssEndEllipsis,
 
     -- * Trackbars
@@ -88,6 +89,7 @@ module TrackKat.Gui.Win32 (
     withToolInfo,
 
     -- * Text and icons
+    hsBDiagonal,
     dtLeft,
     dtCenter,
     dtRight,
@@ -108,6 +110,8 @@ module TrackKat.Gui.Win32 (
     odsSelected,
     odsFocus,
     odsNoFocusRect,
+    bsOwnerDraw,
+    bsTypeMask,
 
     -- * The tray icon
     withNotifyIconData,
@@ -299,7 +303,8 @@ bmSetCheck = #{const BM_SETCHECK}
 bstChecked :: WPARAM
 bstChecked = #{const BST_CHECKED}
 
-ssNotify, ssEtchedHorz, ssEtchedFrame, ssEndEllipsis :: DWORD
+ssNotify, ssEtchedHorz, ssEtchedFrame, ssEndEllipsis, ssOwnerDraw :: DWORD
+ssOwnerDraw = #{const SS_OWNERDRAW}
 ssEtchedFrame = #{const SS_ETCHEDFRAME}
 ssEndEllipsis = #{const SS_ENDELLIPSIS}
 ssNotify = #{const SS_NOTIFY}
@@ -376,6 +381,10 @@ withToolInfo owner control text act =
   where
     size = #{size TTTOOLINFOW}
 
+-- | A hatch of lines up to the right.
+hsBDiagonal :: INT
+hsBDiagonal = #{const HS_BDIAGONAL}
+
 dtLeft, dtCenter, dtRight, dtSingleLine, dtVCenter, dtNoPrefix, dtCalcRect, dtEndEllipsis, dtWordBreak, dtEditControl :: UINT
 dtLeft = #{const DT_LEFT}
 dtCenter = #{const DT_CENTER}
@@ -414,6 +423,12 @@ odsSelected, odsFocus, odsNoFocusRect :: UINT
 odsSelected = #{const ODS_SELECTED}
 odsFocus = #{const ODS_FOCUS}
 odsNoFocusRect = #{const ODS_NOFOCUSRECT}
+
+-- | A button's style drawn by its parent, and the part of its style that says
+-- which kind of button it is.
+bsOwnerDraw, bsTypeMask :: DWORD
+bsOwnerDraw = #{const BS_OWNERDRAW}
+bsTypeMask = #{const BS_TYPEMASK}
 
 -- | A NOTIFYICONDATAW of a window, icon ID, flags, callback message, icon
 -- and tooltip, the rest zero; the tooltip cut to fit szTip.

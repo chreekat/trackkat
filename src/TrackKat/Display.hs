@@ -92,6 +92,8 @@ data Shown = Shown
     , shownStatus :: !(Maybe UpdateStatus)
     -- ^ what the last look for a newer version found, if there was one
     , shownOffer :: !(Maybe Notice)
+    , shownCalibration :: !String
+    -- ^ what the window says of the calibration
     }
     deriving (Eq, Show)
 
@@ -115,6 +117,7 @@ nothingShown =
         , shownCheck = CheckIdle
         , shownStatus = Nothing
         , shownOffer = Nothing
+        , shownCalibration = ""
         }
   where
     still = HeadPose 0 0 0 0 0 0

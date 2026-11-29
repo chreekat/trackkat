@@ -7,19 +7,22 @@ module TrackKat.Gui.Window (makeMain) where
 import Control.Exception (bracket_)
 import Control.Monad (unless, when)
 import Data.Bits (complement, shiftR, (.&.))
+import Data.Char (toLower)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Int (Int16)
+import Foreign.C.String (CWString, peekCWString)
 import Foreign.C.Types (CInt (..), CIntPtr (..))
-import Foreign.Ptr (Ptr, wordPtrToPtr)
+import Foreign.Marshal.Array (allocaArray)
+import Foreign.Ptr (Ptr, nullPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (WindowMessage, wM_CLOSE, wM_COMMAND, wM_GETMINMAXINFO, wM_SIZE, wM_VSCROLL)
-import Graphics.Win32.Misc (iDCANCEL)
+import Graphics.Win32.Misc (iDCANCEL, iDOK)
 import Graphics.Win32.Window (WindowClosure, adjustWindowRect, getClientRect, getParent, getWindowRect, sW_HIDE, wS_MAXIMIZEBOX, wS_OVERLAPPEDWINDOW, wS_VSCROLL)
 import System.Win32.Info (sM_CXVSCROLL)
 import System.Win32.Types (BOOL, INT, LPARAM, LRESULT, WPARAM)
 
 import TrackKat.Display (Shown (..))
-import TrackKat.Gui.Calls (resizeWindow, scrollContent, send, setScrollPos, setScrollRange, showWindow)
+import TrackKat.Gui.Calls (pointerParam, resizeWindow, scrollContent, send, setScrollPos, setScrollRange, showWindow)
 import TrackKat.Gui.Kit (Kit, kitDpi, scaled)
 import TrackKat.Gui.Paint (isGroup, ownWindow)
 import TrackKat.Gui.Shown (snapshot)
@@ -32,6 +35,10 @@ foreign import ccall safe "hts_gui_scrolled" c_scrolled :: CInt -> IO ()
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
 foreign import ccall unsafe "windows.h GetScrollInfo" c_GetScrollInfo :: HWND -> CInt -> Ptr () -> IO BOOL
 foreign import ccall unsafe "windows.h GetWindowLongPtrW" c_GetWindowLongPtr :: HWND -> INT -> IO CIntPtr
+foreign import ccall unsafe "windows.h GetFocus" c_GetFocus :: IO HWND
+foreign import ccall unsafe "windows.h GetParent" c_GetParent :: HWND -> IO HWND
+foreign import ccall unsafe "windows.h GetDlgCtrlID" c_GetDlgCtrlID :: HWND -> IO CInt
+foreign import ccall unsafe "windows.h GetClassNameW" c_GetClassName :: HWND -> CWString -> CInt -> IO CInt
 
 -- | How the window is scrolled.
 data Scrolling = Scrolling
@@ -58,7 +65,24 @@ mainProc kit sc w msg wp lp
         parent <- getParent (wordPtrToPtr (fromIntegral lp))
         own <- if parent == w then pure False else isGroup parent
         if own then send parent msg wp lp else windowProc kit sc w msg wp lp
+    -- Enter on a drawn button in a group presses it, as on any other.
+    | msg == wM_COMMAND && wp .&. 0xFFFF == fromIntegral iDOK = do
+        focus <- c_GetFocus
+        parent <- if focus == nullPtr then pure nullPtr else c_GetParent focus
+        own <- if parent == nullPtr || parent == w then pure False else isGroup parent
+        drawn <- if own then drawnButton focus else pure False
+        if drawn
+            then c_GetDlgCtrlID focus >>= \ident -> send parent wM_COMMAND (fromIntegral ident) (pointerParam focus)
+            else windowProc kit sc w msg wp lp
     | otherwise = windowProc kit sc w msg wp lp
+
+-- | Whether a control is a button its parent draws, which Enter doesn't
+-- press of itself.
+drawnButton :: HWND -> IO Bool
+drawnButton c = do
+    cls <- allocaArray 16 $ \buf -> c_GetClassName c buf 16 >> peekCWString buf
+    style <- c_GetWindowLongPtr c gwlStyle
+    pure (map toLower cls == "button" && fromIntegral style .&. bsTypeMask == bsOwnerDraw)
 
 -- | The window's handling of a message not for a group.
 windowProc :: Kit -> Scrolling -> WindowClosure
