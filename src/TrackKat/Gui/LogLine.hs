@@ -8,24 +8,20 @@ module TrackKat.Gui.LogLine (makeLogLine) where
 import Control.Monad (void)
 import Data.Bits ((.&.), (.|.))
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
-import Foreign.Ptr (Ptr, nullPtr)
 import Graphics.Win32.Control (bS_PUSHBUTTON, sS_NOPREFIX)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (wM_COMMAND, wM_CREATE, wM_TIMER)
 import Graphics.Win32.Window (WindowClosure, defWindowProc, wS_TABSTOP)
-import System.Win32.Types (UINT, WPARAM)
 
 import TrackKat.Gui.Calls (raiseWindow, setText)
 import TrackKat.Gui.Controls (child, control)
 import TrackKat.Gui.Kit (Kit)
 import TrackKat.Gui.Log (copyWholeLog)
-import TrackKat.Gui.Paint (Font (..), makeGroup)
+import TrackKat.Gui.Paint (Font (..), everyRefresh, makeGroup)
 import TrackKat.Gui.Shown (logBook)
 import TrackKat.Gui.Tips (makeTips, tip)
 import TrackKat.Gui.Win32 (ssEndEllipsis, ssEtchedFrame)
 import TrackKat.UI.Log (Mark, lastLine, since, start)
-
-foreign import ccall unsafe "windows.h SetTimer" c_SetTimer :: HWND -> WPARAM -> UINT -> Ptr () -> IO WPARAM
 
 -- | The log's line, in a window, for a log window, reporting what fails in
 -- it. Left is a Windows error code.
@@ -40,7 +36,7 @@ lineProc kit logWindow mark w msg wp lp
     | msg == wM_CREATE = do
         build kit w
         -- New lines show as often as the window refreshes.
-        _ <- c_SetTimer w 1 33 nullPtr
+        everyRefresh w
         pure 0
     | msg == wM_TIMER = do
         (new, now) <- since <$> readIORef mark <*> logBook

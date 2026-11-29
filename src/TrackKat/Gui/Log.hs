@@ -25,13 +25,12 @@ import System.Win32.Types (BOOL, DWORD, HANDLE, UINT, WPARAM)
 import TrackKat.Display (Shown (..))
 import TrackKat.Gui.Calls (createWindow, moveWindow, pointerParam, send, showWindow)
 import TrackKat.Gui.Kit (Kit, fontHandle, scaled)
-import TrackKat.Gui.Paint (Colour (..), Font (..), ownWindow, solidBrush)
+import TrackKat.Gui.Paint (Colour (..), Font (..), everyRefresh, ownWindow, solidBrush)
 import TrackKat.Gui.Shown (logBook, snapshot)
 import TrackKat.Gui.Tips (makeTips, tip)
 import TrackKat.Gui.Win32
 import TrackKat.UI.Log (Mark, logMax, since, start)
 
-foreign import ccall unsafe "windows.h SetTimer" c_SetTimer :: HWND -> WPARAM -> UINT -> Ptr () -> IO WPARAM
 foreign import ccall unsafe "windows.h SetBkColor" c_SetBkColor :: Ptr () -> DWORD -> IO DWORD
 foreign import ccall unsafe "windows.h GetScrollInfo" c_GetScrollInfo :: HWND -> CInt -> Ptr () -> IO BOOL
 foreign import ccall unsafe "windows.h InvalidateRect" c_InvalidateRect :: HWND -> LPRECT -> BOOL -> IO BOOL
@@ -69,7 +68,7 @@ logProc kit parts mark white w msg wp lp
         p <- build kit w
         writeIORef parts (Just p)
         -- New lines join the box as often as the window refreshes.
-        _ <- c_SetTimer w 1 33 nullPtr
+        everyRefresh w
         pure 0
     | msg == wM_TIMER = withParts (feed mark) >> pure 0
     | msg == wM_COMMAND, low wp == copyId = withParts (copyLog w) >> pure 0

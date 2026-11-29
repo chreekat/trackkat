@@ -31,6 +31,7 @@ module TrackKat.Gui.Paint (
     disc,
     drawIcon,
     buffered,
+    everyRefresh,
 ) where
 
 import Control.Exception (SomeAsyncException, bracket, catch, displayException, fromException, throwIO)
@@ -49,7 +50,7 @@ import Graphics.Win32.Resource (iMAGE_ICON, lR_SHARED)
 import Graphics.Win32.Window (LPPAINTSTRUCT, WindowClosure, adjustWindowRect, allocaPAINTSTRUCT, cW_USEDEFAULT, defWindowProc, wS_CHILD, wS_EX_CONTROLPARENT, wS_VISIBLE)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Info (cOLOR_BTNFACE, sM_CXICON, sM_CXSMICON)
-import System.Win32.Types (ATOM, BOOL, DWORD, HANDLE, HINSTANCE, INT, LPCTSTR, UINT, getLastError)
+import System.Win32.Types (ATOM, BOOL, DWORD, HANDLE, HINSTANCE, INT, LPCTSTR, UINT, WPARAM, getLastError)
 
 import TrackKat.Gui.Calls (createWindow, pointerParam, send)
 import TrackKat.Gui.Kit (Kit, fontHandle, scaled)
@@ -98,6 +99,7 @@ foreign import ccall unsafe "windows.h SetPropW" c_SetProp :: HWND -> LPCTSTR ->
 foreign import ccall unsafe "windows.h GetPropW" c_GetProp :: HWND -> LPCTSTR -> IO HANDLE
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
 foreign import ccall unsafe "windows.h SystemParametersInfoW" c_SystemParametersInfo :: UINT -> UINT -> Ptr () -> UINT -> IO BOOL
+foreign import ccall unsafe "windows.h SetTimer" c_SetTimer :: HWND -> WPARAM -> UINT -> Ptr () -> IO WPARAM
 foreign import ccall "wrapper" mkProc :: WindowClosure -> IO (FunPtr WindowClosure)
 
 -- | Register a window class for a part of the window drawn here; its
@@ -388,3 +390,7 @@ drawText dc s r flags =
         pokeRECT p r
         _ <- c_DrawText dc (castPtr str) (fromIntegral n) p flags
         peekRECT p
+
+-- | Send a window WM_TIMER as often as the window refreshes.
+everyRefresh :: HWND -> IO ()
+everyRefresh w = () <$ c_SetTimer w 1 33 nullPtr

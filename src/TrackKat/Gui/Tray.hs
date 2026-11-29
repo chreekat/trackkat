@@ -27,10 +27,10 @@ import Graphics.Win32.Window.ForegroundWindow (setForegroundWindow)
 import Graphics.Win32.Window.PostMessage (postMessage)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Info (sM_CXSMICON)
-import System.Win32.Types (BOOL, DWORD, LPCTSTR, UINT, WPARAM, getLastError)
+import System.Win32.Types (BOOL, DWORD, LPCTSTR, UINT, getLastError)
 
 import TrackKat.Gui.Calls (createWindow)
-import TrackKat.Gui.Paint (guarded, resourceIcon)
+import TrackKat.Gui.Paint (everyRefresh, guarded, resourceIcon)
 import TrackKat.Gui.Shown (snapshot)
 import TrackKat.Gui.Win32 (nifIcon, nifMessage, nifTip, nimAdd, nimDelete, nimModify, withNotifyIconData, wmContextMenu)
 import TrackKat.UI.Tray
@@ -44,7 +44,6 @@ foreign import ccall safe "shellapi.h Shell_NotifyIconW" c_Shell_NotifyIcon :: D
 foreign import ccall safe "windows.h TrackPopupMenu"
     c_TrackPopupMenu :: HMENU -> UINT -> CInt -> CInt -> CInt -> HWND -> LPRECT -> IO BOOL
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
-foreign import ccall unsafe "windows.h SetTimer" c_SetTimer :: HWND -> WPARAM -> UINT -> Ptr () -> IO WPARAM
 foreign import ccall unsafe "windows.h RegisterWindowMessageW" c_RegisterWindowMessage :: LPCTSTR -> IO WindowMessage
 
 -- As cbits/gui.c's WM_APP_ messages, which other trackkats send too.
@@ -86,7 +85,7 @@ makeTray report choose tick = do
 -- | Show the icon, and keep it and the window up to date, as often as the
 -- window's live view moves.
 startTray :: HWND -> IO ()
-startTray w = void (c_SetTimer w 1 33 nullPtr)
+startTray = everyRefresh
 
 trayProc :: (String -> IO ()) -> (TrayChoice -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
 trayProc report choose tick taskbarCreated shown = guarded report "The tray icon" (respond choose tick taskbarCreated shown)
