@@ -49,6 +49,7 @@ import qualified Test.Tracker
 import qualified Test.Trackers
 import qualified Test.UI.Cover
 import qualified Test.UI.Curve
+import qualified Test.UI.Response
 import qualified Test.UI.HeadView
 import qualified Test.UI.Live
 import qualified Test.UI.Log
@@ -88,6 +89,7 @@ main = do
                 , Test.Trackers.tests
                 , Test.UI.Cover.tests
                 , Test.UI.Curve.tests
+                , Test.UI.Response.tests
                 , Test.UI.HeadView.tests
                 , Test.UI.Live.tests
                 , Test.UI.Log.tests
