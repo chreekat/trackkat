@@ -123,6 +123,7 @@ library
       TrackKat.Gui.Log
       TrackKat.Gui.LogLine
       TrackKat.Gui.Masthead
+      TrackKat.Gui.Response
       TrackKat.Gui.Paint
       TrackKat.Gui.Settings
       TrackKat.Gui.Shown

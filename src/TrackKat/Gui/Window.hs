@@ -87,7 +87,7 @@ drawnButton c = do
 -- | The window's handling of a message not for a group.
 windowProc :: Kit -> Scrolling -> WindowClosure
 windowProc kit sc w msg wp lp
-    -- The multipliers' arrows send it too, as themselves.
+    -- From the window's own scroll bar.
     | msg == wM_VSCROLL && lp == 0 = do
         (_, (_, _, _, dragged)) <- withScrollInfo (c_GetScrollInfo w sbVert)
         mapM_ (scrollBy kit sc w) (barScroll (wp .&. 0xFFFF) (fromIntegral dragged))

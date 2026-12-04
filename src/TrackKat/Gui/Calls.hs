@@ -13,6 +13,7 @@ module TrackKat.Gui.Calls (
     raiseWindow,
     placeAfter,
     setText,
+    getText,
     enableWindow,
     setFocus,
     pointerParam,
@@ -20,8 +21,9 @@ module TrackKat.Gui.Calls (
 
 import Control.Monad (void)
 import Data.Bits ((.|.))
-import Foreign.C.String (withCWString)
+import Foreign.C.String (CWString, peekCWStringLen, withCWString)
 import Foreign.C.Types (CInt (..), CIntPtr (..))
+import Foreign.Marshal.Array (allocaArray)
 import Foreign.Ptr (Ptr, nullPtr, ptrToWordPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HMENU, HWND)
 import Graphics.Win32.Message (WindowMessage)
@@ -43,6 +45,8 @@ foreign import ccall safe "windows.h SetScrollInfo" c_SetScrollInfo :: HWND -> C
 foreign import ccall safe "windows.h SetScrollPos" c_SetScrollPos :: HWND -> CInt -> CInt -> BOOL -> IO CInt
 foreign import ccall safe "windows.h SetForegroundWindow" c_SetForegroundWindow :: HWND -> IO BOOL
 foreign import ccall safe "windows.h SetWindowTextW" c_SetWindowText :: HWND -> LPCTSTR -> IO BOOL
+foreign import ccall safe "windows.h GetWindowTextLengthW" c_GetWindowTextLength :: HWND -> IO CInt
+foreign import ccall safe "windows.h GetWindowTextW" c_GetWindowText :: HWND -> CWString -> CInt -> IO CInt
 foreign import ccall safe "windows.h EnableWindow" c_EnableWindow :: HWND -> BOOL -> IO BOOL
 foreign import ccall safe "windows.h SetFocus" c_SetFocus :: HWND -> IO HWND
 
@@ -101,6 +105,13 @@ placeAfter wnd sibling = void (c_SetWindowPos wnd sibling 0 0 0 0 (sWP_NOMOVE .|
 
 setText :: HWND -> String -> IO ()
 setText wnd text = withCWString text (void . c_SetWindowText wnd)
+
+getText :: HWND -> IO String
+getText wnd = do
+    len <- c_GetWindowTextLength wnd
+    allocaArray (fromIntegral len + 1) $ \buf -> do
+        got <- c_GetWindowText wnd buf (len + 1)
+        peekCWStringLen (buf, fromIntegral got)
 
 enableWindow :: HWND -> Bool -> IO ()
 enableWindow wnd on = void (c_EnableWindow wnd on)

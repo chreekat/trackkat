@@ -94,6 +94,8 @@ data Shown = Shown
     , shownOffer :: !(Maybe Notice)
     , shownCalibration :: !String
     -- ^ what the window says of the calibration
+    , shownSettingsMessage :: !String
+    -- ^ whether the last change to the settings was saved, and if not, why
     }
     deriving (Eq, Show)
 
@@ -118,6 +120,7 @@ nothingShown =
         , shownStatus = Nothing
         , shownOffer = Nothing
         , shownCalibration = ""
+        , shownSettingsMessage = "Changes save as you make them."
         }
   where
     still = HeadPose 0 0 0 0 0 0

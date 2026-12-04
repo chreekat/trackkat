@@ -70,7 +70,6 @@ import TrackKat.Config (KeyOrButton, WhichWindow (..), keyFromCodes, renderKeyOr
 import TrackKat.Controls (Hotkey (..))
 import TrackKat.Display
 import TrackKat.Frame (Blob (..))
-import TrackKat.Gui.Aids (makeAids)
 import TrackKat.Gui.BottomRow (makeBottomRow)
 import TrackKat.Gui.Calibration (makeCalibration)
 import TrackKat.Gui.Calls (placeAfter, raiseWindow)
@@ -80,6 +79,7 @@ import TrackKat.Gui.Live (registerLive)
 import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
 import TrackKat.Gui.Masthead (registerMasthead)
+import TrackKat.Gui.Response (makeResponse)
 import TrackKat.Gui.Settings (newSettings, pushSetting, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
 import TrackKat.Gui.Tray (makeTray, startTray)
@@ -165,7 +165,7 @@ withGui HaskellWindow w work = do
         groups <-
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (AidsGroup, makeAids kit guiLog settings window)
+                [ (ResponseGroup, makeResponse kit guiLog settings window)
                 , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
                 , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
@@ -193,7 +193,7 @@ withGui HaskellWindow w work = do
 
 -- | A group of the window's controls made here, in the order cbits/gui.c
 -- comes to them, and numbered as it.
-data Group = AidsGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
+data Group = ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
     deriving (Enum, Bounded, Ord, Eq)
 
 -- | Put groups where Tab reaches them among cbits/gui.c's controls. The
@@ -492,10 +492,9 @@ showSetting name value = do
     pushSetting name value
     withCWString name $ \n -> withCWString value (c_set_setting n)
 
--- | The line beside the response's heading: whether the last change was
--- saved, and if not, why.
+-- | The line beside the response's heading.
 showSettingsMessage :: String -> IO ()
-showSettingsMessage s = withCWString s c_settings_message
+showSettingsMessage m = tell (\s -> s{shownSettingsMessage = m}) >> withCWString m c_settings_message
 
 -- | Take the named settings the user changed in the window and asked to
 -- save, with their values, leaving out the rest. See Note [The window's

@@ -12,6 +12,8 @@ module TrackKat.Gui.Settings (
     addField,
     showPushes,
     changed,
+    noteChanged,
+    saveSoon,
     saveNow,
 ) where
 
@@ -90,17 +92,24 @@ showPushes s = do
     fs <- readIORef (fields s)
     forM_ shown $ \(name, value) -> forM_ [f | f <- fs, fieldName f == name] (`showValue` value)
 
--- | Note that the user changed a setting, to save once some milliseconds
--- pass with no other change.
+-- | Note that the user changed a setting, and 'saveSoon'.
 changed :: Settings -> UINT -> String -> IO ()
-changed s ms name = do
-    modifyIORef' (changedNames s) (nub . (++ [name]))
+changed s ms name = noteChanged s name >> saveSoon s ms
+
+-- | Note that the user changed a setting, to save with the next save.
+noteChanged :: Settings -> String -> IO ()
+noteChanged s name = modifyIORef' (changedNames s) (nub . (++ [name]))
+
+-- | Save the settings the user changed once some milliseconds pass with no
+-- other change.
+saveSoon :: Settings -> UINT -> IO ()
+saveSoon s ms = do
     -- With a timer of its own, replaced rather than added to.
     timer <- readIORef (autosave s)
     c_SetTimer nullPtr timer ms (autosaveProc s) >>= writeIORef (autosave s)
 
 -- | Save the settings the user changed here, as their fields show them,
--- now rather than when 'changed' would.
+-- now rather than when 'saveSoon' would.
 saveNow :: Settings -> IO ()
 saveNow s = do
     timer <- readIORef (autosave s)

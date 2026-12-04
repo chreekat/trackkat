@@ -13,6 +13,8 @@ module TrackKat.Gui.Paint (
     isGroup,
     Canvas (..),
     painted,
+    measured,
+    onScreen,
     resourceIcon,
     programIcon,
     Font (..),
@@ -104,6 +106,11 @@ foreign import ccall unsafe "windows.h GetPropW" c_GetProp :: HWND -> LPCTSTR ->
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
 foreign import ccall unsafe "windows.h SystemParametersInfoW" c_SystemParametersInfo :: UINT -> UINT -> Ptr () -> UINT -> IO BOOL
 foreign import ccall unsafe "windows.h SetTimer" c_SetTimer :: HWND -> WPARAM -> UINT -> Ptr () -> IO WPARAM
+foreign import ccall unsafe "windows.h GetDC" c_GetDC :: HWND -> IO HDC
+foreign import ccall unsafe "windows.h ReleaseDC" c_ReleaseDC :: HWND -> HDC -> IO CInt
+foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> UINT -> IO HWND
+foreign import ccall unsafe "windows.h IsWindowVisible" c_IsWindowVisible :: HWND -> IO BOOL
+foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
 foreign import ccall "wrapper" mkProc :: WindowClosure -> IO (FunPtr WindowClosure)
 
 -- | Register a window class for a part of the window drawn here; its
@@ -212,6 +219,18 @@ data Canvas = Canvas {canvasKit :: Kit, canvasDC :: HDC}
 -- | Paint a window that asked to be, ending the paint whatever happens.
 painted :: Kit -> HWND -> (Canvas -> IO ()) -> IO ()
 painted kit w paint = allocaPAINTSTRUCT $ \ps -> bracket (c_BeginPaint w ps) (\_ -> c_EndPaint w ps) (paint . Canvas kit)
+
+-- | Measure on a window's canvas, outside painting it.
+measured :: Kit -> HWND -> (Canvas -> IO a) -> IO a
+measured kit w act = bracket (c_GetDC w) (c_ReleaseDC w) (act . Canvas kit)
+
+-- | Whether a window's top-level window is shown, and not minimized.
+onScreen :: HWND -> IO Bool
+onScreen w = do
+    root <- c_GetAncestor w gaRoot
+    (&&) <$> c_IsWindowVisible root <*> (not <$> c_IsIconic root)
+  where
+    gaRoot = 2
 
 -- | An icon from the program's resources (icons/trackkat.rc) at a size in
 -- pixels, or Windows' own if the build left it out. Shared: never destroyed.

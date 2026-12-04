@@ -59,6 +59,10 @@ module TrackKat.Gui.Win32 (
     ssEtchedFrame,
     ssOwnerDraw,
     ssEndEllipsis,
+    bsGroupBox,
+    esAutoHScroll,
+    enChange,
+    enKillFocus,
 
     -- * Trackbars
     trackbarClass,
@@ -78,6 +82,20 @@ module TrackKat.Gui.Win32 (
     emSetLimitText,
     sbVert,
     withScrollInfo,
+
+    -- * Up-down arrows
+    updownClass,
+    udsAlignRight,
+    udsArrowKeys,
+    udsHotTrack,
+    udmSetBuddy,
+    udmSetRange32,
+    udmSetPos32,
+    wmNotify,
+    notifyFrom,
+    notifyCode,
+    udnDeltaPos,
+    upDownDelta,
 
     -- * Tooltips
     ttsAlwaysTip,
@@ -310,6 +328,18 @@ ssEndEllipsis = #{const SS_ENDELLIPSIS}
 ssNotify = #{const SS_NOTIFY}
 ssEtchedHorz = #{const SS_ETCHEDHORZ}
 
+bsGroupBox :: DWORD
+bsGroupBox = #{const BS_GROUPBOX}
+
+esAutoHScroll :: DWORD
+esAutoHScroll = #{const ES_AUTOHSCROLL}
+
+-- | An edit control's notifications in WM_COMMAND: its text changed, and it
+-- lost the keyboard.
+enChange, enKillFocus :: WPARAM
+enChange = #{const EN_CHANGE}
+enKillFocus = #{const EN_KILLFOCUS}
+
 trackbarClass :: String
 trackbarClass = "msctls_trackbar32"
 
@@ -380,6 +410,37 @@ withToolInfo owner control text act =
         act p
   where
     size = #{size TTTOOLINFOW}
+
+updownClass :: String
+updownClass = "msctls_updown32"
+
+udsAlignRight, udsArrowKeys, udsHotTrack :: DWORD
+udsAlignRight = #{const UDS_ALIGNRIGHT}
+udsArrowKeys = #{const UDS_ARROWKEYS}
+udsHotTrack = #{const UDS_HOTTRACK}
+
+udmSetBuddy, udmSetRange32, udmSetPos32 :: WindowMessage
+udmSetBuddy = #{const UDM_SETBUDDY}
+udmSetRange32 = #{const UDM_SETRANGE32}
+udmSetPos32 = #{const UDM_SETPOS32}
+
+wmNotify :: WindowMessage
+wmNotify = #{const WM_NOTIFY}
+
+-- | A notification's control, of an NMHDR.
+notifyFrom :: Ptr () -> IO HWND
+notifyFrom = #{peek NMHDR, hwndFrom}
+
+notifyCode :: Ptr () -> IO UINT
+notifyCode = #{peek NMHDR, code}
+
+-- | Up-down arrows about to step.
+udnDeltaPos :: UINT
+udnDeltaPos = #{const UDN_DELTAPOS}
+
+-- | How far an NMUPDOWN steps.
+upDownDelta :: Ptr () -> IO CInt
+upDownDelta = #{peek NMUPDOWN, iDelta}
 
 -- | A hatch of lines up to the right.
 hsBDiagonal :: INT

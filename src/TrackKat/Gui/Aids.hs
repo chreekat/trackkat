@@ -1,6 +1,7 @@
--- | The aids to the response, in its box under the curves, with window =
--- haskell: smoothing and how it is tuned, how leaning moves the view,
--- ignoring still lights, and which tracker runs.
+-- | The aids to the response, in its box under the curves
+-- ("TrackKat.Gui.Response"), with window = haskell: smoothing and how it is
+-- tuned, how leaning moves the view, ignoring still lights, and which
+-- tracker runs.
 module TrackKat.Gui.Aids (makeAids) where
 
 import Data.Bits ((.&.))
@@ -21,12 +22,12 @@ import TrackKat.UI.Settings (Check (..), Toggle (..), toggleChecked)
 
 foreign import ccall unsafe "windows.h GetDlgCtrlID" c_GetDlgCtrlID :: HWND -> IO CInt
 
--- | The aids, in a window, reporting what fails in them. Left is a Windows
--- error code.
+-- | The aids, in the response's window, reporting what fails in them. Left
+-- is a Windows error code.
 makeAids :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int HWND)
-makeAids kit report settings window =
-    -- In the response's box, under its curves, at 96 dpi.
-    makeGroup kit report "The aids" "trackkat_aids" window (12, 672, 696, 56) (aidsProc kit settings)
+makeAids kit report settings response =
+    -- Under the curves, at 96 dpi.
+    makeGroup kit report "The aids" "trackkat_aids" response (2, 172, 696, 56) (aidsProc kit settings)
 
 aidsProc :: Kit -> Settings -> WindowClosure
 aidsProc kit settings w msg wp lp

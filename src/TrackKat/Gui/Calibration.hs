@@ -16,7 +16,7 @@ import Graphics.Win32.Control (bS_PUSHBUTTON, sS_NOPREFIX)
 import Graphics.Win32.GDI.Types (HWND, POINT, allocaPOINT, peekPOINT)
 import Graphics.Win32.Message (wM_COMMAND, wM_CREATE, wM_DRAWITEM, wM_TIMER)
 import Graphics.Win32.Window (WindowClosure, defWindowProc, getWindowRect, sW_HIDE, sW_SHOWNA, wS_TABSTOP)
-import System.Win32.Types (BOOL, UINT)
+import System.Win32.Types (BOOL)
 
 import TrackKat.Display (Shown (..))
 import TrackKat.Gui.Calls (moveWindow, pointerParam, setFocus, setText, showWindow)
@@ -32,9 +32,6 @@ import TrackKat.UI.Draw (Shape (..))
 foreign import ccall unsafe "windows.h GetDlgCtrlID" c_GetDlgCtrlID :: HWND -> IO CInt
 foreign import ccall unsafe "windows.h GetFocus" c_GetFocus :: IO HWND
 foreign import ccall unsafe "windows.h GetCursorPos" c_GetCursorPos :: Ptr POINT -> IO BOOL
-foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> UINT -> IO HWND
-foreign import ccall unsafe "windows.h IsWindowVisible" c_IsWindowVisible :: HWND -> IO BOOL
-foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
 
 -- | The calibration, in a window, reporting what fails in it; Calibrate
 -- now asks with the first action given, and Clear calibration with the
@@ -151,16 +148,13 @@ mouseIn idents margin w = do
     let (l, t, r, b) = foldr1 union rects
         union (l1, t1, r1, b1) (l2, t2, r2, b2) = (min l1 l2, min t1 t2, max r1 r2, max b1 b2)
         m = fromIntegral margin
-    root <- c_GetAncestor w gaRoot
-    shown <- (&&) <$> c_IsWindowVisible root <*> (not <$> c_IsIconic root)
+    shown <- onScreen w
     at <- allocaPOINT $ \p -> do
         ok <- c_GetCursorPos p
         if ok then Just <$> peekPOINT p else pure Nothing
     pure $ case at of
         Just (x, y) | shown && x >= l - m && x < r + m && y >= t - m && y < b + m -> Near
         _ -> Away
-  where
-    gaRoot = 2
 
 -- | Near: within a margin of the cover and what it covers.
 nearness :: Kit -> HWND -> IO Nearness

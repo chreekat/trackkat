@@ -2018,6 +2018,8 @@ static int slider_field(int i) { return i == F_STEADINESS || i == F_RESPONSIVENE
 /* Show a setting pushed from Haskell. */
 static void show_field(int i, const wchar_t *value)
 {
+    if (!field_ctl[i]) /* left out */
+        return;
     if (i == F_LEAN)
         SendMessageW(field_ctl[i], BM_SETCHECK, wcscmp(value, L"screen") != 0 ? BST_CHECKED : BST_UNCHECKED, 0);
     else if (i == F_NPCLIENT)
@@ -2622,7 +2624,8 @@ static void refresh(void)
         InvalidateRect(live_hwnd, NULL, FALSE);
         InvalidateRect(head_ctl, NULL, FALSE);
         for (int i = 0; i < 6; i++)
-            InvalidateRect(curve_plot[i], NULL, FALSE);
+            if (curve_plot[i]) /* not left out */
+                InvalidateRect(curve_plot[i], NULL, FALSE);
     }
 }
 
@@ -2671,7 +2674,7 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
 /* The groups of controls TrackKat.Gui makes instead, in the order
  * build_window comes to them, numbered as hts_gui_build's skip bits. See
  * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_AIDS, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
+enum { GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2749,57 +2752,58 @@ static void build_window(unsigned skip)
         button_proc = (WNDPROC)SetWindowLongPtrW(add_button[i], GWLP_WNDPROC, (LONG_PTR)add_button_proc);
     }
 
-    /* The response: whether changes saved, and the curves, on the box's
-     * top edge beside its caption. */
-    int caption = text_width(bold_font, L"Response");
-    settings_text = tip(
-        control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 18 + caption + 10, RESP_Y - 4, 330, 16, 0),
-        L"Whether the last change was saved to trackkat.conf; changes apply at once");
-    SendMessageW(settings_text, WM_SETFONT, (WPARAM)small_font, FALSE);
-    curves_as_text = tip(control(L"BUTTON", L"Curves as text", WS_TABSTOP | BS_AUTOCHECKBOX, 592, RESP_Y - 8, 104,
-                                 20, ID_CURVES_AS_TEXT),
-                         L"Edit the curves as text, as trackkat.conf has them, for any shape by points");
+    if (!left_out(skip, GROUP_RESPONSE)) {
+        /* The response: whether changes saved, and the curves, on the box's
+         * top edge beside its caption. */
+        int caption = text_width(bold_font, L"Response");
+        settings_text = tip(
+            control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 18 + caption + 10, RESP_Y - 4, 330, 16, 0),
+            L"Whether the last change was saved to trackkat.conf; changes apply at once");
+        SendMessageW(settings_text, WM_SETFONT, (WPARAM)small_font, FALSE);
+        curves_as_text = tip(control(L"BUTTON", L"Curves as text", WS_TABSTOP | BS_AUTOCHECKBOX, 592, RESP_Y - 8, 104,
+                                     20, ID_CURVES_AS_TEXT),
+                             L"Edit the curves as text, as trackkat.conf has them, for any shape by points");
 
-    static const wchar_t plot_tip[] = L"Across, your head; up, the game's view. The dot is your head now";
-    static const wchar_t multiplier_tip[] = L"How many times further the view turns or moves than your head";
-    static const wchar_t precision_tip[] = L"More curve -> Finer control near center of range";
-    static const wchar_t note_tip[] = L"How far your head moves for the view to reach the end of its range";
-    static const wchar_t text_tip[] =
-        L"A multiplier such as 1:6, or 1:6, curve 40, or points such as 10:10 45:120";
-    for (int i = 0; i < 6; i++) {
-        int x = 22 + (i % 3) * 226, y = CURVES_Y + (i / 3) * 72, right = x + 72;
-        curve_plot[i] = tip(CreateWindowExW(0, L"trackkat_curve", L"", WS_CHILD | WS_VISIBLE, S(x), S(y), S(64),
-                                            S(64), main_hwnd, NULL, inst, NULL),
-                            plot_tip);
-        SetWindowLongPtrW(curve_plot[i], GWLP_USERDATA, i);
-        HWND name = tip(label(axis_names[i], right, y, 40), multiplier_tip);
-        SendMessageW(name, WM_SETFONT, (WPARAM)bold_font, FALSE);
-        curve_extra[i][0] = tip(label(L"×", right + 52, y, 12), multiplier_tip);
-        multiplier_edit[i] = tip(
-            control(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, right + 66, y, 74, 23, ID_MULTIPLIER + i), multiplier_tip);
-        multiplier_step[i] = tip(control(UPDOWN_CLASSW, L"", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_HOTTRACK, 0, 0, 0,
-                                         0, ID_STEP + i),
-                                 multiplier_tip);
-        SendMessageW(multiplier_step[i], UDM_SETBUDDY, (WPARAM)multiplier_edit[i], 0);
-        SendMessageW(multiplier_step[i], UDM_SETRANGE32, 0, 1000);
-        SendMessageW(multiplier_step[i], UDM_SETPOS32, 0, 500);
-        curve_extra[i][1] = tip(control(L"STATIC", L"Curve", SS_LEFT, right, y + 29, 52, 18, 0), precision_tip);
-        SendMessageW(curve_extra[i][1], WM_SETFONT, (WPARAM)small_font, FALSE);
-        precision_slider[i] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, right + 48,
-                                          y + 26, 72, 22, ID_PRECISION + i),
-                                  precision_tip);
-        SendMessageW(precision_slider[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
-        SendMessageW(precision_slider[i], TBM_SETPAGESIZE, 0, 10);
-        precision_value[i] = tip(control(L"STATIC", L"0", SS_LEFT, right + 120, y + 29, 22, 18, 0), precision_tip);
-        SendMessageW(precision_value[i], WM_SETFONT, (WPARAM)small_font, FALSE);
-        field_ctl[F_YAW + i] = tip(edit(F_YAW + i, right, y + 25, 140), text_tip);
-        ShowWindow(field_ctl[F_YAW + i], SW_HIDE);
-        curve_note[i] = tip(
-            control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, right, y + 49, 142, 16, 0), note_tip);
-        SendMessageW(curve_note[i], WM_SETFONT, (WPARAM)small_font, FALSE);
-    }
-    /* Aids to the response. */
-    if (!left_out(skip, GROUP_AIDS)) {
+        static const wchar_t plot_tip[] = L"Across, your head; up, the game's view. The dot is your head now";
+        static const wchar_t multiplier_tip[] = L"How many times further the view turns or moves than your head";
+        static const wchar_t precision_tip[] = L"More curve -> Finer control near center of range";
+        static const wchar_t note_tip[] = L"How far your head moves for the view to reach the end of its range";
+        static const wchar_t text_tip[] =
+            L"A multiplier such as 1:6, or 1:6, curve 40, or points such as 10:10 45:120";
+        for (int i = 0; i < 6; i++) {
+            int x = 22 + (i % 3) * 226, y = CURVES_Y + (i / 3) * 72, right = x + 72;
+            curve_plot[i] = tip(CreateWindowExW(0, L"trackkat_curve", L"", WS_CHILD | WS_VISIBLE, S(x), S(y), S(64),
+                                                S(64), main_hwnd, NULL, inst, NULL),
+                                plot_tip);
+            SetWindowLongPtrW(curve_plot[i], GWLP_USERDATA, i);
+            HWND name = tip(label(axis_names[i], right, y, 40), multiplier_tip);
+            SendMessageW(name, WM_SETFONT, (WPARAM)bold_font, FALSE);
+            curve_extra[i][0] = tip(label(L"×", right + 52, y, 12), multiplier_tip);
+            multiplier_edit[i] = tip(
+                control(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, right + 66, y, 74, 23, ID_MULTIPLIER + i),
+                multiplier_tip);
+            multiplier_step[i] = tip(control(UPDOWN_CLASSW, L"", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_HOTTRACK, 0, 0, 0,
+                                             0, ID_STEP + i),
+                                     multiplier_tip);
+            SendMessageW(multiplier_step[i], UDM_SETBUDDY, (WPARAM)multiplier_edit[i], 0);
+            SendMessageW(multiplier_step[i], UDM_SETRANGE32, 0, 1000);
+            SendMessageW(multiplier_step[i], UDM_SETPOS32, 0, 500);
+            curve_extra[i][1] = tip(control(L"STATIC", L"Curve", SS_LEFT, right, y + 29, 52, 18, 0), precision_tip);
+            SendMessageW(curve_extra[i][1], WM_SETFONT, (WPARAM)small_font, FALSE);
+            precision_slider[i] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, right + 48,
+                                              y + 26, 72, 22, ID_PRECISION + i),
+                                      precision_tip);
+            SendMessageW(precision_slider[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
+            SendMessageW(precision_slider[i], TBM_SETPAGESIZE, 0, 10);
+            precision_value[i] = tip(control(L"STATIC", L"0", SS_LEFT, right + 120, y + 29, 22, 18, 0), precision_tip);
+            SendMessageW(precision_value[i], WM_SETFONT, (WPARAM)small_font, FALSE);
+            field_ctl[F_YAW + i] = tip(edit(F_YAW + i, right, y + 25, 140), text_tip);
+            ShowWindow(field_ctl[F_YAW + i], SW_HIDE);
+            curve_note[i] = tip(
+                control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, right, y + 49, 142, 16, 0), note_tip);
+            SendMessageW(curve_note[i], WM_SETFONT, (WPARAM)small_font, FALSE);
+        }
+        /* Aids to the response. */
         control(L"STATIC", L"", SS_ETCHEDHORZ, 22, AIDS_Y - 8, 676, 2, 0);
         static const wchar_t smoothing_tip[] =
             L"Calm the view while your head is still, for a little lag when you move";
@@ -2898,7 +2902,8 @@ static void build_window(unsigned skip)
     group(L"Control bindings", 10, BIND_Y, 700, BIND_H);
     tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
     place_bindings_tip();
-    group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
+    if (!(skip >> GROUP_RESPONSE & 1))
+        group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
     if (!(skip >> GROUP_LOG_LINE & 1))
         control(L"STATIC", L"", SS_ETCHEDFRAME, 10, LOG_Y, 700, 36, 0);
 }
@@ -3553,9 +3558,6 @@ void hts_gui_open_settings_now(void) { open_settings_file(); }
 /* Whether the tray icon is removed for good. */
 int hts_gui_stopping(void) { return InterlockedCompareExchange(&stopping, 0, 0); }
 
-/* An axis's curve as typed, in FIELD_MAX characters, for
- * TrackKat.Gui.Curve. */
-void hts_gui_curve_text(int axis, wchar_t *text) { GetWindowTextW(field_ctl[F_YAW + axis], text, FIELD_MAX); }
 
 /* The head view shown, numbered as head_view, for TrackKat.Gui.Live. */
 int hts_gui_head_view(void) { return head_view; }
