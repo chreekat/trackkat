@@ -50,16 +50,16 @@ data Scrolling = Scrolling
 
 -- | Make the window, hidden, named for the version shown, reporting what
 -- fails in it. Left is a Windows error code.
-makeMain :: Kit -> (String -> IO ()) -> IO (Either Int HWND)
-makeMain kit report = do
+makeMain :: Kit -> (String -> IO ()) -> IO () -> IO (Either Int HWND)
+makeMain kit report save = do
     sc <- Scrolling <$> newIORef 0 <*> newIORef False
     version <- shownVersion <$> snapshot
-    ownWindow report "The window" "trackkat_window" ("trackkat " ++ version) (wS_OVERLAPPEDWINDOW .&. complement wS_MAXIMIZEBOX) (s contentWidth, s contentHeight) (mainProc kit sc)
+    ownWindow report "The window" "trackkat_window" ("trackkat " ++ version) (wS_OVERLAPPEDWINDOW .&. complement wS_MAXIMIZEBOX) (s contentWidth, s contentHeight) (mainProc kit save sc)
   where
     s = scaled kit . fromIntegral
 
-mainProc :: Kit -> Scrolling -> WindowClosure
-mainProc kit sc w msg wp lp
+mainProc :: Kit -> IO () -> Scrolling -> WindowClosure
+mainProc kit save sc w msg wp lp
     -- Enter pressing a group's button commands this window, the dialog's.
     | msg == wM_COMMAND && lp /= 0 = do
         parent <- getParent (wordPtrToPtr (fromIntegral lp))
@@ -73,7 +73,8 @@ mainProc kit sc w msg wp lp
         drawn <- if own then drawnButton focus else pure False
         if drawn
             then c_GetDlgCtrlID focus >>= \ident -> send parent wM_COMMAND (fromIntegral ident) (pointerParam focus)
-            else windowProc kit sc w msg wp lp
+            -- Enter elsewhere saves.
+            else save >> windowProc kit sc w msg wp lp
     | otherwise = windowProc kit sc w msg wp lp
 
 -- | Whether a control is a button its parent draws, which Enter doesn't

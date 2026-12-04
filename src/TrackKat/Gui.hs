@@ -80,7 +80,7 @@ import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
 import TrackKat.Gui.Masthead (registerMasthead)
 import TrackKat.Gui.Response (makeResponse)
-import TrackKat.Gui.Settings (newSettings, pushSetting, showPushes, takeSaved)
+import TrackKat.Gui.Settings (newSettings, pushSetting, saveNow, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
 import TrackKat.Gui.Tray (makeTray, startTray)
 import TrackKat.Gui.Window (makeMain)
@@ -157,7 +157,7 @@ withGui HaskellWindow w work = do
     makeAll kit = do
         mapM_ (\register -> register kit guiLog >>= orFail) [registerMasthead, registerCurve, registerLive]
         settings <- newSettings guiLog (ask SaveAction)
-        window <- makeMain kit guiLog >>= orFail
+        window <- makeMain kit guiLog (saveNow settings) >>= orFail
         logWindow <- makeLog kit guiLog >>= orFail
         tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
         -- See Note [The groups cbits/gui.c leaves out].
