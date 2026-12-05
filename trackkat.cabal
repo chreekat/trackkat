@@ -114,6 +114,7 @@ library
     exposed-modules:
       TrackKat.Gui
       TrackKat.Gui.Aids
+      TrackKat.Gui.Bindings
       TrackKat.Gui.BottomRow
       TrackKat.Gui.Calibration
       TrackKat.Gui.Calls

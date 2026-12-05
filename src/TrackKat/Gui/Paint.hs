@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE RecursiveDo #-}
 
 -- | What the parts of trackkat's window drawn in Haskell share: the
 -- program's icons, drawing on a device context with the window's kit, and
@@ -9,6 +10,7 @@ module TrackKat.Gui.Paint (
     Background (..),
     guarded,
     orReport,
+    subclass,
     makeGroup,
     isGroup,
     Canvas (..),
@@ -44,7 +46,7 @@ import Data.Bits ((.|.))
 import Foreign.C.String (newCWString, withCWString, withCWStringLen)
 import Foreign.C.Types (CInt (..), CIntPtr (..))
 import Foreign.Marshal.Array (withArrayLen)
-import Foreign.Ptr (FunPtr, Ptr, castPtr, nullPtr, wordPtrToPtr)
+import Foreign.Ptr (FunPtr, Ptr, castFunPtrToPtr, castPtr, castPtrToFunPtr, nullPtr, ptrToIntPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Bitmap (sRCCOPY)
 import Graphics.Win32.GDI.Brush (nULL_BRUSH)
 import Graphics.Win32.GDI.Pen (PenStyle, pS_DASH, pS_DOT, pS_SOLID)
@@ -111,6 +113,10 @@ foreign import ccall unsafe "windows.h ReleaseDC" c_ReleaseDC :: HWND -> HDC -> 
 foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> UINT -> IO HWND
 foreign import ccall unsafe "windows.h IsWindowVisible" c_IsWindowVisible :: HWND -> IO BOOL
 foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
+foreign import ccall unsafe "windows.h SetWindowLongPtrW" c_SetWindowLongPtr :: HWND -> INT -> CIntPtr -> IO CIntPtr
+
+-- The class's handling can send the thread's windows messages: safe.
+foreign import ccall safe "windows.h CallWindowProcW" c_CallWindowProc :: FunPtr WindowClosure -> WindowClosure
 foreign import ccall "wrapper" mkProc :: WindowClosure -> IO (FunPtr WindowClosure)
 
 -- | Register a window class for a part of the window drawn here; its
@@ -178,6 +184,17 @@ backgroundBrush ButtonFace = wordPtrToPtr (fromIntegral cOLOR_BTNFACE + 1)
 -- can't leave a window procedure but by ending the process.
 guarded :: (String -> IO ()) -> String -> WindowClosure -> WindowClosure
 guarded report part proc w msg wp lp = orReport report part (proc w msg wp lp) (defWindowProc (Just w) msg wp lp)
+
+-- | Handle a control's messages before its class does, as a procedure
+-- given its class's handling, reporting what fails in it and leaving the
+-- message to its class's handling then.
+subclass :: (String -> IO ()) -> String -> HWND -> (WindowClosure -> WindowClosure) -> IO ()
+subclass report part c handle = mdo
+    -- For the life of the process.
+    proc <- mkProc $ \w msg wp lp -> orReport report part (handle classProc w msg wp lp) (classProc w msg wp lp)
+    old <- c_SetWindowLongPtr c gwlpWndProc (fromIntegral (ptrToIntPtr (castFunPtrToPtr proc)))
+    let classProc w msg wp lp = c_CallWindowProc (castPtrToFunPtr (wordPtrToPtr (fromIntegral old))) w msg wp lp
+    pure ()
 
 -- | Run something called back from Windows, or, if it fails, report that,
 -- naming what it was, and run the second thing instead.

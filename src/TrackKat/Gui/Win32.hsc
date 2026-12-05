@@ -27,6 +27,17 @@ module TrackKat.Gui.Win32 (
     wmCtlColorStatic,
     wmContextMenu,
     wmMouseWheel,
+    wmCtlColorEdit,
+    wmXButtonDown,
+    wmNcXButtonDown,
+    wmAppCaptureMouse,
+    msgWindow,
+    msgMessage,
+    msgWParam,
+    dlgcWantAllKeys,
+    dlgcWantTab,
+    dlgcWantMessage,
+    gwlpWndProc,
     setMinTrackSize,
     setMaxTrackSize,
     iconSmall,
@@ -63,6 +74,10 @@ module TrackKat.Gui.Win32 (
     esAutoHScroll,
     enChange,
     enKillFocus,
+    enSetFocus,
+    esMultiline,
+    esAutoVScroll,
+    esWantReturn,
 
     -- * Trackbars
     trackbarClass,
@@ -157,7 +172,7 @@ import Data.Word (Word8)
 import Graphics.Win32.GDI.Types (HBRUSH, HCURSOR, HDC, HICON, HWND)
 import Graphics.Win32.Message (WindowMessage)
 import Graphics.Win32.Window (WindowClosure)
-import System.Win32.Types (DWORD, HINSTANCE, INT, LPCTSTR, UINT, WPARAM)
+import System.Win32.Types (DWORD, HINSTANCE, INT, LPCTSTR, LRESULT, UINT, WPARAM)
 
 -- | An ACTCTXW for a manifest among a module's resources, by its path and
 -- resource number.
@@ -261,6 +276,34 @@ wmCtlColorBtn = #{const WM_CTLCOLORBTN}
 wmCtlColorStatic = #{const WM_CTLCOLORSTATIC}
 wmContextMenu = #{const WM_CONTEXTMENU}
 
+wmCtlColorEdit, wmXButtonDown, wmNcXButtonDown :: WindowMessage
+wmCtlColorEdit = #{const WM_CTLCOLOREDIT}
+wmXButtonDown = #{const WM_XBUTTONDOWN}
+wmNcXButtonDown = #{const WM_NCXBUTTONDOWN}
+
+-- | Asks a binding list's Add button to take the mouse: see its use in
+-- "TrackKat.Gui.Bindings".
+wmAppCaptureMouse :: WindowMessage
+wmAppCaptureMouse = #{const WM_APP} + 3
+
+-- | The window a MSG is for.
+msgWindow :: Ptr () -> IO HWND
+msgWindow = #{peek MSG, hwnd}
+
+msgMessage :: Ptr () -> IO WindowMessage
+msgMessage = #{peek MSG, message}
+
+msgWParam :: Ptr () -> IO WPARAM
+msgWParam = #{peek MSG, wParam}
+
+dlgcWantAllKeys, dlgcWantTab, dlgcWantMessage :: LRESULT
+dlgcWantAllKeys = #{const DLGC_WANTALLKEYS}
+dlgcWantTab = #{const DLGC_WANTTAB}
+dlgcWantMessage = #{const DLGC_WANTMESSAGE}
+
+gwlpWndProc :: INT
+gwlpWndProc = #{const GWLP_WNDPROC}
+
 -- | Set a MINMAXINFO's smallest size the window can be dragged to.
 setMinTrackSize :: Ptr () -> CInt -> CInt -> IO ()
 setMinTrackSize p w h = do
@@ -331,14 +374,18 @@ ssEtchedHorz = #{const SS_ETCHEDHORZ}
 bsGroupBox :: DWORD
 bsGroupBox = #{const BS_GROUPBOX}
 
-esAutoHScroll :: DWORD
+esAutoHScroll, esMultiline, esAutoVScroll, esWantReturn :: DWORD
 esAutoHScroll = #{const ES_AUTOHSCROLL}
+esMultiline = #{const ES_MULTILINE}
+esAutoVScroll = #{const ES_AUTOVSCROLL}
+esWantReturn = #{const ES_WANTRETURN}
 
 -- | An edit control's notifications in WM_COMMAND: its text changed, and it
 -- lost the keyboard.
-enChange, enKillFocus :: WPARAM
+enChange, enKillFocus, enSetFocus :: WPARAM
 enChange = #{const EN_CHANGE}
 enKillFocus = #{const EN_KILLFOCUS}
+enSetFocus = #{const EN_SETFOCUS}
 
 trackbarClass :: String
 trackbarClass = "msctls_trackbar32"

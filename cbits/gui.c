@@ -1974,6 +1974,8 @@ static void list_to_box(int field, const wchar_t *list)
  * too long for its field. */
 static void add_binding(int field, const wchar_t *binding)
 {
+    if (!field_ctl[field]) /* left out */
+        return;
     wchar_t text[FIELD_MAX];
     if (!list_from_box(field, text, FIELD_MAX))
         return;
@@ -2674,7 +2676,7 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
 /* The groups of controls TrackKat.Gui makes instead, in the order
  * build_window comes to them, numbered as hts_gui_build's skip bits. See
  * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
+enum { GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2732,24 +2734,26 @@ static void build_window(unsigned skip)
     /* Each binding list in a column under its switch. A box never wraps, so
      * that a line is a binding; a long one scrolls sideways as it is edited, and
      * the smaller type shows more of it. */
-    static const wchar_t *const headings[LISTS] = {L"RECENTER", L"PAUSE", L"TRIM", L"AIM"};
-    static const int add_ids[LISTS] = {ID_ADD_RECENTER, ID_ADD_PAUSE, ID_ADD_TRIM, ID_ADD_AIM};
-    int column_w = SWITCH_W - 8;
-    for (int i = 0; i < LISTS; i++) {
-        int x = column_x(i);
-        list_heading[i] = tip(control(L"STATIC", headings[i], SS_OWNERDRAW, x, BIND_Y + 20, column_w, 20, 0),
-                              bindings_tip);
-        HWND box = CreateWindowExW(0, L"EDIT", L"",
-                                   WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | ES_MULTILINE |
-                                       ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
-                                   S(x), S(BIND_Y + 44), S(column_w), S(64), main_hwnd,
-                                   (HMENU)(INT_PTR)(ID_FIELD + F_RECENTER + i), inst, NULL);
-        SendMessageW(box, WM_SETFONT, (WPARAM)small_font, FALSE);
-        edit_proc = (WNDPROC)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)list_box_proc);
-        field_ctl[F_RECENTER + i] = tip(box, bindings_tip);
-        add_button[i] = tip(control(L"BUTTON", L"Add…", WS_TABSTOP | BS_PUSHBUTTON, x, BIND_Y + 112, 100, 24, add_ids[i]),
-                            bindings_tip);
-        button_proc = (WNDPROC)SetWindowLongPtrW(add_button[i], GWLP_WNDPROC, (LONG_PTR)add_button_proc);
+    if (!left_out(skip, GROUP_BINDINGS)) {
+        static const wchar_t *const headings[LISTS] = {L"RECENTER", L"PAUSE", L"TRIM", L"AIM"};
+        static const int add_ids[LISTS] = {ID_ADD_RECENTER, ID_ADD_PAUSE, ID_ADD_TRIM, ID_ADD_AIM};
+        int column_w = SWITCH_W - 8;
+        for (int i = 0; i < LISTS; i++) {
+            int x = column_x(i);
+            list_heading[i] = tip(control(L"STATIC", headings[i], SS_OWNERDRAW, x, BIND_Y + 20, column_w, 20, 0),
+                                  bindings_tip);
+            HWND box = CreateWindowExW(0, L"EDIT", L"",
+                                       WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | ES_MULTILINE |
+                                           ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
+                                       S(x), S(BIND_Y + 44), S(column_w), S(64), main_hwnd,
+                                       (HMENU)(INT_PTR)(ID_FIELD + F_RECENTER + i), inst, NULL);
+            SendMessageW(box, WM_SETFONT, (WPARAM)small_font, FALSE);
+            edit_proc = (WNDPROC)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)list_box_proc);
+            field_ctl[F_RECENTER + i] = tip(box, bindings_tip);
+            add_button[i] = tip(control(L"BUTTON", L"Add…", WS_TABSTOP | BS_PUSHBUTTON, x, BIND_Y + 112, 100, 24, add_ids[i]),
+                                bindings_tip);
+            button_proc = (WNDPROC)SetWindowLongPtrW(add_button[i], GWLP_WNDPROC, (LONG_PTR)add_button_proc);
+        }
     }
 
     if (!left_out(skip, GROUP_RESPONSE)) {
@@ -2899,9 +2903,11 @@ static void build_window(unsigned skip)
     }
 
     /* Boxes last, beneath the controls they frame. */
-    group(L"Control bindings", 10, BIND_Y, 700, BIND_H);
-    tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
-    place_bindings_tip();
+    if (!(skip >> GROUP_BINDINGS & 1)) {
+        group(L"Control bindings", 10, BIND_Y, 700, BIND_H);
+        tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
+        place_bindings_tip();
+    }
     if (!(skip >> GROUP_RESPONSE & 1))
         group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
     if (!(skip >> GROUP_LOG_LINE & 1))

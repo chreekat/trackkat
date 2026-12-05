@@ -58,7 +58,7 @@ import Data.Ord (Down (..))
 import Foreign.C.String (CWString, peekCWString, withCWString)
 import Foreign.C.Types (CFloat (..), CInt (..), CUInt (..))
 import Foreign.Marshal.Array (allocaArray, withArray, withArrayLen)
-import Foreign.Ptr (Ptr, nullPtr)
+import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (wM_QUIT)
 import Graphics.Win32.Window (LPMSG, allocaMessage, dispatchMessage, getMessage, translateMessage)
@@ -71,6 +71,7 @@ import TrackKat.Config (KeyOrButton, WhichWindow (..), keyFromCodes, renderKeyOr
 import TrackKat.Controls (Hotkey (..))
 import TrackKat.Display
 import TrackKat.Frame (Blob (..))
+import TrackKat.Gui.Bindings (clickAway, makeBindings)
 import TrackKat.Gui.BottomRow (makeBottomRow)
 import TrackKat.Gui.Calibration (makeCalibration)
 import TrackKat.Gui.Calls (placeAfter, raiseWindow)
@@ -153,8 +154,8 @@ withGui HaskellWindow w work = do
         kit <- setUp
         takeSnapshot
         result <- start kit
-        putMVar made (result, thread)
-        when (isRight result) (allocaMessage messageLoop)
+        putMVar made (() <$ result, thread)
+        either (const (pure ())) (allocaMessage . messageLoop) result
     start kit = first (\(Failed e) -> e) <$> try (makeAll kit)
     makeAll kit = do
         mapM_ (\register -> register kit guiLog >>= orFail) [registerMasthead, registerCurve, registerLive]
@@ -167,7 +168,8 @@ withGui HaskellWindow w work = do
         groups <-
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (ResponseGroup, makeResponse kit guiLog settings window)
+                [ (BindingsGroup, makeBindings kit guiLog settings window)
+                , (ResponseGroup, makeResponse kit guiLog settings window)
                 , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
                 , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
@@ -178,12 +180,14 @@ withGui HaskellWindow w work = do
         case w of
             WindowShown -> raiseWindow window
             WindowHidden -> pure ()
+        pure (fromMaybe window (lookup BindingsGroup groups))
     orFail = either (throwIO . Failed) pure
-    messageLoop msg =
+    messageLoop bindings msg =
         getMessage msg Nothing >>= \more -> when more $ do
+            clickAway bindings (castPtr msg)
             handled <- c_dialog_message msg
             when (handled == 0) (translateMessage msg >> void (dispatchMessage msg))
-            messageLoop msg
+            messageLoop bindings msg
 
 -- Note [The groups cbits/gui.c leaves out]
 -- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -195,7 +199,7 @@ withGui HaskellWindow w work = do
 
 -- | A group of the window's controls made here, in the order cbits/gui.c
 -- comes to them, and numbered as it.
-data Group = ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
+data Group = BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
     deriving (Enum, Bounded, Ord, Eq)
 
 -- | Put groups where Tab reaches them among cbits/gui.c's controls. The
