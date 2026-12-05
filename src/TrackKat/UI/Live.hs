@@ -11,6 +11,7 @@ module TrackKat.UI.Live (
     Press (..),
     switchFace,
     switchWords,
+    switchName,
     axisFigure,
 ) where
 
@@ -141,6 +142,24 @@ lampBlue = Lamp (RGB 20 42 69) (RGB 90 169 255) (RGB 185 220 255) (RGB 156 200 2
 -- of its state.
 switchWords :: Shown -> Switch -> (String, String)
 switchWords st which = let (name, line, _) = switchLit st which in (name, line)
+
+-- | A switch's name for screen readers: what it does, or while it is lit
+-- what holds, and the line it says below its name.
+switchName :: Shown -> Switch -> String
+switchName st which = case line of
+    "" -> action
+    _ -> action ++ ": " ++ line
+  where
+    (_, line) = switchWords st which
+    action = case which of
+        RecenterSwitch -> "Recenter"
+        PauseSwitch -> case shownOutput st of
+            Paused _ -> "Paused"
+            Live -> "Pause"
+        TrimSwitch -> "Trim"
+        AimSwitch -> case shownAiming st of
+            Aiming -> "Aiming"
+            NotAiming -> "Aim"
 
 -- | What a switch says, and how it is lit.
 switchLit :: Shown -> Switch -> (String, String, Lamp)

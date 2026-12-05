@@ -4,6 +4,9 @@
 module TrackKat.UI.HeadView (
     Facing (..),
     headScene,
+    nextView,
+    headViewName,
+    headViewTip,
     onHead,
     unseenReflectors,
 ) where
@@ -26,6 +29,24 @@ data Facing = Front | Back
 -- | The head drawn: its centre with the head turned no way, and its
 -- radius, in pixels.
 data Head = Head Double Double Double
+
+-- | The view a click on the head view shows next.
+nextView :: HeadView -> HeadView
+nextView VirtualView = PhysicalView
+nextView PhysicalView = CameraView
+nextView CameraView = VirtualView
+
+-- | The head view's name for screen readers, showing a view.
+headViewName :: HeadView -> String
+headViewName VirtualView = "Head view: virtual, what games see. Click for the physical view."
+headViewName PhysicalView = "Head view: physical, your head as measured. Click for the camera view."
+headViewName CameraView = "Head view: camera, what the sensor sees. Click for the virtual view."
+
+-- | The head view's help, showing a view: what it shows, and how to switch.
+headViewTip :: HeadView -> String
+headViewTip VirtualView = "Virtual: your head as games see it. Click for the physical view"
+headViewTip PhysicalView = "Physical: your head as measured, turning about your neck. Click for camera"
+headViewTip CameraView = "Camera: all the camera sees, the clip's reflectors blue. Click for virtual"
 
 -- | The head view at a number of dots per inch, in a square box of a size
 -- in pixels: the view shown, its name and what it shows top left, and a dot

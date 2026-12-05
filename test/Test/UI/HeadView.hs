@@ -30,6 +30,8 @@ tests = group "Head view" $ do
         says = saysIn PhysicalView
         hollow sc = length [() | Ring Solid _ _ _ _ <- shapes sc]
         (across, _, _) = onHead still{yaw = 30} (0, 0, 1)
+    check "a click goes through the views, virtual, physical and camera, and back" $
+        take 4 (iterate nextView VirtualView) == [VirtualView, PhysicalView, CameraView, VirtualView]
     check "a head turned no way faces us, its nose at the centre" $
         onHead still (0, 0, 1) == (0, 0, Front) && thd (onHead still (0, 0, -1)) == Back
     check "turning right turns the face to the right, as in a mirror" $

@@ -30,6 +30,12 @@ tests = group "Live view" $ do
                 (switchWords st{shownOutput = Paused still{yaw = -3.5, pitch = 12.4}, shownTrim = Trim (HeadPose (-42) 18 2 35 (-20) (-60)), shownAiming = Aiming})
                 [PauseSwitch, TrimSwitch, AimSwitch]
                 == [("PAUSED", "yaw \8722\&4 pitch +12"), ("TRIM", "yaw \8722\&42 pitch +18 \183 moved"), ("AIMING", "Sensitivity reduced")]
+    check "each switch is named for screen readers as it stands" $
+        map (switchName st) [minBound .. maxBound] == ["Recenter", "Pause", "Trim", "Aim"]
+            && map
+                (switchName st{shownOutput = Paused still{yaw = -3.5, pitch = 12.4}, shownTrim = Trim still{yaw = 4}, shownAiming = Aiming})
+                [PauseSwitch, TrimSwitch, AimSwitch]
+                == ["Paused: yaw \8722\&4 pitch +12", "Trim: yaw +4 pitch +0", "Aiming: Sensitivity reduced"]
     check "a lit switch glows inside its edge; an unlit one doesn't" $
         let rounded s w = length [() | Rounded _ _ _ _ <- switchFace 96 (0, 0, 160, 52) Released s w]
          in (rounded st AimSwitch, rounded st{shownAiming = Aiming} AimSwitch) == (1, 6)
