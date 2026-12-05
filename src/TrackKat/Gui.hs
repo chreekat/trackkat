@@ -311,8 +311,11 @@ windowOpen = (/= 0) <$> c_window_open
 -- it: cbits/gui.c's requests, then those of the parts made here.
 takeActions :: IO [Action]
 takeActions = do
+    -- Before cbits/gui.c's: a part made here asks it for anything its own
+    -- request follows from first, so the two are taken together.
+    requested <- takeRequests
     bits <- c_take_actions
-    (++) <$> mapM taken [asked | (asked, b) <- actBits, testBit bits b] <*> takeRequests
+    (++ requested) <$> mapM taken [asked | (asked, b) <- actBits, testBit bits b]
   where
     taken (Asked a) = pure a
     taken (KeyChosenFor k) = do
