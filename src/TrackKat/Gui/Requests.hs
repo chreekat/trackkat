@@ -58,8 +58,7 @@ capture k = atomicModifyIORef' waiting (const (k, ()))
 capturing :: IO (Maybe Hotkey)
 capturing = readIORef waiting
 
--- | Add a binding to a hotkey's list in the window, and stop waiting for
--- one.
+-- | Queue a binding to add to a hotkey's list in the window.
 queueBinding :: Hotkey -> KeyOrButton -> IO ()
 queueBinding k b = atomicModifyIORef' queued (\qs -> ((k, b) : qs, ()))
 

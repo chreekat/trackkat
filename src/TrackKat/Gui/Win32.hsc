@@ -38,6 +38,7 @@ module TrackKat.Gui.Win32 (
     dlgcWantTab,
     dlgcWantMessage,
     gwlpWndProc,
+    gaRoot,
     setMinTrackSize,
     setMaxTrackSize,
     iconSmall,
@@ -303,6 +304,9 @@ dlgcWantMessage = #{const DLGC_WANTMESSAGE}
 
 gwlpWndProc :: INT
 gwlpWndProc = #{const GWLP_WNDPROC}
+
+gaRoot :: UINT
+gaRoot = #{const GA_ROOT}
 
 -- | Set a MINMAXINFO's smallest size the window can be dragged to.
 setMinTrackSize :: Ptr () -> CInt -> CInt -> IO ()

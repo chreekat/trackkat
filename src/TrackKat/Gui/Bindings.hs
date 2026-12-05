@@ -19,7 +19,7 @@ import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message
 import Graphics.Win32.Window (WindowClosure, defWindowProc, wS_CHILD, wS_CLIPSIBLINGS, wS_TABSTOP, wS_VISIBLE)
 import System.Win32.Info (cOLOR_BTNFACE)
-import System.Win32.Types (BOOL, DWORD, HANDLE, LPARAM, WPARAM)
+import System.Win32.Types (BOOL, DWORD, HANDLE, LPARAM, UINT, WPARAM)
 
 import TrackKat.Config (KeyOrButton, keyFromCodes, renderKeyOrButton)
 import TrackKat.Controls (Hotkey (..))
@@ -38,7 +38,7 @@ foreign import ccall unsafe "hts_modifiers_held" c_modifiers_held :: IO CUInt
 foreign import ccall unsafe "windows.h GetDlgCtrlID" c_GetDlgCtrlID :: HWND -> IO CInt
 foreign import ccall unsafe "windows.h GetFocus" c_GetFocus :: IO HWND
 foreign import ccall unsafe "windows.h GetParent" c_GetParent :: HWND -> IO HWND
-foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> CInt -> IO HWND
+foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> UINT -> IO HWND
 foreign import ccall unsafe "windows.h GetCapture" c_GetCapture :: IO HWND
 foreign import ccall unsafe "windows.h SetCapture" c_SetCapture :: HWND -> IO HWND
 foreign import ccall safe "windows.h ReleaseCapture" c_ReleaseCapture :: IO BOOL
@@ -198,8 +198,6 @@ listBox classProc w msg wp lp
         enter <- if lp == 0 then pure False else isEnterDown (wordPtrToPtr (fromIntegral lp))
         pure ((code .&. complement (dlgcWantAllKeys .|. dlgcWantTab)) .|. (if enter then dlgcWantMessage else 0))
     | otherwise = classProc w msg wp lp
-  where
-    gaRoot = 2
 
 -- | Whether a MSG is Enter going down.
 isEnterDown :: Ptr () -> IO Bool
@@ -299,7 +297,7 @@ clickAway bindings m = do
         unless (focus == nullPtr || focus == target) $ do
             parent <- c_GetParent focus
             isBox <- (/= Nothing) . listOf boxId <$> c_GetDlgCtrlID focus
-            when (parent == bindings && isBox) $ c_GetAncestor bindings 2 >>= setFocus
+            when (parent == bindings && isBox) $ c_GetAncestor bindings gaRoot >>= setFocus
   where
     buttonsDown = [wM_LBUTTONDOWN, wM_RBUTTONDOWN, wM_MBUTTONDOWN, wmXButtonDown, wM_NCLBUTTONDOWN, wM_NCRBUTTONDOWN, wM_NCMBUTTONDOWN, wmNcXButtonDown]
 

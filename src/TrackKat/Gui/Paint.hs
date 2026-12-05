@@ -246,8 +246,6 @@ onScreen :: HWND -> IO Bool
 onScreen w = do
     root <- c_GetAncestor w gaRoot
     (&&) <$> c_IsWindowVisible root <*> (not <$> c_IsIconic root)
-  where
-    gaRoot = 2
 
 -- | An icon from the program's resources (icons/trackkat.rc) at a size in
 -- pixels, or Windows' own if the build left it out. Shared: never destroyed.

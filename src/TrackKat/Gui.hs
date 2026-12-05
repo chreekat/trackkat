@@ -165,22 +165,22 @@ withGui HaskellWindow w work = do
         tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
         -- See Note [The groups cbits/gui.c leaves out].
         withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts (groupBits [minBound ..])
-        groups <-
+        bindings <- makeBindings kit guiLog settings window >>= orFail
+        others <-
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (BindingsGroup, makeBindings kit guiLog settings window)
-                , (ResponseGroup, makeResponse kit guiLog settings window)
+                [ (ResponseGroup, makeResponse kit guiLog settings window)
                 , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
                 , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
                 ]
-        placeGroups groups
+        placeGroups ((BindingsGroup, bindings) : others)
         showPushes settings
         startTray tray
         case w of
             WindowShown -> raiseWindow window
             WindowHidden -> pure ()
-        pure (fromMaybe window (lookup BindingsGroup groups))
+        pure bindings
     orFail = either (throwIO . Failed) pure
     messageLoop bindings msg =
         getMessage msg Nothing >>= \more -> when more $ do
