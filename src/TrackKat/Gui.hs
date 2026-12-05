@@ -44,6 +44,7 @@ module TrackKat.Gui (
     takeSavedSettings,
 ) where
 
+import Control.Applicative ((<|>))
 import Control.Concurrent.Async (link, wait, withAsyncBound)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (Exception, bracket, finally, throwIO, try)
@@ -79,6 +80,8 @@ import TrackKat.Gui.Live (registerLive)
 import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
 import TrackKat.Gui.Masthead (registerMasthead)
+import TrackKat.Gui.Requests (Action (..), queueBinding, request, takeRequests)
+import qualified TrackKat.Gui.Requests as Requests (capturing)
 import TrackKat.Gui.Response (makeResponse)
 import TrackKat.Gui.Settings (newSettings, pushSetting, saveNow, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
@@ -96,7 +99,6 @@ foreign import ccall safe "hts_gui_build" c_build :: HWND -> HWND -> HWND -> CIn
 foreign import ccall safe "hts_gui_refresh" c_refresh :: IO ()
 foreign import ccall unsafe "hts_gui_group_after" c_group_after :: CInt -> IO HWND
 foreign import ccall unsafe "windows.h SetProcessDPIAware" c_SetProcessDPIAware :: IO BOOL
-foreign import ccall unsafe "hts_gui_ask" c_ask :: CInt -> IO ()
 foreign import ccall safe "hts_gui_dialog_message" c_dialog_message :: LPMSG -> IO CInt
 foreign import ccall safe "hts_gui_stop" c_stop :: IO ()
 foreign import ccall safe "hts_gui_quit" c_quit :: IO ()
@@ -228,7 +230,7 @@ choose _ QuitChoice = ask QuitAction
 
 -- | Ask for something, as the window does, for 'takeActions'.
 ask :: Action -> IO ()
-ask a = forM_ [b | (Asked a', b) <- actBits, a' == a] (c_ask . shiftL 1)
+ask = request
 
 windowCode :: WindowAtStart -> CInt
 windowCode WindowShown = 1
@@ -301,35 +303,12 @@ showOffer o = do
 windowOpen :: IO Bool
 windowOpen = (/= 0) <$> c_window_open
 
--- | Something the user asked for in the window or the tray.
-data Action
-    = RecenterAction
-    | PauseAction
-    | TrimAction
-    | AimAction
-    | CalibrateAction
-    | -- | forget the learnt calibration and track afresh
-      ClearCalibrationAction
-    | QuitAction
-    | -- | the strip's button, or its item in the tray's menu
-      OfferAction
-    | -- | look for a newer version now
-      CheckForUpdatesAction
-    | -- | a change in the window to save: take it with 'takeSavedSettings'
-      SaveAction
-    | -- | the Edit settings file button, which first asks to save a change
-      -- waiting to be ('SaveAction'), but nothing else
-      OpenSettingsAction
-    | -- | a key pressed to add to a binding list, if it has a name
-      KeyChosen Hotkey (Maybe KeyOrButton)
-    deriving (Eq, Show)
-
 -- | What the user asked for since the last call, in the order to act on
--- it.
+-- it: cbits/gui.c's requests, then those of the parts made here.
 takeActions :: IO [Action]
 takeActions = do
     bits <- c_take_actions
-    mapM taken [asked | (asked, b) <- actBits, testBit bits b]
+    (++) <$> mapM taken [asked | (asked, b) <- actBits, testBit bits b] <*> takeRequests
   where
     taken (Asked a) = pure a
     taken (KeyChosenFor k) = do
@@ -363,21 +342,25 @@ actBits =
     , (KeyChosenFor AimKey, 13)
     ]
 
--- | The binding list waiting for a key or joystick button to add, if any.
+-- | The binding list waiting for a key or joystick button to add, if any:
+-- cbits/gui.c's or one made here.
 capturing :: IO (Maybe Hotkey)
-capturing =
-    c_capturing >>= \case
-        0 -> pure (Just RecenterKey)
-        1 -> pure (Just PauseKey)
-        2 -> pure (Just TrimKey)
-        3 -> pure (Just AimKey)
-        _ -> pure Nothing
+capturing = (<|>) <$> Requests.capturing <*> (fromC <$> c_capturing)
+  where
+    fromC = \case
+        0 -> Just RecenterKey
+        1 -> Just PauseKey
+        2 -> Just TrimKey
+        3 -> Just AimKey
+        _ -> Nothing
 
 -- | Add a key or button to a hotkey's list in the window, if it has one,
 -- bound as the settings file binds one with no gesture written, and stop
 -- waiting for one.
 addBinding :: Hotkey -> KeyOrButton -> IO ()
-addBinding k b = forM_ (list k) $ \which -> withCWString (renderKeyOrButton b) (c_add_binding which)
+addBinding k b = do
+    queueBinding k b
+    forM_ (list k) $ \which -> withCWString (renderKeyOrButton b) (c_add_binding which)
 
 -- | How cbits/gui.c numbers the binding lists; marking has none, and is
 -- bound in the settings file alone.

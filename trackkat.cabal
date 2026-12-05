@@ -126,6 +126,7 @@ library
       TrackKat.Gui.Masthead
       TrackKat.Gui.Response
       TrackKat.Gui.Paint
+      TrackKat.Gui.Requests
       TrackKat.Gui.Settings
       TrackKat.Gui.Shown
       TrackKat.Gui.Tips
