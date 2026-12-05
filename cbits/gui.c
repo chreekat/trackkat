@@ -2018,7 +2018,7 @@ static int slider_field(int i) { return i == F_STEADINESS || i == F_RESPONSIVENE
 /* Show a setting pushed from Haskell. */
 static void show_field(int i, const wchar_t *value)
 {
-    if (!field_ctl[i]) /* left out */
+    if (!field_ctl[i] && i != F_HEAD_VIEW) /* left out; the head view shows in head_ctl */
         return;
     if (i == F_LEAN)
         SendMessageW(field_ctl[i], BM_SETCHECK, wcscmp(value, L"screen") != 0 ? BST_CHECKED : BST_UNCHECKED, 0);
