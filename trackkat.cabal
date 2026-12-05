@@ -82,6 +82,7 @@ library
     TrackKat.Trackers
     TrackKat.UI.Cover
     TrackKat.UI.Curve
+    TrackKat.UI.Bindings
     TrackKat.UI.Response
     TrackKat.UI.Draw
     TrackKat.UI.HeadView
@@ -287,6 +288,7 @@ test-suite tests
     Test.Trackers
     Test.UI.Cover
     Test.UI.Curve
+    Test.UI.Bindings
     Test.UI.Response
     Test.UI.HeadView
     Test.UI.Live
