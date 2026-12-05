@@ -59,6 +59,7 @@ import Foreign.C.String (CWString, peekCWString, withCWString)
 import Foreign.C.Types (CFloat (..), CInt (..), CUInt (..))
 import Foreign.Marshal.Array (allocaArray, withArray, withArrayLen)
 import Foreign.Ptr (Ptr, castPtr, nullPtr)
+import GHC.Clock (getMonotonicTimeNSec)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (wM_QUIT)
 import Graphics.Win32.Window (LPMSG, allocaMessage, dispatchMessage, getMessage, translateMessage)
@@ -268,19 +269,17 @@ showVersion v = tell (\s -> s{shownVersion = v}) >> withCWString v c_version
 openSettingsFile :: FilePath -> IO ()
 openSettingsFile path = withCWString path c_open_settings
 
--- | Whether the window's Check for updates button works: only for a copy
--- that updates itself.
-data UpdateButton = UpdateButtonEnabled | UpdateButtonDisabled
-
 -- | Enable the Check for updates button, or not. Call before 'withGui'.
 showUpdateButton :: UpdateButton -> IO ()
-showUpdateButton UpdateButtonEnabled = c_updatable 1
-showUpdateButton UpdateButtonDisabled = c_updatable 0
+showUpdateButton b = tell (\s -> s{shownUpdateButton = b}) >> c_updatable (case b of UpdateButtonEnabled -> 1; UpdateButtonDisabled -> 0)
 
 -- | Show a look for a newer version running, on the Check for updates
 -- button, which says so and can't be clicked until it is done.
 showUpdateCheck :: UpdateCheck -> IO ()
-showUpdateCheck c = tell (\s -> s{shownCheck = c}) >> c_checking (case c of CheckRunning -> 1; CheckIdle -> 0)
+showUpdateCheck c = do
+    ms <- (`div` 1000000) <$> getMonotonicTimeNSec
+    tell (\s -> s{shownCheck = c, shownLookEnded = if shownCheck s == CheckRunning && c == CheckIdle then Just ms else shownLookEnded s})
+    c_checking (case c of CheckRunning -> 1; CheckIdle -> 0)
 
 -- | Show what the last look for a newer version found, in the strip across
 -- the top of the window, beside the Check for updates button.

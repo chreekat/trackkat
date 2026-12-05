@@ -3,6 +3,7 @@ module TrackKat.Display (
     CameraState (..),
     Sighting (..),
     Output (..),
+    UpdateButton (..),
     UpdateCheck (..),
     UpdateStatus (..),
     Notice (..),
@@ -12,6 +13,8 @@ module TrackKat.Display (
     Tracked (..),
     tracked,
 ) where
+
+import Data.Word (Word64)
 
 import TrackKat.Frame (Blob)
 import TrackKat.Linear (V3)
@@ -40,6 +43,11 @@ data Output
     = Live
     | -- | the view held
       Paused HeadPose
+    deriving (Eq, Show)
+
+-- | Whether the window's Check for updates button works: only for a copy
+-- that updates itself.
+data UpdateButton = UpdateButtonEnabled | UpdateButtonDisabled
     deriving (Eq, Show)
 
 -- | Whether trackkat is looking for a newer version.
@@ -88,7 +96,11 @@ data Shown = Shown
     , shownGameName :: !(Maybe String)
     -- ^ one of them, if its name is known
     , shownStats :: !String
+    , shownUpdateButton :: !UpdateButton
     , shownCheck :: !UpdateCheck
+    , shownLookEnded :: !(Maybe Word64)
+    -- ^ when the last look for a newer version ended, if one has, in
+    -- milliseconds on 'GHC.Clock.getMonotonicTimeNSec''s clock
     , shownStatus :: !(Maybe UpdateStatus)
     -- ^ what the last look for a newer version found, if there was one
     , shownOffer :: !(Maybe Notice)
@@ -116,7 +128,9 @@ nothingShown =
         , shownGames = 0
         , shownGameName = Nothing
         , shownStats = ""
+        , shownUpdateButton = UpdateButtonDisabled
         , shownCheck = CheckIdle
+        , shownLookEnded = Nothing
         , shownStatus = Nothing
         , shownOffer = Nothing
         , shownCalibration = ""
