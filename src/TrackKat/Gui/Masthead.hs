@@ -1,36 +1,67 @@
 -- | The masthead across the top of trackkat's window, with window = haskell:
 -- trackkat, its version, and what the last look for a newer one found, or an
--- offer on amber ("TrackKat.UI.Masthead"). Its buttons are cbits/gui.c's,
--- children of it.
-module TrackKat.Gui.Masthead (registerMasthead) where
+-- offer on amber ("TrackKat.UI.Masthead"), with a button to look again or
+-- to take the offer.
+module TrackKat.Gui.Masthead (makeMasthead) where
 
-import Control.Monad (when)
+import Control.Monad (unless, when)
+import Data.Bits ((.&.), (.|.))
+import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Foreign.C.Types (CInt (..))
 import Foreign.Ptr (ptrToIntPtr, wordPtrToPtr)
+import GHC.Clock (getMonotonicTimeNSec)
+import Graphics.Win32.Control (bS_DEFPUSHBUTTON, bS_PUSHBUTTON)
 import Graphics.Win32.GDI.Types (HWND)
-import Graphics.Win32.Message (wM_COMMAND, wM_ERASEBKGND, wM_PAINT)
-import Graphics.Win32.Window (WindowClosure, defWindowProc, getClientRect, getParent, sendMessage)
+import Graphics.Win32.Message (wM_COMMAND, wM_CREATE, wM_ERASEBKGND, wM_PAINT, wM_TIMER)
+import Graphics.Win32.Window (WindowClosure, defWindowProc, getClientRect, sW_HIDE, sW_SHOWNA, wS_TABSTOP)
 import System.Win32.Types (HANDLE)
 
-import TrackKat.Display (Shown)
+import TrackKat.Display (Notice (..), Shown (..))
+import TrackKat.Gui.Calls (enableWindow, setFocus, setText, showWindow)
+import TrackKat.Gui.Controls (child, control)
 import TrackKat.Gui.Kit (Kit, scaled)
 import TrackKat.Gui.Paint
 import TrackKat.Gui.Shown (snapshot)
+import TrackKat.Gui.Tips (Tips, retip, tip)
 import TrackKat.Gui.Win32 (dtLeft, wmCtlColorBtn, wmPrintClient)
 import TrackKat.UI.Masthead
+import TrackKat.UI.Window (contentWidth)
 
--- | Register the masthead's window class, reporting what fails in it.
-registerMasthead :: Kit -> (String -> IO ()) -> IO (Either Int ())
-registerMasthead kit report = do
+foreign import ccall unsafe "windows.h GetFocus" c_GetFocus :: IO HWND
+
+-- | The masthead, across the top of a window, reporting what fails in it;
+-- Check for updates asks with the first action given, and the offer's
+-- button with the second. Left is a Windows error code.
+makeMasthead :: Kit -> (String -> IO ()) -> Tips -> IO () -> IO () -> HWND -> IO (Either Int HWND)
+makeMasthead kit report tips check offer window = do
     -- The brushes behind its buttons' rounded corners, for the life of the
     -- process.
     quiet <- solidBrush stripColour
     offering <- solidBrush offerColour
-    -- As cbits/gui.c's build_window makes it.
-    registerPart report "The masthead" "trackkat_strip" Unfilled (mastheadProc kit quiet offering)
+    showing <- newIORef Nothing
+    makeGroup kit report "The masthead" "trackkat_strip" Unfilled window (0, 0, contentWidth, mastheadHeight) (mastheadProc kit tips check offer quiet offering showing)
 
-mastheadProc :: Kit -> HANDLE -> HANDLE -> WindowClosure
-mastheadProc kit quiet offering w msg wp lp
+-- | The masthead's height, at 96 dpi.
+mastheadHeight :: Int
+mastheadHeight = 40
+
+-- | What the masthead and its buttons show.
+data Showing = Showing MastheadSays (Maybe Notice) CheckButton
+    deriving (Eq)
+
+mastheadProc :: Kit -> Tips -> IO () -> IO () -> HANDLE -> HANDLE -> IORef (Maybe Showing) -> WindowClosure
+mastheadProc kit tips check offer quiet offering showing w msg wp lp
+    | msg == wM_CREATE = do
+        build kit tips w
+        update
+        everyRefresh w
+        pure 0
+    | msg == wM_TIMER = update >> pure 0
+    | msg == wM_COMMAND = do
+        let ident = fromIntegral (wp .&. 0xFFFF)
+        when (ident == checkId) check
+        when (ident == offerId) offer
+        pure 0
     | msg == wM_ERASEBKGND = pure 1
     | msg == wM_PAINT = do
         painted kit w (paintIn w)
@@ -41,8 +72,46 @@ mastheadProc kit quiet offering w msg wp lp
         s <- snapshot
         let brush = case mastheadSays s of SaysOffer _ -> offering; _ -> quiet
         pure (fromIntegral (ptrToIntPtr brush))
-    | msg == wM_COMMAND = getParent w >>= \parent -> sendMessage parent msg wp lp
     | otherwise = defWindowProc (Just w) msg wp lp
+  where
+    update = do
+        s <- snapshot
+        ms <- (`div` 1000000) <$> getMonotonicTimeNSec
+        let now = Showing (mastheadSays s) (shownOffer s) (checkButton ms s)
+        before <- readIORef showing
+        unless (before == Just now) $ do
+            writeIORef showing (Just now)
+            redraw w
+            let CheckButton label clickable = checkButton ms s
+            checkControl <- child w checkId
+            setText checkControl label
+            enableWindow checkControl (clickable == Clickable)
+            offerControl <- child w offerId
+            setText offerControl (maybe "" noticeButton (shownOffer s))
+            -- The keyboard follows the button shown.
+            focus <- c_GetFocus
+            let (shown, hidden) = case shownOffer s of
+                    Just _ -> (offerControl, checkControl)
+                    Nothing -> (checkControl, offerControl)
+            showWindow shown (fromIntegral sW_SHOWNA)
+            showWindow hidden (fromIntegral sW_HIDE)
+            when (focus == hidden) (setFocus shown)
+            retip tips w (mastheadTip s)
+
+checkId, offerId :: Int
+checkId = 401
+offerId = 402
+
+-- | Check for updates, and the offer's button in its place, hidden, with
+-- their help and the masthead's.
+build :: Kit -> Tips -> HWND -> IO ()
+build kit tips w = do
+    tip tips w ""
+    checkControl <- control kit w "BUTTON" "Check for updates" (wS_TABSTOP .|. bS_PUSHBUTTON) (contentWidth - 10 - 130, 8, 130, 24) checkId UiFont
+    tip tips checkControl "Look for a newer version now, and fetch it if there is one"
+    offerControl <- control kit w "BUTTON" "" (wS_TABSTOP .|. bS_DEFPUSHBUTTON) (contentWidth - 10 - fromIntegral buttonWidth, 7, fromIntegral buttonWidth, 26) offerId UiFont
+    tip tips offerControl "trackkat restarts in a moment; games keep their head tracking"
+    showWindow offerControl (fromIntegral sW_HIDE)
 
 paintIn :: HWND -> Canvas -> IO ()
 paintIn w dc = do

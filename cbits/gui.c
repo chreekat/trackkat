@@ -2523,6 +2523,8 @@ static void place_bindings_tip(void)
 /* Show the strip's offer, or its button to check for updates. */
 static void show_offer(void)
 {
+    if (!strip_hwnd) /* left out */
+        return;
     int offer = seen.offer[0] != 0;
     HWND focus = GetFocus();
     SetWindowTextW(offer_button, seen.offer_button);
@@ -2622,7 +2624,7 @@ static void refresh(void)
         name_switch(3);
     if (offer_changed)
         show_offer();
-    if (strip_changed)
+    if (strip_changed && strip_hwnd) /* not left out */
         InvalidateRect(strip_hwnd, NULL, FALSE);
     drain_log();
     watch_cover();
@@ -2682,7 +2684,7 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
 /* The groups of controls TrackKat.Gui makes instead, in the order
  * build_window comes to them, numbered as hts_gui_build's skip bits. See
  * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_LIVE, GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
+enum { GROUP_MASTHEAD, GROUP_LIVE, GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2703,18 +2705,21 @@ static void build_window(unsigned skip)
     make_tips();
 
     /* The strip across the top, and its buttons. */
-    strip_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_strip", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                                 0, 0, S(CLIENT_W), S(STRIP_H), main_hwnd, NULL, inst, NULL);
-    tip(strip_hwnd, L"");
-    check_updates = tip(control_in(strip_hwnd, L"BUTTON", L"Check for updates", WS_TABSTOP | BS_PUSHBUTTON,
-                                   CLIENT_W - 10 - 130, 8, 130, 24, ID_CHECK_UPDATES),
-                        L"Look for a newer version now, and fetch it if there is one");
-    EnableWindow(check_updates, updatable);
-    offer_button = tip(control_in(strip_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON,
-                                  CLIENT_W - 10 - STRIP_BUTTON_W, 7, STRIP_BUTTON_W, 26, ID_OFFER),
-                       L"trackkat restarts in a moment; games keep their head tracking");
-    ShowWindow(offer_button, SW_HIDE);
-    tip_strip();
+    if (!left_out(skip, GROUP_MASTHEAD)) {
+        strip_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_strip", L"",
+                                     WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, S(CLIENT_W), S(STRIP_H), main_hwnd,
+                                     NULL, inst, NULL);
+        tip(strip_hwnd, L"");
+        check_updates = tip(control_in(strip_hwnd, L"BUTTON", L"Check for updates", WS_TABSTOP | BS_PUSHBUTTON,
+                                       CLIENT_W - 10 - 130, 8, 130, 24, ID_CHECK_UPDATES),
+                            L"Look for a newer version now, and fetch it if there is one");
+        EnableWindow(check_updates, updatable);
+        offer_button = tip(control_in(strip_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON,
+                                      CLIENT_W - 10 - STRIP_BUTTON_W, 7, STRIP_BUTTON_W, 26, ID_OFFER),
+                           L"trackkat restarts in a moment; games keep their head tracking");
+        ShowWindow(offer_button, SW_HIDE);
+        tip_strip();
+    }
 
     /* The live view, with the switches in it. */
     if (!left_out(skip, GROUP_LIVE)) {

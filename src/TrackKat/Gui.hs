@@ -81,7 +81,7 @@ import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
 import TrackKat.Gui.Live (makeLive)
 import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
-import TrackKat.Gui.Masthead (registerMasthead)
+import TrackKat.Gui.Masthead (makeMasthead)
 import TrackKat.Gui.Requests (Action (..), queueBinding, request, takeRequests)
 import qualified TrackKat.Gui.Requests as Requests (capturing)
 import TrackKat.Gui.Response (makeResponse)
@@ -160,7 +160,7 @@ withGui HaskellWindow w work = do
         either (const (pure ())) (allocaMessage . messageLoop) result
     start kit = first (\(Failed e) -> e) <$> try (makeAll kit)
     makeAll kit = do
-        mapM_ (\register -> register kit guiLog >>= orFail) [registerMasthead, registerCurve]
+        registerCurve kit guiLog >>= orFail
         settings <- newSettings guiLog (ask SaveAction)
         window <- makeMain kit guiLog (saveNow settings) >>= orFail
         logWindow <- makeLog kit guiLog >>= orFail
@@ -173,7 +173,8 @@ withGui HaskellWindow w work = do
         others <-
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (LiveGroup, makeLive kit guiLog tips settings (ask . switchAction) window)
+                [ (MastheadGroup, makeMasthead kit guiLog tips (ask CheckForUpdatesAction) (ask OfferAction) window)
+                , (LiveGroup, makeLive kit guiLog tips settings (ask . switchAction) window)
                 , (ResponseGroup, makeResponse kit guiLog settings window)
                 , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
@@ -204,7 +205,7 @@ withGui HaskellWindow w work = do
 
 -- | A group of the window's controls made here, in the order cbits/gui.c
 -- comes to them, and numbered as it.
-data Group = LiveGroup | BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
+data Group = MastheadGroup | LiveGroup | BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
     deriving (Enum, Bounded, Ord, Eq)
 
 -- | Put groups where Tab reaches them among cbits/gui.c's controls. The
