@@ -4,6 +4,8 @@ module TrackKat.Gui.Tips (
     Tips,
     makeTips,
     tip,
+    retip,
+    tipArea,
 ) where
 
 import Control.Monad (void)
@@ -14,7 +16,7 @@ import Graphics.Win32.Window (cW_USEDEFAULT, wS_EX_TOPMOST, wS_POPUP)
 
 import TrackKat.Gui.Calls (createWindow, pointerParam, send)
 import TrackKat.Gui.Kit (Kit, scaled)
-import TrackKat.Gui.Win32 (ttdtAutoPop, ttmAddTool, ttmSetDelayTime, ttmSetMaxTipWidth, ttsAlwaysTip, ttsNoPrefix, withToolInfo)
+import TrackKat.Gui.Win32 (Tool (..), ttdtAutoPop, ttmAddTool, ttmSetDelayTime, ttmSetMaxTipWidth, ttmUpdateTipText, ttsAlwaysTip, ttsNoPrefix, withToolInfo)
 
 -- | The tooltips over a window.
 data Tips = Tips HWND HWND
@@ -33,5 +35,20 @@ makeTips kit owner = do
 -- | Show help when the mouse rests on a control; a label needs SS_NOTIFY to
 -- notice the mouse.
 tip :: Tips -> HWND -> String -> IO ()
-tip (Tips t owner) control text =
-    withCWString text $ \s -> withToolInfo owner control s $ \info -> void (send t ttmAddTool 0 (pointerParam info))
+tip (Tips t owner) control = addTool t owner (ToolControl control)
+
+-- | Change a control's help.
+retip :: Tips -> HWND -> String -> IO ()
+retip (Tips t owner) control text =
+    withCWString text $ \s -> withToolInfo owner (ToolControl control) s $ \info -> void (send t ttmUpdateTipText 0 (pointerParam info))
+
+-- | Show help when the mouse rests on part of a window drawn in Haskell:
+-- its left, top, right and bottom in pixels, with an ID of its own among
+-- the window's.
+tipArea :: Tips -> HWND -> Int -> (Int, Int, Int, Int) -> String -> IO ()
+tipArea (Tips t owner) w ident (l, top, r, b) =
+    addTool t owner (ToolArea w (fromIntegral ident) (fromIntegral l, fromIntegral top, fromIntegral r, fromIntegral b))
+
+addTool :: HWND -> HWND -> Tool -> String -> IO ()
+addTool t owner tool text =
+    withCWString text $ \s -> withToolInfo owner tool s $ \info -> void (send t ttmAddTool 0 (pointerParam info))

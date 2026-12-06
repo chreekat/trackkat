@@ -11,7 +11,7 @@ import System.Win32.Types (WPARAM)
 
 import TrackKat.Gui.Controls (Switch (..), control, makeSwitch, switchField)
 import TrackKat.Gui.Kit (Kit)
-import TrackKat.Gui.Paint (Font (..), makeGroup)
+import TrackKat.Gui.Paint (Background (..), Font (..), makeGroup)
 import TrackKat.Gui.Settings
 import TrackKat.Gui.Tips (makeTips, tip)
 import TrackKat.Gui.Win32 (ssEtchedHorz)
@@ -27,7 +27,7 @@ foreign import ccall unsafe "hts_gui_save_now" c_save_now :: IO ()
 -- Windows error code.
 makeBottomRow :: Kit -> (String -> IO ()) -> Settings -> IO () -> IO () -> HWND -> IO (Either Int HWND)
 makeBottomRow kit report settings quit editSettings window =
-    makeGroup kit report "The bottom row" "trackkat_bottom" window (0, contentHeight - bottomRowHeight, contentWidth, bottomRowHeight) (rowProc kit settings quit editSettings)
+    makeGroup kit report "The bottom row" "trackkat_bottom" ButtonFace window (0, contentHeight - bottomRowHeight, contentWidth, bottomRowHeight) (rowProc kit settings quit editSettings)
 
 rowProc :: Kit -> Settings -> IO () -> IO () -> WindowClosure
 rowProc kit settings quit editSettings w msg wp lp

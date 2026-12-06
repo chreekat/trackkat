@@ -41,7 +41,7 @@ makeCalibration kit report calibrate clear window = do
     cover <- newIORef closedCover
     shown <- newIORef ""
     -- Between the response and the log's line, at 96 dpi.
-    makeGroup kit report "The calibration" "trackkat_calibration" window (10, 746, 700, 58) (calibrationProc kit calibrate clear cover shown)
+    makeGroup kit report "The calibration" "trackkat_calibration" ButtonFace window (10, 746, 700, 58) (calibrationProc kit calibrate clear cover shown)
 
 calibrationProc :: Kit -> IO () -> IO () -> IORef Cover -> IORef String -> WindowClosure
 calibrationProc kit calibrate clear cover shown w msg wp lp

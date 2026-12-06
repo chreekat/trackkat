@@ -17,6 +17,7 @@ module TrackKat.Gui.Paint (
     painted,
     measured,
     onScreen,
+    redraw,
     resourceIcon,
     programIcon,
     Font (..),
@@ -54,7 +55,7 @@ import Graphics.Win32.GDI.Types (HDC, HICON, HWND, LPRECT, RECT, allocaRECT, pee
 import Graphics.Win32.Message (wM_SETICON)
 import Graphics.Win32.Misc (iDC_ARROW, loadCursor)
 import Graphics.Win32.Resource (iMAGE_ICON, lR_SHARED)
-import Graphics.Win32.Window (LPPAINTSTRUCT, WindowClosure, adjustWindowRect, allocaPAINTSTRUCT, cW_USEDEFAULT, defWindowProc, wS_CHILD, wS_EX_CONTROLPARENT, wS_VISIBLE)
+import Graphics.Win32.Window (LPPAINTSTRUCT, WindowClosure, adjustWindowRect, allocaPAINTSTRUCT, cW_USEDEFAULT, defWindowProc, wS_CHILD, wS_CLIPCHILDREN, wS_EX_CONTROLPARENT, wS_VISIBLE)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Info (cOLOR_BTNFACE, sM_CXICON, sM_CXSMICON)
 import System.Win32.Types (ATOM, BOOL, DWORD, HANDLE, HINSTANCE, INT, LPCTSTR, UINT, WPARAM, getLastError)
@@ -113,6 +114,7 @@ foreign import ccall unsafe "windows.h ReleaseDC" c_ReleaseDC :: HWND -> HDC -> 
 foreign import ccall unsafe "windows.h GetAncestor" c_GetAncestor :: HWND -> UINT -> IO HWND
 foreign import ccall unsafe "windows.h IsWindowVisible" c_IsWindowVisible :: HWND -> IO BOOL
 foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
+foreign import ccall unsafe "windows.h InvalidateRect" c_InvalidateRect :: HWND -> Ptr () -> BOOL -> IO BOOL
 foreign import ccall unsafe "windows.h SetWindowLongPtrW" c_SetWindowLongPtr :: HWND -> INT -> CIntPtr -> IO CIntPtr
 
 -- The class's handling can send the thread's windows messages: safe.
@@ -208,13 +210,13 @@ orReport report what act instead =
 -- dpi, unscrolled, of a class registered for it as by 'registerPart'. Its
 -- controls' commands are its own: see 'isGroup'. Left is a Windows error
 -- code.
-makeGroup :: Kit -> (String -> IO ()) -> String -> String -> HWND -> (Int, Int, Int, Int) -> WindowClosure -> IO (Either Int HWND)
-makeGroup kit report part cls window (x, y, w, h) proc = do
-    registered <- registerPart report part cls ButtonFace proc
+makeGroup :: Kit -> (String -> IO ()) -> String -> String -> Background -> HWND -> (Int, Int, Int, Int) -> WindowClosure -> IO (Either Int HWND)
+makeGroup kit report part cls background window (x, y, w, h) proc = do
+    registered <- registerPart report part cls background proc
     case registered of
         Left e -> pure (Left e)
         Right () -> do
-            g <- createWindow wS_EX_CONTROLPARENT cls "" (wS_CHILD .|. wS_VISIBLE) (s x, s y, s w, s h) (Just window) 0
+            g <- createWindow wS_EX_CONTROLPARENT cls "" (wS_CHILD .|. wS_VISIBLE .|. clipping) (s x, s y, s w, s h) (Just window) 0
             if g == nullPtr
                 then Left . fromIntegral <$> getLastError
                 else do
@@ -222,6 +224,10 @@ makeGroup kit report part cls window (x, y, w, h) proc = do
                     pure (Right g)
   where
     s = scaled kit . fromIntegral
+    -- Painting all of itself, it paints around its controls.
+    clipping = case background of
+        ButtonFace -> 0
+        Unfilled -> wS_CLIPCHILDREN
 
 -- | Whether a window is a group made by 'makeGroup'.
 isGroup :: HWND -> IO Bool
@@ -240,6 +246,10 @@ painted kit w paint = allocaPAINTSTRUCT $ \ps -> bracket (c_BeginPaint w ps) (\_
 -- | Measure on a window's canvas, outside painting it.
 measured :: Kit -> HWND -> (Canvas -> IO a) -> IO a
 measured kit w act = bracket (c_GetDC w) (c_ReleaseDC w) (act . Canvas kit)
+
+-- | Have a window drawn again, over what it shows now.
+redraw :: HWND -> IO ()
+redraw w = () <$ c_InvalidateRect w nullPtr False
 
 -- | Whether a window's top-level window is shown, and not minimized.
 onScreen :: HWND -> IO Bool

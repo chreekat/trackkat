@@ -14,7 +14,7 @@ import Graphics.Win32.Window (WindowClosure, defWindowProc)
 import TrackKat.Gui.Calls (enableWindow, pointerParam)
 import TrackKat.Gui.Controls
 import TrackKat.Gui.Kit (Kit)
-import TrackKat.Gui.Paint (Colour (..), Font (..), labelColours, makeGroup)
+import TrackKat.Gui.Paint (Background (..), Colour (..), Font (..), labelColours, makeGroup)
 import TrackKat.Gui.Settings
 import TrackKat.Gui.Tips (makeTips, tip)
 import TrackKat.Gui.Win32 (ssEtchedHorz, wmCtlColorStatic)
@@ -27,7 +27,7 @@ foreign import ccall unsafe "windows.h GetDlgCtrlID" c_GetDlgCtrlID :: HWND -> I
 makeAids :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int HWND)
 makeAids kit report settings response =
     -- Under the curves, at 96 dpi.
-    makeGroup kit report "The aids" "trackkat_aids" response (2, 172, 696, 56) (aidsProc kit settings)
+    makeGroup kit report "The aids" "trackkat_aids" ButtonFace response (2, 172, 696, 56) (aidsProc kit settings)
 
 aidsProc :: Kit -> Settings -> WindowClosure
 aidsProc kit settings w msg wp lp

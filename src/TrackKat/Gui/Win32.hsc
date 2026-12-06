@@ -76,6 +76,8 @@ module TrackKat.Gui.Win32 (
     enChange,
     enKillFocus,
     enSetFocus,
+    bnClicked,
+    bnDoubleClicked,
     esMultiline,
     esAutoVScroll,
     esWantReturn,
@@ -120,6 +122,8 @@ module TrackKat.Gui.Win32 (
     ttmSetDelayTime,
     ttdtAutoPop,
     ttmAddTool,
+    ttmUpdateTipText,
+    Tool (..),
     withToolInfo,
 
     -- * Text and icons
@@ -391,6 +395,10 @@ enChange = #{const EN_CHANGE}
 enKillFocus = #{const EN_KILLFOCUS}
 enSetFocus = #{const EN_SETFOCUS}
 
+bnClicked, bnDoubleClicked :: WPARAM
+bnClicked = #{const BN_CLICKED}
+bnDoubleClicked = #{const BN_DOUBLECLICKED}
+
 trackbarClass :: String
 trackbarClass = "msctls_trackbar32"
 
@@ -438,25 +446,44 @@ ttsAlwaysTip, ttsNoPrefix :: DWORD
 ttsAlwaysTip = #{const TTS_ALWAYSTIP}
 ttsNoPrefix = #{const TTS_NOPREFIX}
 
-ttmSetMaxTipWidth, ttmSetDelayTime, ttmAddTool :: WindowMessage
+ttmSetMaxTipWidth, ttmSetDelayTime, ttmAddTool, ttmUpdateTipText :: WindowMessage
 ttmSetMaxTipWidth = #{const TTM_SETMAXTIPWIDTH}
 ttmSetDelayTime = #{const TTM_SETDELAYTIME}
 ttmAddTool = #{const TTM_ADDTOOLW}
+ttmUpdateTipText = #{const TTM_UPDATETIPTEXTW}
 
 ttdtAutoPop :: CInt
 ttdtAutoPop = #{const TTDT_AUTOPOP}
 
--- | A TTTOOLINFOW for help on a control, shown over a window, with a text:
--- the size every version of the common controls understands, the control
--- as its ID, and the tooltip watching its mouse itself.
-withToolInfo :: HWND -> HWND -> LPCTSTR -> (Ptr () -> IO a) -> IO a
-withToolInfo owner control text act =
+-- | What a tooltip shows help on.
+data Tool
+    = -- | a control
+      ToolControl HWND
+    | -- | part of a window, by an ID of its own among the window's, at its
+      -- left, top, right and bottom in pixels
+      ToolArea HWND UINT (CInt, CInt, CInt, CInt)
+
+-- | A TTTOOLINFOW for help on a tool, shown over a window, with a text:
+-- the size every version of the common controls understands, and the
+-- tooltip watching the mouse itself.
+withToolInfo :: HWND -> Tool -> LPCTSTR -> (Ptr () -> IO a) -> IO a
+withToolInfo owner tool text act =
     allocaBytes size $ \p -> do
         fillBytes p 0 size
         #{poke TTTOOLINFOW, cbSize} p (#{const TTTOOLINFOW_V2_SIZE} :: UINT)
-        #{poke TTTOOLINFOW, uFlags} p (#{const TTF_IDISHWND} .|. #{const TTF_SUBCLASS} :: UINT)
-        #{poke TTTOOLINFOW, hwnd} p owner
-        #{poke TTTOOLINFOW, uId} p control
+        case tool of
+            ToolControl control -> do
+                #{poke TTTOOLINFOW, uFlags} p (#{const TTF_IDISHWND} .|. #{const TTF_SUBCLASS} :: UINT)
+                #{poke TTTOOLINFOW, hwnd} p owner
+                #{poke TTTOOLINFOW, uId} p control
+            ToolArea w ident (l, t, r, b) -> do
+                #{poke TTTOOLINFOW, uFlags} p (#{const TTF_SUBCLASS} :: UINT)
+                #{poke TTTOOLINFOW, hwnd} p w
+                #{poke TTTOOLINFOW, uId} p (fromIntegral ident :: WPARAM)
+                #{poke TTTOOLINFOW, rect.left} p l
+                #{poke TTTOOLINFOW, rect.top} p t
+                #{poke TTTOOLINFOW, rect.right} p r
+                #{poke TTTOOLINFOW, rect.bottom} p b
         #{poke TTTOOLINFOW, lpszText} p text
         act p
   where

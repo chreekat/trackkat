@@ -53,7 +53,7 @@ makeBindings :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int H
 makeBindings kit report settings window = do
     b <- Bindings kit report settings <$> newIORef False <*> newIORef False
     -- Under the live view, at 96 dpi.
-    makeGroup kit report "The control bindings" "trackkat_bindings" window (10, 354, 700, 146) (bindingsProc b)
+    makeGroup kit report "The control bindings" "trackkat_bindings" ButtonFace window (10, 354, 700, 146) (bindingsProc b)
 
 data Bindings = Bindings
     { bindingsKit :: Kit

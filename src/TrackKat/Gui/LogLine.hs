@@ -17,7 +17,7 @@ import TrackKat.Gui.Calls (raiseWindow, setText)
 import TrackKat.Gui.Controls (child, control)
 import TrackKat.Gui.Kit (Kit)
 import TrackKat.Gui.Log (copyWholeLog)
-import TrackKat.Gui.Paint (Font (..), everyRefresh, makeGroup)
+import TrackKat.Gui.Paint (Background (..), Font (..), everyRefresh, makeGroup)
 import TrackKat.Gui.Shown (logBook)
 import TrackKat.Gui.Tips (makeTips, tip)
 import TrackKat.Gui.Win32 (ssEndEllipsis, ssEtchedFrame)
@@ -29,7 +29,7 @@ makeLogLine :: Kit -> (String -> IO ()) -> HWND -> HWND -> IO (Either Int HWND)
 makeLogLine kit report logWindow window = do
     mark <- newIORef start
     -- Between the calibration and the bottom row, at 96 dpi.
-    makeGroup kit report "The log's line" "trackkat_log_line" window (10, 804, 700, 36) (lineProc kit logWindow mark)
+    makeGroup kit report "The log's line" "trackkat_log_line" ButtonFace window (10, 804, 700, 36) (lineProc kit logWindow mark)
 
 lineProc :: Kit -> HWND -> IORef Mark -> WindowClosure
 lineProc kit logWindow mark w msg wp lp

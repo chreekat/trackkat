@@ -35,7 +35,7 @@ makeResponse :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int H
 makeResponse kit report settings window = do
     r <- Response kit settings <$> newIORef False <*> newIORef ""
     -- Between the bindings and the calibration, at 96 dpi.
-    made <- makeGroup kit report "The response" "trackkat_response" window (10, 500, 700, 238) (responseProc r)
+    made <- makeGroup kit report "The response" "trackkat_response" ButtonFace window (10, 500, 700, 238) (responseProc r)
     case made of
         Left e -> pure (Left e)
         Right w -> do
