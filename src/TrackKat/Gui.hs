@@ -2,9 +2,9 @@
 
 -- | trackkat's window and system tray icon: cbits/gui.c's with window = c,
 -- or with window = haskell, "TrackKat.Gui.Window" and the groups of
--- controls made into it. They run on a thread of their own; state is pushed in with the @show@ functions, which
--- never wait on the window, and what the user asks for is polled with
--- 'takeActions'.
+-- controls made into it. They run on a thread of their own; state is pushed
+-- in with the @show@ functions, which never wait on the window, and what
+-- the user asks for is polled with 'takeActions'.
 module TrackKat.Gui (
     WindowAtStart (..),
     withGui,

@@ -6,7 +6,6 @@ module TrackKat.Gui.Kit (
     setUp,
     scaled,
     fontHandle,
-    fontHandles,
 ) where
 
 import Control.Monad (unless, void, when)
@@ -119,7 +118,3 @@ fontHandle kit font = case font of
     MonoFont -> monoFont fonts
   where
     fonts = kitFonts kit
-
--- | Every font, in the order of 'Font'.
-fontHandles :: Kit -> [HANDLE]
-fontHandles kit = map (fontHandle kit) [UiFont ..]

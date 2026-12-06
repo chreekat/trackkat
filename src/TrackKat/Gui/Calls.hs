@@ -11,7 +11,6 @@ module TrackKat.Gui.Calls (
     setScrollRange,
     setScrollPos,
     raiseWindow,
-    placeAfter,
     setText,
     getText,
     enableWindow,
@@ -27,7 +26,7 @@ import Foreign.Marshal.Array (allocaArray)
 import Foreign.Ptr (Ptr, nullPtr, ptrToWordPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HMENU, HWND)
 import Graphics.Win32.Message (WindowMessage)
-import Graphics.Win32.Window (sWP_NOACTIVATE, sWP_NOMOVE, sWP_NOSIZE, sWP_NOZORDER, sW_RESTORE, sW_SHOW)
+import Graphics.Win32.Window (sWP_NOACTIVATE, sWP_NOMOVE, sWP_NOZORDER, sW_RESTORE, sW_SHOW)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Types (BOOL, DWORD, HINSTANCE, LPARAM, LPCTSTR, LPVOID, LRESULT, UINT, WPARAM)
 
@@ -97,11 +96,6 @@ raiseWindow wnd = do
     void (c_SetForegroundWindow wnd)
 
 foreign import ccall unsafe "windows.h IsIconic" c_IsIconic :: HWND -> IO BOOL
-
--- | Put a window just behind another of its siblings, and so after it in
--- Tab order.
-placeAfter :: HWND -> HWND -> IO ()
-placeAfter wnd sibling = void (c_SetWindowPos wnd sibling 0 0 0 0 (sWP_NOMOVE .|. sWP_NOSIZE .|. sWP_NOACTIVATE))
 
 setText :: HWND -> String -> IO ()
 setText wnd text = withCWString text (void . c_SetWindowText wnd)
