@@ -1256,6 +1256,8 @@ static void switch_words(int which, const wchar_t **name, wchar_t *line, size_t 
 /* Name a switch as it stands, for screen readers, and redraw it. */
 static void name_switch(int which)
 {
+    if (!switch_ctl[which]) /* left out */
+        return;
     static const wchar_t *const action[LISTS] = {L"Recenter", L"Pause", L"Trim", L"Aim"};
     const wchar_t *name;
     const Lamp *lamp;
@@ -2555,6 +2557,8 @@ static void show_head_view(int view)
         L"Head view: physical, your head as measured. Click for the camera view.",
         L"Head view: camera, what the sensor sees. Click for the virtual view."};
     head_view = view;
+    if (!head_ctl) /* left out */
+        return;
     SetWindowTextW(head_ctl, names[view]);
     retip(head_ctl, head_view_tips[view]);
     InvalidateRect(head_ctl, NULL, FALSE);
@@ -2623,8 +2627,10 @@ static void refresh(void)
     drain_log();
     watch_cover();
     if (IsWindowVisible(main_hwnd) && !IsIconic(main_hwnd)) {
-        InvalidateRect(live_hwnd, NULL, FALSE);
-        InvalidateRect(head_ctl, NULL, FALSE);
+        if (live_hwnd) { /* not left out */
+            InvalidateRect(live_hwnd, NULL, FALSE);
+            InvalidateRect(head_ctl, NULL, FALSE);
+        }
         for (int i = 0; i < 6; i++)
             if (curve_plot[i]) /* not left out */
                 InvalidateRect(curve_plot[i], NULL, FALSE);
@@ -2676,7 +2682,7 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
 /* The groups of controls TrackKat.Gui makes instead, in the order
  * build_window comes to them, numbered as hts_gui_build's skip bits. See
  * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
+enum { GROUP_LIVE, GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
 
 /* The control each group left out follows in Tab order. */
 static HWND group_after[GROUPS];
@@ -2711,24 +2717,26 @@ static void build_window(unsigned skip)
     tip_strip();
 
     /* The live view, with the switches in it. */
-    live_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_live", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                                S(10), S(PANEL_Y), S(PANEL_W), S(PANEL_H), main_hwnd, NULL, inst, NULL);
-    live_tips();
-    head_ctl = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8, 8, HEAD_SIZE, HEAD_SIZE,
-                              ID_HEAD_VIEW),
-                   head_view_tips[head_view]);
-    show_head_view(head_view);
-    static const int switch_ids[LISTS] = {ID_RECENTER, ID_PAUSE, ID_TRIM, ID_AIM};
-    static const wchar_t *const switch_tips[LISTS] = {
-        L"Make the way you face now straight ahead, and clear any trim",
-        L"Hold the view still until pressed again. Lit amber while paused",
-        L"Make the current view the new forward. Recenter to disengage",
-        L"Reduced sensitivity for finer control"};
-    for (int i = 0; i < LISTS; i++) {
-        switch_ctl[i] = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8 + i * (SWITCH_W + 10),
-                                       SWITCH_Y, SWITCH_W, SWITCH_H, switch_ids[i]),
-                            switch_tips[i]);
-        name_switch(i);
+    if (!left_out(skip, GROUP_LIVE)) {
+        live_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_live", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                                    S(10), S(PANEL_Y), S(PANEL_W), S(PANEL_H), main_hwnd, NULL, inst, NULL);
+        live_tips();
+        head_ctl = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8, 8, HEAD_SIZE, HEAD_SIZE,
+                                  ID_HEAD_VIEW),
+                       head_view_tips[head_view]);
+        show_head_view(head_view);
+        static const int switch_ids[LISTS] = {ID_RECENTER, ID_PAUSE, ID_TRIM, ID_AIM};
+        static const wchar_t *const switch_tips[LISTS] = {
+            L"Make the way you face now straight ahead, and clear any trim",
+            L"Hold the view still until pressed again. Lit amber while paused",
+            L"Make the current view the new forward. Recenter to disengage",
+            L"Reduced sensitivity for finer control"};
+        for (int i = 0; i < LISTS; i++) {
+            switch_ctl[i] = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW,
+                                           8 + i * (SWITCH_W + 10), SWITCH_Y, SWITCH_W, SWITCH_H, switch_ids[i]),
+                                switch_tips[i]);
+            name_switch(i);
+        }
     }
 
     /* Each binding list in a column under its switch. A box never wraps, so
@@ -3563,20 +3571,6 @@ void hts_gui_open_settings_now(void) { open_settings_file(); }
 
 /* Whether the tray icon is removed for good. */
 int hts_gui_stopping(void) { return InterlockedCompareExchange(&stopping, 0, 0); }
-
-
-/* The head view shown, numbered as head_view, for TrackKat.Gui.Live. */
-int hts_gui_head_view(void) { return head_view; }
-
-/* Which of the live view's controls a window is, for TrackKat.Gui.Live:
- * a switch, numbered as the binding lists, LISTS for the head view, or -1. */
-int hts_gui_live_control(HWND w)
-{
-    for (int i = 0; i < LISTS; i++)
-        if (w == switch_ctl[i])
-            return i;
-    return w == head_ctl ? LISTS : -1;
-}
 
 /* Remove the tray icon, which Windows otherwise leaves behind until the
  * mouse passes over it. */

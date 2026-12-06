@@ -7,6 +7,8 @@ module TrackKat.Config (
     Updates (..),
     Startup (..),
     HeadView (..),
+    parseHeadView,
+    renderHeadView,
     WhichTracker (..),
     WhichWindow (..),
     defaultConfig,

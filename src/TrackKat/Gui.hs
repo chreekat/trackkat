@@ -78,7 +78,7 @@ import TrackKat.Gui.Calibration (makeCalibration)
 import TrackKat.Gui.Calls (placeAfter, raiseWindow)
 import TrackKat.Gui.Curve (registerCurve)
 import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
-import TrackKat.Gui.Live (registerLive)
+import TrackKat.Gui.Live (makeLive)
 import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
 import TrackKat.Gui.Masthead (registerMasthead)
@@ -87,13 +87,14 @@ import qualified TrackKat.Gui.Requests as Requests (capturing)
 import TrackKat.Gui.Response (makeResponse)
 import TrackKat.Gui.Settings (newSettings, pushSetting, saveNow, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
+import TrackKat.Gui.Tips (makeTips)
 import TrackKat.Gui.Tray (makeTray, startTray)
 import TrackKat.Gui.Window (makeMain)
 import TrackKat.Linear (V3 (..))
 import TrackKat.Pose (HeadPose (..), Reflector (..))
 import TrackKat.Response (Aiming (..), Trim (..))
 import TrackKat.Trackers (BlobRole (..))
-import TrackKat.UI.Live (TrimMoves (..), trimMoves)
+import TrackKat.UI.Live (Switch (..), TrimMoves (..), trimMoves)
 import TrackKat.UI.Tray (TrayChoice (..))
 
 foreign import ccall safe "hts_gui_start" c_start :: CInt -> IO CInt
@@ -159,18 +160,21 @@ withGui HaskellWindow w work = do
         either (const (pure ())) (allocaMessage . messageLoop) result
     start kit = first (\(Failed e) -> e) <$> try (makeAll kit)
     makeAll kit = do
-        mapM_ (\register -> register kit guiLog >>= orFail) [registerMasthead, registerCurve, registerLive]
+        mapM_ (\register -> register kit guiLog >>= orFail) [registerMasthead, registerCurve]
         settings <- newSettings guiLog (ask SaveAction)
         window <- makeMain kit guiLog (saveNow settings) >>= orFail
         logWindow <- makeLog kit guiLog >>= orFail
         tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
         -- See Note [The groups cbits/gui.c leaves out].
         withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts (groupBits [minBound ..])
+        -- The help on the parts of the window that have no group's own.
+        tips <- makeTips kit window
         bindings <- makeBindings kit guiLog settings window >>= orFail
         others <-
             mapM
                 (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (ResponseGroup, makeResponse kit guiLog settings window)
+                [ (LiveGroup, makeLive kit guiLog tips settings (ask . switchAction) window)
+                , (ResponseGroup, makeResponse kit guiLog settings window)
                 , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
                 , (LogLineGroup, makeLogLine kit guiLog logWindow window)
                 , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
@@ -200,7 +204,7 @@ withGui HaskellWindow w work = do
 
 -- | A group of the window's controls made here, in the order cbits/gui.c
 -- comes to them, and numbered as it.
-data Group = BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
+data Group = LiveGroup | BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
     deriving (Enum, Bounded, Ord, Eq)
 
 -- | Put groups where Tab reaches them among cbits/gui.c's controls. The
@@ -232,6 +236,13 @@ choose _ PauseChoice = ask PauseAction
 choose _ TrimChoice = ask TrimAction
 choose _ OfferChoice = ask OfferAction
 choose _ QuitChoice = ask QuitAction
+
+-- | What a switch in the live view asks for.
+switchAction :: Switch -> Action
+switchAction RecenterSwitch = RecenterAction
+switchAction PauseSwitch = PauseAction
+switchAction TrimSwitch = TrimAction
+switchAction AimSwitch = AimAction
 
 -- | Ask for something, as the window does, for 'takeActions'.
 ask :: Action -> IO ()
