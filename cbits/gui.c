@@ -2173,8 +2173,7 @@ static void drain_log(void)
         return;
     log_shown += n;
     chunk[n] = 0;
-    if (log_box)
-        append_log(chunk);
+    append_log(chunk);
     /* The last line, on the window's line for the log. */
     size_t end = n;
     while (end > 0 && (chunk[end - 1] == L'\n' || chunk[end - 1] == L'\r'))
