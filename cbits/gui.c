@@ -1,6 +1,5 @@
-/* trackkat's window and system tray icon, on a thread of their own: this
- * file's (hts_gui_start), or, with window = haskell, the controls not yet
- * made in Haskell, built into TrackKat.Gui.Window's (hts_gui_build).
+/* trackkat's window and system tray icon, with window = c, on a thread of
+ * their own with its own message loop.
  *
  * Haskell pushes state in with the hts_gui_* setters and polls what the user
  * asked for with hts_gui_take_actions, as with the hotkeys. The GUI thread
@@ -1256,8 +1255,6 @@ static void switch_words(int which, const wchar_t **name, wchar_t *line, size_t 
 /* Name a switch as it stands, for screen readers, and redraw it. */
 static void name_switch(int which)
 {
-    if (!switch_ctl[which]) /* left out */
-        return;
     static const wchar_t *const action[LISTS] = {L"Recenter", L"Pause", L"Trim", L"Aim"};
     const wchar_t *name;
     const Lamp *lamp;
@@ -1976,8 +1973,6 @@ static void list_to_box(int field, const wchar_t *list)
  * too long for its field. */
 static void add_binding(int field, const wchar_t *binding)
 {
-    if (!field_ctl[field]) /* left out */
-        return;
     wchar_t text[FIELD_MAX];
     if (!list_from_box(field, text, FIELD_MAX))
         return;
@@ -2022,8 +2017,6 @@ static int slider_field(int i) { return i == F_STEADINESS || i == F_RESPONSIVENE
 /* Show a setting pushed from Haskell. */
 static void show_field(int i, const wchar_t *value)
 {
-    if (!field_ctl[i] && i != F_HEAD_VIEW) /* left out; the head view shows in head_ctl */
-        return;
     if (i == F_LEAN)
         SendMessageW(field_ctl[i], BM_SETCHECK, wcscmp(value, L"screen") != 0 ? BST_CHECKED : BST_UNCHECKED, 0);
     else if (i == F_NPCLIENT)
@@ -2523,8 +2516,6 @@ static void place_bindings_tip(void)
 /* Show the strip's offer, or its button to check for updates. */
 static void show_offer(void)
 {
-    if (!strip_hwnd) /* left out */
-        return;
     int offer = seen.offer[0] != 0;
     HWND focus = GetFocus();
     SetWindowTextW(offer_button, seen.offer_button);
@@ -2559,8 +2550,6 @@ static void show_head_view(int view)
         L"Head view: physical, your head as measured. Click for the camera view.",
         L"Head view: camera, what the sensor sees. Click for the virtual view."};
     head_view = view;
-    if (!head_ctl) /* left out */
-        return;
     SetWindowTextW(head_ctl, names[view]);
     retip(head_ctl, head_view_tips[view]);
     InvalidateRect(head_ctl, NULL, FALSE);
@@ -2624,18 +2613,15 @@ static void refresh(void)
         name_switch(3);
     if (offer_changed)
         show_offer();
-    if (strip_changed && strip_hwnd) /* not left out */
+    if (strip_changed)
         InvalidateRect(strip_hwnd, NULL, FALSE);
     drain_log();
     watch_cover();
     if (IsWindowVisible(main_hwnd) && !IsIconic(main_hwnd)) {
-        if (live_hwnd) { /* not left out */
-            InvalidateRect(live_hwnd, NULL, FALSE);
-            InvalidateRect(head_ctl, NULL, FALSE);
-        }
+        InvalidateRect(live_hwnd, NULL, FALSE);
+        InvalidateRect(head_ctl, NULL, FALSE);
         for (int i = 0; i < 6; i++)
-            if (curve_plot[i]) /* not left out */
-                InvalidateRect(curve_plot[i], NULL, FALSE);
+            InvalidateRect(curve_plot[i], NULL, FALSE);
     }
 }
 
@@ -2681,250 +2667,212 @@ static HWND group(const wchar_t *caption, int x, int y, int w, int h)
     return g;
 }
 
-/* The groups of controls TrackKat.Gui makes instead, in the order
- * build_window comes to them, numbered as hts_gui_build's skip bits. See
- * Note [The groups cbits/gui.c leaves out] in TrackKat.Gui. */
-enum { GROUP_MASTHEAD, GROUP_LIVE, GROUP_BINDINGS, GROUP_RESPONSE, GROUP_CALIBRATION, GROUP_LOG_LINE, GROUP_BOTTOM_ROW, GROUPS };
-
-/* The control each group left out follows in Tab order. */
-static HWND group_after[GROUPS];
-
-/* Whether a group is left out; if so, note the control it follows, the
- * last made so far. */
-static int left_out(unsigned skip, int group)
-{
-    if (!(skip >> group & 1))
-        return 0;
-    group_after[group] = GetWindow(GetWindow(main_hwnd, GW_CHILD), GW_HWNDLAST);
-    return 1;
-}
-
-/* Build the window's controls, leaving out the groups given. */
-static void build_window(unsigned skip)
+static void build_window(void)
 {
     make_tips();
 
     /* The strip across the top, and its buttons. */
-    if (!left_out(skip, GROUP_MASTHEAD)) {
-        strip_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_strip", L"",
-                                     WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 0, 0, S(CLIENT_W), S(STRIP_H), main_hwnd,
-                                     NULL, inst, NULL);
-        tip(strip_hwnd, L"");
-        check_updates = tip(control_in(strip_hwnd, L"BUTTON", L"Check for updates", WS_TABSTOP | BS_PUSHBUTTON,
-                                       CLIENT_W - 10 - 130, 8, 130, 24, ID_CHECK_UPDATES),
-                            L"Look for a newer version now, and fetch it if there is one");
-        EnableWindow(check_updates, updatable);
-        offer_button = tip(control_in(strip_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON,
-                                      CLIENT_W - 10 - STRIP_BUTTON_W, 7, STRIP_BUTTON_W, 26, ID_OFFER),
-                           L"trackkat restarts in a moment; games keep their head tracking");
-        ShowWindow(offer_button, SW_HIDE);
-        tip_strip();
-    }
+    strip_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_strip", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                                 0, 0, S(CLIENT_W), S(STRIP_H), main_hwnd, NULL, inst, NULL);
+    tip(strip_hwnd, L"");
+    check_updates = tip(control_in(strip_hwnd, L"BUTTON", L"Check for updates", WS_TABSTOP | BS_PUSHBUTTON,
+                                   CLIENT_W - 10 - 130, 8, 130, 24, ID_CHECK_UPDATES),
+                        L"Look for a newer version now, and fetch it if there is one");
+    EnableWindow(check_updates, updatable);
+    offer_button = tip(control_in(strip_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_DEFPUSHBUTTON,
+                                  CLIENT_W - 10 - STRIP_BUTTON_W, 7, STRIP_BUTTON_W, 26, ID_OFFER),
+                       L"trackkat restarts in a moment; games keep their head tracking");
+    ShowWindow(offer_button, SW_HIDE);
+    tip_strip();
 
     /* The live view, with the switches in it. */
-    if (!left_out(skip, GROUP_LIVE)) {
-        live_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_live", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
-                                    S(10), S(PANEL_Y), S(PANEL_W), S(PANEL_H), main_hwnd, NULL, inst, NULL);
-        live_tips();
-        head_ctl = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8, 8, HEAD_SIZE, HEAD_SIZE,
-                                  ID_HEAD_VIEW),
-                       head_view_tips[head_view]);
-        show_head_view(head_view);
-        static const int switch_ids[LISTS] = {ID_RECENTER, ID_PAUSE, ID_TRIM, ID_AIM};
-        static const wchar_t *const switch_tips[LISTS] = {
-            L"Make the way you face now straight ahead, and clear any trim",
-            L"Hold the view still until pressed again. Lit amber while paused",
-            L"Make the current view the new forward. Recenter to disengage",
-            L"Reduced sensitivity for finer control"};
-        for (int i = 0; i < LISTS; i++) {
-            switch_ctl[i] = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW,
-                                           8 + i * (SWITCH_W + 10), SWITCH_Y, SWITCH_W, SWITCH_H, switch_ids[i]),
-                                switch_tips[i]);
-            name_switch(i);
-        }
+    live_hwnd = CreateWindowExW(WS_EX_CONTROLPARENT, L"trackkat_live", L"", WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN,
+                                S(10), S(PANEL_Y), S(PANEL_W), S(PANEL_H), main_hwnd, NULL, inst, NULL);
+    live_tips();
+    head_ctl = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8, 8, HEAD_SIZE, HEAD_SIZE,
+                              ID_HEAD_VIEW),
+                   head_view_tips[head_view]);
+    show_head_view(head_view);
+    static const int switch_ids[LISTS] = {ID_RECENTER, ID_PAUSE, ID_TRIM, ID_AIM};
+    static const wchar_t *const switch_tips[LISTS] = {
+        L"Make the way you face now straight ahead, and clear any trim",
+        L"Hold the view still until pressed again. Lit amber while paused",
+        L"Make the current view the new forward. Recenter to disengage",
+        L"Reduced sensitivity for finer control"};
+    for (int i = 0; i < LISTS; i++) {
+        switch_ctl[i] = tip(control_in(live_hwnd, L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, 8 + i * (SWITCH_W + 10),
+                                       SWITCH_Y, SWITCH_W, SWITCH_H, switch_ids[i]),
+                            switch_tips[i]);
+        name_switch(i);
     }
 
     /* Each binding list in a column under its switch. A box never wraps, so
      * that a line is a binding; a long one scrolls sideways as it is edited, and
      * the smaller type shows more of it. */
-    if (!left_out(skip, GROUP_BINDINGS)) {
-        static const wchar_t *const headings[LISTS] = {L"RECENTER", L"PAUSE", L"TRIM", L"AIM"};
-        static const int add_ids[LISTS] = {ID_ADD_RECENTER, ID_ADD_PAUSE, ID_ADD_TRIM, ID_ADD_AIM};
-        int column_w = SWITCH_W - 8;
-        for (int i = 0; i < LISTS; i++) {
-            int x = column_x(i);
-            list_heading[i] = tip(control(L"STATIC", headings[i], SS_OWNERDRAW, x, BIND_Y + 20, column_w, 20, 0),
-                                  bindings_tip);
-            HWND box = CreateWindowExW(0, L"EDIT", L"",
-                                       WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | ES_MULTILINE |
-                                           ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
-                                       S(x), S(BIND_Y + 44), S(column_w), S(64), main_hwnd,
-                                       (HMENU)(INT_PTR)(ID_FIELD + F_RECENTER + i), inst, NULL);
-            SendMessageW(box, WM_SETFONT, (WPARAM)small_font, FALSE);
-            edit_proc = (WNDPROC)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)list_box_proc);
-            field_ctl[F_RECENTER + i] = tip(box, bindings_tip);
-            add_button[i] = tip(control(L"BUTTON", L"Add…", WS_TABSTOP | BS_PUSHBUTTON, x, BIND_Y + 112, 100, 24, add_ids[i]),
-                                bindings_tip);
-            button_proc = (WNDPROC)SetWindowLongPtrW(add_button[i], GWLP_WNDPROC, (LONG_PTR)add_button_proc);
-        }
+    static const wchar_t *const headings[LISTS] = {L"RECENTER", L"PAUSE", L"TRIM", L"AIM"};
+    static const int add_ids[LISTS] = {ID_ADD_RECENTER, ID_ADD_PAUSE, ID_ADD_TRIM, ID_ADD_AIM};
+    int column_w = SWITCH_W - 8;
+    for (int i = 0; i < LISTS; i++) {
+        int x = column_x(i);
+        list_heading[i] = tip(control(L"STATIC", headings[i], SS_OWNERDRAW, x, BIND_Y + 20, column_w, 20, 0),
+                              bindings_tip);
+        HWND box = CreateWindowExW(0, L"EDIT", L"",
+                                   WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS | WS_TABSTOP | ES_MULTILINE |
+                                       ES_AUTOVSCROLL | ES_AUTOHSCROLL | ES_WANTRETURN,
+                                   S(x), S(BIND_Y + 44), S(column_w), S(64), main_hwnd,
+                                   (HMENU)(INT_PTR)(ID_FIELD + F_RECENTER + i), inst, NULL);
+        SendMessageW(box, WM_SETFONT, (WPARAM)small_font, FALSE);
+        edit_proc = (WNDPROC)SetWindowLongPtrW(box, GWLP_WNDPROC, (LONG_PTR)list_box_proc);
+        field_ctl[F_RECENTER + i] = tip(box, bindings_tip);
+        add_button[i] = tip(control(L"BUTTON", L"Add…", WS_TABSTOP | BS_PUSHBUTTON, x, BIND_Y + 112, 100, 24, add_ids[i]),
+                            bindings_tip);
+        button_proc = (WNDPROC)SetWindowLongPtrW(add_button[i], GWLP_WNDPROC, (LONG_PTR)add_button_proc);
     }
 
-    if (!left_out(skip, GROUP_RESPONSE)) {
-        /* The response: whether changes saved, and the curves, on the box's
-         * top edge beside its caption. */
-        int caption = text_width(bold_font, L"Response");
-        settings_text = tip(
-            control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 18 + caption + 10, RESP_Y - 4, 330, 16, 0),
-            L"Whether the last change was saved to trackkat.conf; changes apply at once");
-        SendMessageW(settings_text, WM_SETFONT, (WPARAM)small_font, FALSE);
-        curves_as_text = tip(control(L"BUTTON", L"Curves as text", WS_TABSTOP | BS_AUTOCHECKBOX, 592, RESP_Y - 8, 104,
-                                     20, ID_CURVES_AS_TEXT),
-                             L"Edit the curves as text, as trackkat.conf has them, for any shape by points");
+    /* The response: whether changes saved, and the curves, on the box's
+     * top edge beside its caption. */
+    int caption = text_width(bold_font, L"Response");
+    settings_text = tip(
+        control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 18 + caption + 10, RESP_Y - 4, 330, 16, 0),
+        L"Whether the last change was saved to trackkat.conf; changes apply at once");
+    SendMessageW(settings_text, WM_SETFONT, (WPARAM)small_font, FALSE);
+    curves_as_text = tip(control(L"BUTTON", L"Curves as text", WS_TABSTOP | BS_AUTOCHECKBOX, 592, RESP_Y - 8, 104,
+                                 20, ID_CURVES_AS_TEXT),
+                         L"Edit the curves as text, as trackkat.conf has them, for any shape by points");
 
-        static const wchar_t plot_tip[] = L"Across, your head; up, the game's view. The dot is your head now";
-        static const wchar_t multiplier_tip[] = L"How many times further the view turns or moves than your head";
-        static const wchar_t precision_tip[] = L"More curve -> Finer control near center of range";
-        static const wchar_t note_tip[] = L"How far your head moves for the view to reach the end of its range";
-        static const wchar_t text_tip[] =
-            L"A multiplier such as 1:6, or 1:6, curve 40, or points such as 10:10 45:120";
-        for (int i = 0; i < 6; i++) {
-            int x = 22 + (i % 3) * 226, y = CURVES_Y + (i / 3) * 72, right = x + 72;
-            curve_plot[i] = tip(CreateWindowExW(0, L"trackkat_curve", L"", WS_CHILD | WS_VISIBLE, S(x), S(y), S(64),
-                                                S(64), main_hwnd, NULL, inst, NULL),
-                                plot_tip);
-            SetWindowLongPtrW(curve_plot[i], GWLP_USERDATA, i);
-            HWND name = tip(label(axis_names[i], right, y, 40), multiplier_tip);
-            SendMessageW(name, WM_SETFONT, (WPARAM)bold_font, FALSE);
-            curve_extra[i][0] = tip(label(L"×", right + 52, y, 12), multiplier_tip);
-            multiplier_edit[i] = tip(
-                control(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, right + 66, y, 74, 23, ID_MULTIPLIER + i),
-                multiplier_tip);
-            multiplier_step[i] = tip(control(UPDOWN_CLASSW, L"", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_HOTTRACK, 0, 0, 0,
-                                             0, ID_STEP + i),
-                                     multiplier_tip);
-            SendMessageW(multiplier_step[i], UDM_SETBUDDY, (WPARAM)multiplier_edit[i], 0);
-            SendMessageW(multiplier_step[i], UDM_SETRANGE32, 0, 1000);
-            SendMessageW(multiplier_step[i], UDM_SETPOS32, 0, 500);
-            curve_extra[i][1] = tip(control(L"STATIC", L"Curve", SS_LEFT, right, y + 29, 52, 18, 0), precision_tip);
-            SendMessageW(curve_extra[i][1], WM_SETFONT, (WPARAM)small_font, FALSE);
-            precision_slider[i] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, right + 48,
-                                              y + 26, 72, 22, ID_PRECISION + i),
-                                      precision_tip);
-            SendMessageW(precision_slider[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
-            SendMessageW(precision_slider[i], TBM_SETPAGESIZE, 0, 10);
-            precision_value[i] = tip(control(L"STATIC", L"0", SS_LEFT, right + 120, y + 29, 22, 18, 0), precision_tip);
-            SendMessageW(precision_value[i], WM_SETFONT, (WPARAM)small_font, FALSE);
-            field_ctl[F_YAW + i] = tip(edit(F_YAW + i, right, y + 25, 140), text_tip);
-            ShowWindow(field_ctl[F_YAW + i], SW_HIDE);
-            curve_note[i] = tip(
-                control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, right, y + 49, 142, 16, 0), note_tip);
-            SendMessageW(curve_note[i], WM_SETFONT, (WPARAM)small_font, FALSE);
-        }
-        /* Aids to the response. */
-        control(L"STATIC", L"", SS_ETCHEDHORZ, 22, AIDS_Y - 8, 676, 2, 0);
-        static const wchar_t smoothing_tip[] =
-            L"Calm the view while your head is still, for a little lag when you move";
-        static const wchar_t steadiness_tip[] =
-            L"Raise it if the view jitters while you are still; lower it if it feels floaty";
-        static const wchar_t responsiveness_tip[] =
-            L"Raise it if the view lags behind your head; lower it if slow moves jitter";
-        aids_label = tip(label(L"Aids", 22, AIDS_Y, 44), smoothing_tip);
-        field_ctl[F_SMOOTHING] = tip(
-            control(L"BUTTON", L"Smoothing", WS_TABSTOP | BS_AUTOCHECKBOX, 70, AIDS_Y, 90, 22, ID_FIELD + F_SMOOTHING),
-            smoothing_tip);
-        tip(label(L"Steadiness", 170, AIDS_Y, 66), steadiness_tip);
-        field_ctl[F_STEADINESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 236,
-                                              AIDS_Y - 4, 120, 26, ID_FIELD + F_STEADINESS),
-                                      steadiness_tip);
-        slider_value[0] = tip(label(L"", 358, AIDS_Y, 30), steadiness_tip);
-        tip(label(L"Responsiveness", 396, AIDS_Y, 94), responsiveness_tip);
-        field_ctl[F_RESPONSIVENESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 490,
-                                                  AIDS_Y - 4, 120, 26, ID_FIELD + F_RESPONSIVENESS),
-                                          responsiveness_tip);
-        slider_value[1] = tip(label(L"", 612, AIDS_Y, 30), responsiveness_tip);
-        for (int i = F_STEADINESS; i <= F_RESPONSIVENESS; i++) {
-            SendMessageW(field_ctl[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
-            SendMessageW(field_ctl[i], TBM_SETPAGESIZE, 0, 5);
-        }
-        field_ctl[F_LEAN] = tip(control(L"BUTTON", L"Lean follows the view", WS_TABSTOP | BS_AUTOCHECKBOX, 70,
-                                        AIDS_Y + 26, 160, 22, ID_FIELD + F_LEAN),
-                                L"On, leaning follows where you look; off, it moves you the same way always");
-        field_ctl[F_LIGHTS] = tip(
-            control(L"BUTTON", L"Ignore still lights", WS_TABSTOP | BS_AUTOCHECKBOX, 246, AIDS_Y + 26, 140, 22,
-                    ID_FIELD + F_LIGHTS),
-            L"Learn bright lights that stay put, such as a lamp, and ignore them");
-        field_ctl[F_TRACKER] = tip(control(L"BUTTON", L"New tracker", WS_TABSTOP | BS_AUTOCHECKBOX, 402, AIDS_Y + 26,
-                                           110, 22, ID_FIELD + F_TRACKER),
-                                   L"Try the reworked tracking. Uncheck to go back");
+    static const wchar_t plot_tip[] = L"Across, your head; up, the game's view. The dot is your head now";
+    static const wchar_t multiplier_tip[] = L"How many times further the view turns or moves than your head";
+    static const wchar_t precision_tip[] = L"More curve -> Finer control near center of range";
+    static const wchar_t note_tip[] = L"How far your head moves for the view to reach the end of its range";
+    static const wchar_t text_tip[] =
+        L"A multiplier such as 1:6, or 1:6, curve 40, or points such as 10:10 45:120";
+    for (int i = 0; i < 6; i++) {
+        int x = 22 + (i % 3) * 226, y = CURVES_Y + (i / 3) * 72, right = x + 72;
+        curve_plot[i] = tip(CreateWindowExW(0, L"trackkat_curve", L"", WS_CHILD | WS_VISIBLE, S(x), S(y), S(64),
+                                            S(64), main_hwnd, NULL, inst, NULL),
+                            plot_tip);
+        SetWindowLongPtrW(curve_plot[i], GWLP_USERDATA, i);
+        HWND name = tip(label(axis_names[i], right, y, 40), multiplier_tip);
+        SendMessageW(name, WM_SETFONT, (WPARAM)bold_font, FALSE);
+        curve_extra[i][0] = tip(label(L"×", right + 52, y, 12), multiplier_tip);
+        multiplier_edit[i] = tip(
+            control(L"EDIT", L"", WS_TABSTOP | ES_AUTOHSCROLL, right + 66, y, 74, 23, ID_MULTIPLIER + i), multiplier_tip);
+        multiplier_step[i] = tip(control(UPDOWN_CLASSW, L"", UDS_ALIGNRIGHT | UDS_ARROWKEYS | UDS_HOTTRACK, 0, 0, 0,
+                                         0, ID_STEP + i),
+                                 multiplier_tip);
+        SendMessageW(multiplier_step[i], UDM_SETBUDDY, (WPARAM)multiplier_edit[i], 0);
+        SendMessageW(multiplier_step[i], UDM_SETRANGE32, 0, 1000);
+        SendMessageW(multiplier_step[i], UDM_SETPOS32, 0, 500);
+        curve_extra[i][1] = tip(control(L"STATIC", L"Curve", SS_LEFT, right, y + 29, 52, 18, 0), precision_tip);
+        SendMessageW(curve_extra[i][1], WM_SETFONT, (WPARAM)small_font, FALSE);
+        precision_slider[i] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, right + 48,
+                                          y + 26, 72, 22, ID_PRECISION + i),
+                                  precision_tip);
+        SendMessageW(precision_slider[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
+        SendMessageW(precision_slider[i], TBM_SETPAGESIZE, 0, 10);
+        precision_value[i] = tip(control(L"STATIC", L"0", SS_LEFT, right + 120, y + 29, 22, 18, 0), precision_tip);
+        SendMessageW(precision_value[i], WM_SETFONT, (WPARAM)small_font, FALSE);
+        field_ctl[F_YAW + i] = tip(edit(F_YAW + i, right, y + 25, 140), text_tip);
+        ShowWindow(field_ctl[F_YAW + i], SW_HIDE);
+        curve_note[i] = tip(
+            control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, right, y + 49, 142, 16, 0), note_tip);
+        SendMessageW(curve_note[i], WM_SETFONT, (WPARAM)small_font, FALSE);
     }
+    control(L"STATIC", L"", SS_ETCHEDHORZ, 22, AIDS_Y - 8, 676, 2, 0);
+
+    /* Aids to the response. */
+    static const wchar_t smoothing_tip[] =
+        L"Calm the view while your head is still, for a little lag when you move";
+    static const wchar_t steadiness_tip[] =
+        L"Raise it if the view jitters while you are still; lower it if it feels floaty";
+    static const wchar_t responsiveness_tip[] =
+        L"Raise it if the view lags behind your head; lower it if slow moves jitter";
+    aids_label = tip(label(L"Aids", 22, AIDS_Y, 44), smoothing_tip);
+    field_ctl[F_SMOOTHING] = tip(
+        control(L"BUTTON", L"Smoothing", WS_TABSTOP | BS_AUTOCHECKBOX, 70, AIDS_Y, 90, 22, ID_FIELD + F_SMOOTHING),
+        smoothing_tip);
+    tip(label(L"Steadiness", 170, AIDS_Y, 66), steadiness_tip);
+    field_ctl[F_STEADINESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 236, AIDS_Y - 4,
+                                          120, 26, ID_FIELD + F_STEADINESS),
+                                  steadiness_tip);
+    slider_value[0] = tip(label(L"", 358, AIDS_Y, 30), steadiness_tip);
+    tip(label(L"Responsiveness", 396, AIDS_Y, 94), responsiveness_tip);
+    field_ctl[F_RESPONSIVENESS] = tip(control(TRACKBAR_CLASSW, L"", WS_TABSTOP | TBS_HORZ | TBS_NOTICKS, 490,
+                                              AIDS_Y - 4, 120, 26, ID_FIELD + F_RESPONSIVENESS),
+                                      responsiveness_tip);
+    slider_value[1] = tip(label(L"", 612, AIDS_Y, 30), responsiveness_tip);
+    for (int i = F_STEADINESS; i <= F_RESPONSIVENESS; i++) {
+        SendMessageW(field_ctl[i], TBM_SETRANGE, FALSE, MAKELPARAM(0, 100));
+        SendMessageW(field_ctl[i], TBM_SETPAGESIZE, 0, 5);
+    }
+    field_ctl[F_LEAN] = tip(control(L"BUTTON", L"Lean follows the view", WS_TABSTOP | BS_AUTOCHECKBOX, 70,
+                                    AIDS_Y + 26, 160, 22, ID_FIELD + F_LEAN),
+                            L"On, leaning follows where you look; off, it moves you the same way always");
+    field_ctl[F_LIGHTS] = tip(
+        control(L"BUTTON", L"Ignore still lights", WS_TABSTOP | BS_AUTOCHECKBOX, 246, AIDS_Y + 26, 140, 22,
+                ID_FIELD + F_LIGHTS),
+        L"Learn bright lights that stay put, such as a lamp, and ignore them");
+    field_ctl[F_TRACKER] = tip(control(L"BUTTON", L"New tracker", WS_TABSTOP | BS_AUTOCHECKBOX, 402, AIDS_Y + 26, 110,
+                                       22, ID_FIELD + F_TRACKER),
+                               L"Try the reworked tracking. Uncheck to go back");
 
     /* The calibration, and under its cover the two buttons that change it. */
-    if (!left_out(skip, GROUP_CALIBRATION)) {
-        static const wchar_t calibration_tip[] =
-            L"What trackkat has learned: how the camera is tipped, where your neck pivots";
-        calibration_title = tip(control(L"STATIC", L"Calibration · learned as you play", SS_OWNERDRAW, 22, CAL_Y + 2,
-                                        COVER_X - 34, 18, 0),
-                                calibration_tip);
-        calibration_text = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 22, CAL_Y + 21, COVER_X - 34, 32, 0),
-                               calibration_tip);
-        SendMessageW(calibration_text, WM_SETFONT, (WPARAM)small_font, FALSE);
-        cover = tip(control(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, COVER_X, CAL_Y + 6, COVER_W, 38, ID_COVER),
-                    L"Covers Calibrate now and Clear calibration against mistakes; click to lift");
-        cover_buttons[0] =
-            tip(control(L"BUTTON", L"Calibrate now", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 8, CAL_Y + 22, 104, 26,
-                        ID_CALIBRATE),
-                L"Click, then turn your head left and right for five seconds, to learn level");
-        cover_buttons[1] = tip(control(L"BUTTON", L"Clear calibration", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 116,
-                                       CAL_Y + 22, 106, 26, ID_CLEAR_CALIBRATION),
-                               L"Forget what trackkat has learned; it learns again as you turn your head");
-        cover_frame = control(L"STATIC", L"", SS_ETCHEDFRAME, COVER_X, CAL_Y + 14, COVER_W, 40, 0);
-        lift_cover(0);
-    }
+    static const wchar_t calibration_tip[] =
+        L"What trackkat has learned: how the camera is tipped, where your neck pivots";
+    calibration_title = tip(control(L"STATIC", L"Calibration · learned as you play", SS_OWNERDRAW, 22, CAL_Y + 2,
+                                    COVER_X - 34, 18, 0),
+                            calibration_tip);
+    calibration_text = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, 22, CAL_Y + 21, COVER_X - 34, 32, 0),
+                           calibration_tip);
+    SendMessageW(calibration_text, WM_SETFONT, (WPARAM)small_font, FALSE);
+    cover = tip(control(L"BUTTON", L"", WS_TABSTOP | BS_OWNERDRAW, COVER_X, CAL_Y + 6, COVER_W, 38, ID_COVER),
+                L"Covers Calibrate now and Clear calibration against mistakes; click to lift");
+    cover_buttons[0] =
+        tip(control(L"BUTTON", L"Calibrate now", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 8, CAL_Y + 22, 104, 26,
+                    ID_CALIBRATE),
+            L"Click, then turn your head left and right for five seconds, to learn level");
+    cover_buttons[1] = tip(control(L"BUTTON", L"Clear calibration", WS_TABSTOP | BS_PUSHBUTTON, COVER_X + 116,
+                                   CAL_Y + 22, 106, 26, ID_CLEAR_CALIBRATION),
+                           L"Forget what trackkat has learned; it learns again as you turn your head");
+    cover_frame = control(L"STATIC", L"", SS_ETCHEDFRAME, COVER_X, CAL_Y + 14, COVER_W, 40, 0);
+    lift_cover(0);
 
     /* The log: its latest line, and the rest in a window of its own. */
-    if (!left_out(skip, GROUP_LOG_LINE)) {
-        tip(control(L"STATIC", L"Log", SS_LEFT, 20, LOG_Y + 10, 30, 18, 0), L"The log: what trackkat reports");
-        log_line = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 54, LOG_Y + 10, 450, 18, 0),
-                       L"The latest line of the log; Open log shows the rest");
-        SendMessageW(log_line, WM_SETFONT, (WPARAM)mono_font, FALSE);
-        tip(control(L"BUTTON", L"Copy log", WS_TABSTOP | BS_PUSHBUTTON, 512, LOG_Y + 6, 90, 24, ID_COPY_LOG),
-            L"Copy the whole log, to paste into a bug report");
-        tip(control(L"BUTTON", L"Open log", WS_TABSTOP | BS_PUSHBUTTON, 610, LOG_Y + 6, 90, 24, ID_OPEN_LOG),
-            L"Open the log, all that trackkat reports, in a window of its own");
-    }
+    tip(control(L"STATIC", L"Log", SS_LEFT, 20, LOG_Y + 10, 30, 18, 0), L"The log: what trackkat reports");
+    log_line = tip(control(L"STATIC", L"", SS_LEFT | SS_NOPREFIX | SS_ENDELLIPSIS, 54, LOG_Y + 10, 450, 18, 0),
+                   L"The latest line of the log; Open log shows the rest");
+    SendMessageW(log_line, WM_SETFONT, (WPARAM)mono_font, FALSE);
+    tip(control(L"BUTTON", L"Copy log", WS_TABSTOP | BS_PUSHBUTTON, 512, LOG_Y + 6, 90, 24, ID_COPY_LOG),
+        L"Copy the whole log, to paste into a bug report");
+    tip(control(L"BUTTON", L"Open log", WS_TABSTOP | BS_PUSHBUTTON, 610, LOG_Y + 6, 90, 24, ID_OPEN_LOG),
+        L"Open the log, all that trackkat reports, in a window of its own");
 
     /* How trackkat runs, and the way out. */
-    if (!left_out(skip, GROUP_BOTTOM_ROW)) {
-        control(L"STATIC", L"", SS_ETCHEDHORZ, 0, MODES_Y, CLIENT_W, 2, 0);
-        field_ctl[F_STARTUP] = tip(
-            control(L"BUTTON", L"Start with Windows", WS_TABSTOP | BS_AUTOCHECKBOX, 14, MODES_Y + 12, 130, 22,
-                    ID_FIELD + F_STARTUP),
-            L"Start trackkat in the tray when you log in; anti-cheat mode needs it running");
-        field_ctl[F_UPDATES] = tip(
-            control(L"BUTTON", L"Keep up to date", WS_TABSTOP | BS_AUTOCHECKBOX, 156, MODES_Y + 12, 116, 22,
-                    ID_FIELD + F_UPDATES),
-            L"Once installed, fetch newer versions in the background as they come out");
-        field_ctl[F_NPCLIENT] = tip(
-            control(L"BUTTON", L"Anti-cheat mode", WS_TABSTOP | BS_AUTOCHECKBOX, 284, MODES_Y + 12, 120, 22,
-                    ID_FIELD + F_NPCLIENT),
-            L"For anti-cheat that blocks trackkat's NPClient: games load NaturalPoint's");
-        tip(control(L"BUTTON", L"Edit settings file", WS_TABSTOP | BS_PUSHBUTTON, 440, MODES_Y + 10, 130, 26,
-                    ID_OPEN_SETTINGS),
-            L"Open trackkat.conf in a text editor; trackkat applies it each time it is saved");
-        tip(control(L"BUTTON", L"Quit trackkat", WS_TABSTOP | BS_PUSHBUTTON, 590, MODES_Y + 10, 116, 26, ID_QUIT),
-            L"Stop tracking and quit; closing the window instead keeps trackkat in the tray");
-    }
+    control(L"STATIC", L"", SS_ETCHEDHORZ, 0, MODES_Y, CLIENT_W, 2, 0);
+    field_ctl[F_STARTUP] = tip(
+        control(L"BUTTON", L"Start with Windows", WS_TABSTOP | BS_AUTOCHECKBOX, 14, MODES_Y + 12, 130, 22,
+                ID_FIELD + F_STARTUP),
+        L"Start trackkat in the tray when you log in; anti-cheat mode needs it running");
+    field_ctl[F_UPDATES] = tip(
+        control(L"BUTTON", L"Keep up to date", WS_TABSTOP | BS_AUTOCHECKBOX, 156, MODES_Y + 12, 116, 22,
+                ID_FIELD + F_UPDATES),
+        L"Once installed, fetch newer versions in the background as they come out");
+    field_ctl[F_NPCLIENT] = tip(
+        control(L"BUTTON", L"Anti-cheat mode", WS_TABSTOP | BS_AUTOCHECKBOX, 284, MODES_Y + 12, 120, 22,
+                ID_FIELD + F_NPCLIENT),
+        L"For anti-cheat that blocks trackkat's NPClient: games load NaturalPoint's");
+    tip(control(L"BUTTON", L"Edit settings file", WS_TABSTOP | BS_PUSHBUTTON, 440, MODES_Y + 10, 130, 26,
+                ID_OPEN_SETTINGS),
+        L"Open trackkat.conf in a text editor; trackkat applies it each time it is saved");
+    tip(control(L"BUTTON", L"Quit trackkat", WS_TABSTOP | BS_PUSHBUTTON, 590, MODES_Y + 10, 116, 26, ID_QUIT),
+        L"Stop tracking and quit; closing the window instead keeps trackkat in the tray");
 
     /* Boxes last, beneath the controls they frame. */
-    if (!(skip >> GROUP_BINDINGS & 1)) {
-        group(L"Control bindings", 10, BIND_Y, 700, BIND_H);
-        tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
-        place_bindings_tip();
-    }
-    if (!(skip >> GROUP_RESPONSE & 1))
-        group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
-    if (!(skip >> GROUP_LOG_LINE & 1))
-        control(L"STATIC", L"", SS_ETCHEDFRAME, 10, LOG_Y, 700, 36, 0);
+    group(L"Control bindings", 10, BIND_Y, 700, BIND_H);
+    tip_area(main_hwnd, BINDINGS_TIP_ID, 0, 0, 0, 0, bindings_tip);
+    place_bindings_tip();
+    group(L"Response", 10, RESP_Y - 6, 700, RESP_H + 6);
+    control(L"STATIC", L"", SS_ETCHEDFRAME, 10, LOG_Y, 700, 36, 0);
 }
 
 /* ---- The settings file ---------------------------------------------------- */
@@ -3511,7 +3459,7 @@ static int create_windows(void)
      * rather than shrunk from the big one. */
     HICON small_icon = resource_icon(PROGRAM_ICON, GetSystemMetrics(SM_CXSMICON));
     SendMessageW(main_hwnd, WM_SETICON, ICON_SMALL, (LPARAM)small_icon);
-    build_window(0);
+    build_window();
     fit_scroll();
 
     /* The log's own window, top-level, so it can sit beside a game. */
@@ -3554,29 +3502,6 @@ static void click_away(const MSG *msg)
             SetFocus(main_hwnd);
 }
 
-/* Whether TrackKat.Gui's message loop is to leave a message to the windows'
- * own handling (nonzero) rather than dispatch it. */
-int hts_gui_dialog_message(MSG *msg)
-{
-    click_away(msg);
-    /* Gives the windows Tab between controls, Enter to save and Esc to hide. */
-    return IsDialogMessageW(main_hwnd, msg) || IsDialogMessageW(log_hwnd, msg);
-}
-
-/* For the tray icon TrackKat.Gui.Tray shows, on the GUI thread. */
-
-/* Bring the window up to date with what Haskell pushed: on each WM_TIMER. */
-void hts_gui_refresh(void) { refresh(); }
-
-/* Ask for something, as the window does: ACT_ bits. */
-void hts_gui_ask(int act) { InterlockedOr(&actions, act); }
-
-/* On WM_APP_OPEN_SETTINGS. */
-void hts_gui_open_settings_now(void) { open_settings_file(); }
-
-/* Whether the tray icon is removed for good. */
-int hts_gui_stopping(void) { return InterlockedCompareExchange(&stopping, 0, 0); }
-
 /* Remove the tray icon, which Windows otherwise leaves behind until the
  * mouse passes over it. */
 void hts_gui_stop(void)
@@ -3600,8 +3525,7 @@ static BOOL WINAPI console_closing(DWORD event)
 }
 
 /* Make the window on the calling thread, which must then run its message
- * loop, with it shown or not: window = c. Returns 0, or a Windows error
- * code. */
+ * loop, with it shown or not. Returns 0, or a Windows error code. */
 static int create(int show)
 {
     SetProcessDPIAware();
@@ -3611,51 +3535,6 @@ static int create(int show)
     if (show)
         show_window();
     return 0;
-}
-
-/* Build the controls not yet made in Haskell into the window and log
- * window TrackKat.Gui.Window and TrackKat.Gui.Log made, with the hidden
- * window the tray icon talks to, drawn at the screen's dpi in fonts
- * numbered as TrackKat.UI.Draw's Font, leaving out the GROUP_ groups
- * given: window = haskell. */
-void hts_gui_build(HWND tray, HWND main, HWND log, int given_dpi, const HFONT *fonts, unsigned skip)
-{
-    inst = GetModuleHandleW(NULL);
-    SetConsoleCtrlHandler(console_closing, TRUE);
-    tray_hwnd = tray;
-    main_hwnd = main;
-    log_hwnd = log;
-    dpi = given_dpi;
-    ui_font = fonts[0];
-    bold_font = fonts[1];
-    small_font = fonts[2];
-    caps_font = fonts[3];
-    tiny_font = fonts[4];
-    mono_font = fonts[5];
-    white_brush = CreateSolidBrush(RGB(255, 255, 255));
-    build_window(skip);
-    refresh();
-}
-
-/* The control a group hts_gui_build left out follows in Tab order. */
-HWND hts_gui_group_after(int group) { return group >= 0 && group < GROUPS ? group_after[group] : NULL; }
-
-/* Save the changes waiting to be, now: for TrackKat.Gui.BottomRow's Edit
- * settings file. */
-void hts_gui_save_now(void)
-{
-    KillTimer(main_hwnd, ID_AUTOSAVE);
-    save_settings();
-}
-
-/* The window's messages that TrackKat.Gui.Window passes on. */
-LRESULT hts_gui_main_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) { return main_proc(w, msg, wp, lp); }
-
-/* TrackKat.Gui.Window scrolled the window's content up so far. */
-void hts_gui_scrolled(int pos)
-{
-    scroll_pos = pos;
-    place_bindings_tip();
 }
 
 static volatile LONG gui_status; /* 0 starting, 1 running, 2 failed */
@@ -3672,7 +3551,9 @@ static DWORD WINAPI gui_thread(LPVOID unused)
         return 0;
     MSG msg;
     while (GetMessageW(&msg, NULL, 0, 0) > 0) {
-        if (hts_gui_dialog_message(&msg))
+        click_away(&msg);
+        /* Gives the windows Tab between controls, Enter to save and Esc to hide. */
+        if (IsDialogMessageW(main_hwnd, &msg) || IsDialogMessageW(log_hwnd, &msg))
             continue;
         TranslateMessage(&msg);
         DispatchMessageW(&msg);

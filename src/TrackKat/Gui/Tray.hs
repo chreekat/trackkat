@@ -2,12 +2,12 @@
 
 -- | trackkat's system tray icon, with window = haskell: the hidden window it
 -- talks to, its look and tooltip ("TrackKat.UI.Tray"), and its menu.
-module TrackKat.Gui.Tray (makeTray, startTray) where
+module TrackKat.Gui.Tray (makeTray, startTray, stopTray, openSettings) where
 
 import Control.Exception (bracket)
 import Control.Monad (forM_, unless, void, when)
 import Data.Bits ((.&.), (.|.))
-import Data.IORef (IORef, newIORef, readIORef, writeIORef)
+import Data.IORef (IORef, atomicModifyIORef', atomicWriteIORef, newIORef, readIORef, writeIORef)
 import Foreign.C.String (withCWString)
 import Foreign.C.Types (CInt (..))
 import Foreign.Ptr (Ptr, nullPtr)
@@ -25,6 +25,7 @@ import Graphics.Win32.Window (
  )
 import Graphics.Win32.Window.ForegroundWindow (setForegroundWindow)
 import Graphics.Win32.Window.PostMessage (postMessage)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Info (sM_CXSMICON)
 import System.Win32.Types (BOOL, DWORD, LPCTSTR, UINT, getLastError)
@@ -34,9 +35,6 @@ import TrackKat.Gui.Paint (everyRefresh, guarded, resourceIcon)
 import TrackKat.Gui.Shown (snapshot)
 import TrackKat.Gui.Win32 (nifIcon, nifMessage, nifTip, nimAdd, nimDelete, nimModify, withNotifyIconData, wmContextMenu)
 import TrackKat.UI.Tray
-
-foreign import ccall safe "hts_gui_open_settings_now" c_open_settings_now :: IO ()
-foreign import ccall unsafe "hts_gui_stopping" c_stopping :: IO CInt
 
 -- Calls that may hand the thread's windows messages, and so the window
 -- procedure here, while they wait: safe.
@@ -57,12 +55,31 @@ wmAppOpenSettings = wM_APP + 5
 data Showing = NotShown | ShownAs TrayLook String
     deriving (Eq)
 
+-- | Whether the icon is removed for good.
+data Removal = IconKept | IconRemoved
+    deriving (Eq)
+
+-- | The window the tray icon talks to, once made.
+trayWindow :: IORef (Maybe HWND)
+trayWindow = unsafePerformIO (newIORef Nothing)
+{-# NOINLINE trayWindow #-}
+
+removal :: IORef Removal
+removal = unsafePerformIO (newIORef IconKept)
+{-# NOINLINE removal #-}
+
+-- | The settings file to open, if one is waiting to be.
+settingsFile :: IORef (Maybe FilePath)
+settingsFile = unsafePerformIO (newIORef Nothing)
+{-# NOINLINE settingsFile #-}
+
 -- | Make the hidden window the tray icon talks to; it is told what the user
--- chose from the icon or its menu, or another trackkat asked for, brings
--- the window up to date with the last function given before the icon, and
--- reports what failed with the first. Left is a Windows error code.
-makeTray :: (String -> IO ()) -> (TrayChoice -> IO ()) -> IO () -> IO (Either Int HWND)
-makeTray report choose tick = do
+-- chose from the icon or its menu, or another trackkat asked for, opens
+-- the settings file with the second function given, brings the window up
+-- to date with the last before the icon, and reports what failed with the
+-- first. Left is a Windows error code.
+makeTray :: (String -> IO ()) -> (TrayChoice -> IO ()) -> (FilePath -> IO ()) -> IO () -> IO (Either Int HWND)
+makeTray report choose open tick = do
     inst <- getModuleHandle Nothing
     registered <- registerClass (0, inst, Nothing, Nothing, Nothing, Nothing, className)
     case registered of
@@ -76,7 +93,8 @@ makeTray report choose tick = do
                 else do
                     taskbarCreated <- withCWString "TaskbarCreated" c_RegisterWindowMessage
                     shown <- newIORef NotShown
-                    void (setWindowClosure w (trayProc report choose tick taskbarCreated shown))
+                    void (setWindowClosure w (trayProc report choose open tick taskbarCreated shown))
+                    atomicWriteIORef trayWindow (Just w)
                     pure (Right w)
   where
     -- As cbits/gui.c's hts_gui_quit_running and hts_gui_show_running find it.
@@ -87,11 +105,25 @@ makeTray report choose tick = do
 startTray :: HWND -> IO ()
 startTray = everyRefresh
 
-trayProc :: (String -> IO ()) -> (TrayChoice -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
-trayProc report choose tick taskbarCreated shown = guarded report "The tray icon" (respond choose tick taskbarCreated shown)
+-- | Remove the icon for good, which Windows otherwise leaves behind until
+-- the mouse passes over it; from any thread.
+stopTray :: IO ()
+stopTray = do
+    atomicWriteIORef removal IconRemoved
+    readIORef trayWindow >>= mapM_ (\w -> notifyIcon nimDelete w nullPtr "")
 
-respond :: (TrayChoice -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
-respond choose tick taskbarCreated shown w msg wp lp
+-- | Open the settings file at a path in an editor, on the window's thread,
+-- if the tray icon's window is made; from any thread.
+openSettings :: FilePath -> IO ()
+openSettings path = do
+    atomicWriteIORef settingsFile (Just path)
+    readIORef trayWindow >>= mapM_ (\w -> postMessage (Just w) wmAppOpenSettings 0 0)
+
+trayProc :: (String -> IO ()) -> (TrayChoice -> IO ()) -> (FilePath -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
+trayProc report choose open tick taskbarCreated shown = guarded report "The tray icon" (respond choose open tick taskbarCreated shown)
+
+respond :: (TrayChoice -> IO ()) -> (FilePath -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
+respond choose open tick taskbarCreated shown w msg wp lp
     | msg == taskbarCreated && taskbarCreated /= 0 = do
         -- Explorer restarted, and forgot the icon.
         writeIORef shown NotShown
@@ -106,7 +138,7 @@ respond choose tick taskbarCreated shown w msg wp lp
         pure 0
     | msg == wmAppShow = choose OpenChoice >> pure 0
     | msg == wmAppQuit = choose QuitChoice >> pure 0
-    | msg == wmAppOpenSettings = c_open_settings_now >> pure 0
+    | msg == wmAppOpenSettings = atomicModifyIORef' settingsFile (\p -> (Nothing, p)) >>= mapM_ open >> pure 0
     | msg == wM_COMMAND = do
         let item = fromIntegral (wp .&. 0xFFFF) - firstItem
         when (item >= 0 && item <= fromEnum (maxBound :: TrayChoice)) (choose (toEnum item))
@@ -114,8 +146,8 @@ respond choose tick taskbarCreated shown w msg wp lp
     | otherwise = defWindowProc (Just w) msg wp lp
   where
     update = do
-        stopping <- c_stopping
-        when (stopping == 0) $ do
+        kept <- readIORef removal
+        when (kept == IconKept) $ do
             s <- snapshot
             was <- readIORef shown
             let now = ShownAs (trayLook s) (trayTip s)
@@ -128,9 +160,9 @@ respond choose tick taskbarCreated shown w msg wp lp
                         then pure True
                         else do
                             new <- notify nimAdd icon (trayTip s)
-                            -- Taken back as in cbits/gui.c's update_tray.
-                            stopped <- c_stopping
-                            when (new && stopped /= 0) $ void (notify nimDelete icon "")
+                            -- Taken back if 'stopTray' removed it as it was added.
+                            stopped <- readIORef removal
+                            when (new && stopped == IconRemoved) $ void (notify nimDelete icon "")
                             pure new
                 writeIORef shown (if added then now else NotShown)
     menu = do

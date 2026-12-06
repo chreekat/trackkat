@@ -18,13 +18,10 @@ import TrackKat.Gui.Win32 (ssEtchedHorz)
 import TrackKat.UI.Settings (Check (..), Toggle (..))
 import TrackKat.UI.Window (bottomRowHeight, contentHeight, contentWidth)
 
--- While cbits/gui.c keeps settings of its own, they are saved with these.
-foreign import ccall unsafe "hts_gui_save_now" c_save_now :: IO ()
-
 -- | The row, across the bottom of a window, reporting what fails
 -- in it; Quit asks with the first action given, and Edit settings file with
--- the second, once the changes here and in cbits/gui.c are saved. Left is a
--- Windows error code.
+-- the second, once the changes in the window are saved. Left is a Windows
+-- error code.
 makeBottomRow :: Kit -> (String -> IO ()) -> Settings -> IO () -> IO () -> HWND -> IO (Either Int HWND)
 makeBottomRow kit report settings quit editSettings window =
     makeGroup kit report "The bottom row" "trackkat_bottom" ButtonFace window (0, contentHeight - bottomRowHeight, contentWidth, bottomRowHeight) (rowProc kit settings quit editSettings)
@@ -37,7 +34,7 @@ rowProc kit settings quit editSettings w msg wp lp
         case lookup ident [(fromIntegral (switchId sw), switchSetting sw) | sw <- switches] of
             Just name -> changed settings 1 name
             Nothing
-                | ident == editId -> saveNow settings >> c_save_now >> editSettings
+                | ident == editId -> saveNow settings >> editSettings
                 | ident == quitId -> quit
                 | otherwise -> pure ()
         pure 0

@@ -1,7 +1,6 @@
 -- | trackkat's window, with window = haskell: made, scrolled and kept to
--- its content's width here, and hidden rather than closed. cbits/gui.c
--- builds the controls not yet made in Haskell into it, and is passed the
--- messages this doesn't handle.
+-- its content's width, and hidden rather than closed. Its groups of
+-- controls are made into it by "TrackKat.Gui".
 module TrackKat.Gui.Window (makeMain) where
 
 import Control.Exception (bracket_)
@@ -15,11 +14,11 @@ import Foreign.C.Types (CInt (..), CIntPtr (..))
 import Foreign.Marshal.Array (allocaArray)
 import Foreign.Ptr (Ptr, nullPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HWND)
-import Graphics.Win32.Message (WindowMessage, wM_CLOSE, wM_COMMAND, wM_GETMINMAXINFO, wM_SIZE, wM_VSCROLL)
+import Graphics.Win32.Message (wM_CLOSE, wM_COMMAND, wM_GETMINMAXINFO, wM_SIZE, wM_VSCROLL)
 import Graphics.Win32.Misc (iDCANCEL, iDOK)
-import Graphics.Win32.Window (WindowClosure, adjustWindowRect, getClientRect, getParent, getWindowRect, sW_HIDE, wS_MAXIMIZEBOX, wS_OVERLAPPEDWINDOW, wS_VSCROLL)
+import Graphics.Win32.Window (WindowClosure, adjustWindowRect, defWindowProc, getClientRect, getParent, getWindowRect, sW_HIDE, wS_MAXIMIZEBOX, wS_OVERLAPPEDWINDOW, wS_VSCROLL)
 import System.Win32.Info (sM_CXVSCROLL)
-import System.Win32.Types (BOOL, INT, LPARAM, LRESULT, WPARAM)
+import System.Win32.Types (BOOL, INT, WPARAM)
 
 import TrackKat.Display (Shown (..))
 import TrackKat.Gui.Calls (pointerParam, resizeWindow, scrollContent, send, setScrollPos, setScrollRange, showWindow)
@@ -29,9 +28,6 @@ import TrackKat.Gui.Shown (snapshot)
 import TrackKat.Gui.Win32
 import TrackKat.UI.Window
 
--- C's, which can send the thread's windows messages: safe.
-foreign import ccall safe "hts_gui_main_proc" c_main_proc :: HWND -> WindowMessage -> WPARAM -> LPARAM -> IO LRESULT
-foreign import ccall safe "hts_gui_scrolled" c_scrolled :: CInt -> IO ()
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
 foreign import ccall unsafe "windows.h GetScrollInfo" c_GetScrollInfo :: HWND -> CInt -> Ptr () -> IO BOOL
 foreign import ccall unsafe "windows.h GetWindowLongPtrW" c_GetWindowLongPtr :: HWND -> INT -> IO CIntPtr
@@ -74,7 +70,7 @@ mainProc kit save sc w msg wp lp
         if drawn
             then c_GetDlgCtrlID focus >>= \ident -> send parent wM_COMMAND (fromIntegral ident) (pointerParam focus)
             -- Enter elsewhere saves.
-            else save >> windowProc kit sc w msg wp lp
+            else save >> pure 0
     | otherwise = windowProc kit sc w msg wp lp
 
 -- | Whether a control is a button its parent draws, which Enter doesn't
@@ -101,7 +97,7 @@ windowProc kit sc w msg wp lp
     | msg == wM_GETMINMAXINFO = limit kit w (wordPtrToPtr (fromIntegral lp)) >> pure 0
     | msg == wM_CLOSE = hide
     | msg == wM_COMMAND && wp .&. 0xFFFF == fromIntegral iDCANCEL = hide
-    | otherwise = c_main_proc w msg wp lp
+    | otherwise = defWindowProc (Just w) msg wp lp
   where
     hide = showWindow w (fromIntegral sW_HIDE) >> pure 0
 
@@ -117,7 +113,7 @@ barScroll code dragged
     | code == sbBottom = Just ToBottom
     | otherwise = Nothing
 
--- | Scroll the content, its scroll bar and what cbits/gui.c places by it.
+-- | Scroll the content and its scroll bar.
 scrollBy :: Kit -> Scrolling -> HWND -> Scroll -> IO ()
 scrollBy kit sc w how = do
     (_, _, _, bottom) <- getClientRect w
@@ -127,7 +123,6 @@ scrollBy kit sc w how = do
         scrollContent w (fromIntegral (from - to))
         writeIORef (scrollOffset sc) to
         setScrollPos w (fromIntegral to)
-        c_scrolled (fromIntegral to)
 
 -- | Give the window a scroll bar if it is shorter than its content, and
 -- keep the content's width beside it.

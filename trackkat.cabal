@@ -120,6 +120,7 @@ library
       TrackKat.Gui.Calls
       TrackKat.Gui.Controls
       TrackKat.Gui.Curve
+      TrackKat.Gui.Editor
       TrackKat.Gui.Kit
       TrackKat.Gui.Live
       TrackKat.Gui.Log

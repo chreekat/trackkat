@@ -1,7 +1,8 @@
 {-# LANGUAGE LambdaCase #-}
 
--- | trackkat's window and system tray icon: see cbits/gui.c. They run on a
--- thread of their own; state is pushed in with the @show@ functions, which
+-- | trackkat's window and system tray icon: cbits/gui.c's with window = c,
+-- or with window = haskell, "TrackKat.Gui.Window" and the groups of
+-- controls made into it. They run on a thread of their own; state is pushed in with the @show@ functions, which
 -- never wait on the window, and what the user asks for is polled with
 -- 'takeActions'.
 module TrackKat.Gui (
@@ -48,24 +49,24 @@ import Control.Applicative ((<|>))
 import Control.Concurrent.Async (link, wait, withAsyncBound)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (Exception, bracket, finally, throwIO, try)
-import Control.Monad (forM_, void, when)
+import Control.Monad (forM_, unless, void, when)
 import Data.Bifunctor (first)
-import Data.Bits (shiftL, shiftR, testBit, (.&.), (.|.))
+import Data.Bits (shiftR, testBit, (.&.))
 import Data.Either (isRight)
-import Data.List (sortOn)
+import Data.IORef (IORef, atomicWriteIORef, newIORef, readIORef)
 import Data.Maybe (fromMaybe)
-import Data.Ord (Down (..))
 import Foreign.C.String (CWString, peekCWString, withCWString)
-import Foreign.C.Types (CFloat (..), CInt (..), CUInt (..))
+import Foreign.C.Types (CFloat (..), CInt (..))
 import Foreign.Marshal.Array (allocaArray, withArray, withArrayLen)
-import Foreign.Ptr (Ptr, castPtr, nullPtr)
+import Foreign.Ptr (FunPtr, Ptr, castPtr, nullPtr)
 import GHC.Clock (getMonotonicTimeNSec)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (wM_QUIT)
 import Graphics.Win32.Window (LPMSG, allocaMessage, dispatchMessage, getMessage, translateMessage)
 import Graphics.Win32.Window.PostMessage (postThreadMessage)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Win32.Thread (getCurrentThreadId)
-import System.Win32.Types (BOOL, HANDLE)
+import System.Win32.Types (BOOL, DWORD)
 
 import TrackKat.CommandLine (WindowAtStart (..))
 import TrackKat.Config (KeyOrButton, WhichWindow (..), keyFromCodes, renderKeyOrButton)
@@ -75,9 +76,10 @@ import TrackKat.Frame (Blob (..))
 import TrackKat.Gui.Bindings (clickAway, makeBindings)
 import TrackKat.Gui.BottomRow (makeBottomRow)
 import TrackKat.Gui.Calibration (makeCalibration)
-import TrackKat.Gui.Calls (placeAfter, raiseWindow)
+import TrackKat.Gui.Calls (raiseWindow)
 import TrackKat.Gui.Curve (registerCurve)
-import TrackKat.Gui.Kit (fontHandles, kitDpi, setUp)
+import TrackKat.Gui.Editor (openInEditor)
+import TrackKat.Gui.Kit (setUp)
 import TrackKat.Gui.Live (makeLive)
 import TrackKat.Gui.Log (makeLog)
 import TrackKat.Gui.LogLine (makeLogLine)
@@ -88,7 +90,8 @@ import TrackKat.Gui.Response (makeResponse)
 import TrackKat.Gui.Settings (newSettings, pushSetting, saveNow, showPushes, takeSaved)
 import TrackKat.Gui.Shown (logLine, takeSnapshot, tell)
 import TrackKat.Gui.Tips (makeTips)
-import TrackKat.Gui.Tray (makeTray, startTray)
+import TrackKat.Gui.Tray (makeTray, openSettings, startTray, stopTray)
+import TrackKat.Gui.Win32 (ctrlCloseEvent, ctrlLogoffEvent, ctrlShutdownEvent)
 import TrackKat.Gui.Window (makeMain)
 import TrackKat.Linear (V3 (..))
 import TrackKat.Pose (HeadPose (..), Reflector (..))
@@ -98,11 +101,17 @@ import TrackKat.UI.Live (Switch (..), TrimMoves (..), trimMoves)
 import TrackKat.UI.Tray (TrayChoice (..))
 
 foreign import ccall safe "hts_gui_start" c_start :: CInt -> IO CInt
-foreign import ccall safe "hts_gui_build" c_build :: HWND -> HWND -> HWND -> CInt -> Ptr HANDLE -> CUInt -> IO ()
-foreign import ccall safe "hts_gui_refresh" c_refresh :: IO ()
-foreign import ccall unsafe "hts_gui_group_after" c_group_after :: CInt -> IO HWND
 foreign import ccall unsafe "windows.h SetProcessDPIAware" c_SetProcessDPIAware :: IO BOOL
-foreign import ccall safe "hts_gui_dialog_message" c_dialog_message :: LPMSG -> IO CInt
+
+-- Hands the thread's windows messages: safe.
+foreign import ccall safe "windows.h IsDialogMessageW" c_IsDialogMessage :: HWND -> LPMSG -> IO BOOL
+foreign import ccall unsafe "windows.h SetConsoleCtrlHandler" c_SetConsoleCtrlHandler :: FunPtr ConsoleHandler -> BOOL -> IO BOOL
+foreign import ccall unsafe "windows.h IsWindowVisible" c_IsWindowVisible :: HWND -> IO BOOL
+foreign import ccall "wrapper" mkConsoleHandler :: ConsoleHandler -> IO (FunPtr ConsoleHandler)
+
+-- | Told of a console event, and whether it handled it.
+type ConsoleHandler = DWORD -> IO BOOL
+
 foreign import ccall safe "hts_gui_stop" c_stop :: IO ()
 foreign import ccall safe "hts_gui_quit" c_quit :: IO ()
 foreign import ccall unsafe "hts_gui_show_running" c_show_running :: IO CInt
@@ -145,7 +154,7 @@ withGui HaskellWindow w work = do
         link gui
         (result, thread) <- takeMVar made
         work result
-            `finally` (c_stop >> when (isRight result) (postThreadMessage thread wM_QUIT 0 0) >> wait gui)
+            `finally` (stopTray >> when (isRight result) (postThreadMessage thread wM_QUIT 0 0) >> wait gui)
   where
     -- Windows belong to the thread that made them, which alone gets their
     -- messages: a bound thread, so it is always the same one.
@@ -153,6 +162,11 @@ withGui HaskellWindow w work = do
         thread <- getCurrentThreadId
         -- Before any window, each of which keeps the awareness it is made with.
         _ <- c_SetProcessDPIAware
+        -- For the life of the process.
+        closing <- mkConsoleHandler $ \event -> do
+            when (event `elem` [ctrlCloseEvent, ctrlLogoffEvent, ctrlShutdownEvent]) stopTray
+            pure False
+        _ <- c_SetConsoleCtrlHandler closing True
         kit <- setUp
         takeSnapshot
         result <- start kit
@@ -164,63 +178,38 @@ withGui HaskellWindow w work = do
         settings <- newSettings guiLog (ask SaveAction)
         window <- makeMain kit guiLog (saveNow settings) >>= orFail
         logWindow <- makeLog kit guiLog >>= orFail
-        tray <- makeTray guiLog (choose window) (c_refresh >> takeSnapshot >> showPushes settings) >>= orFail
-        -- See Note [The groups cbits/gui.c leaves out].
-        withArray (fontHandles kit) $ \fonts -> c_build tray window logWindow (fromIntegral (kitDpi kit)) fonts (groupBits [minBound ..])
+        atomicWriteIORef ownWindows [window, logWindow]
+        tray <- makeTray guiLog (choose window) (openInEditor window) (takeSnapshot >> showPushes settings) >>= orFail
         -- The help on the parts of the window that have no group's own.
         tips <- makeTips kit window
+        -- In the order Tab reaches them.
+        _ <- makeMasthead kit guiLog tips (ask CheckForUpdatesAction) (ask OfferAction) window >>= orFail
+        _ <- makeLive kit guiLog tips settings (ask . switchAction) window >>= orFail
         bindings <- makeBindings kit guiLog settings window >>= orFail
-        others <-
-            mapM
-                (\(g, make) -> (,) g <$> (make >>= orFail))
-                [ (MastheadGroup, makeMasthead kit guiLog tips (ask CheckForUpdatesAction) (ask OfferAction) window)
-                , (LiveGroup, makeLive kit guiLog tips settings (ask . switchAction) window)
-                , (ResponseGroup, makeResponse kit guiLog settings window)
-                , (CalibrationGroup, makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window)
-                , (LogLineGroup, makeLogLine kit guiLog logWindow window)
-                , (BottomRowGroup, makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window)
-                ]
-        placeGroups ((BindingsGroup, bindings) : others)
+        _ <- makeResponse kit guiLog settings window >>= orFail
+        _ <- makeCalibration kit guiLog (ask CalibrateAction) (ask ClearCalibrationAction) window >>= orFail
+        _ <- makeLogLine kit guiLog logWindow window >>= orFail
+        _ <- makeBottomRow kit guiLog settings (ask QuitAction) (ask OpenSettingsAction) window >>= orFail
         showPushes settings
         startTray tray
         case w of
             WindowShown -> raiseWindow window
             WindowHidden -> pure ()
-        pure bindings
+        pure (window, logWindow, bindings)
     orFail = either (throwIO . Failed) pure
-    messageLoop bindings msg =
+    messageLoop made@(window, logWindow, bindings) msg =
         getMessage msg Nothing >>= \more -> when more $ do
             clickAway bindings (castPtr msg)
-            handled <- c_dialog_message msg
-            when (handled == 0) (translateMessage msg >> void (dispatchMessage msg))
-            messageLoop bindings msg
+            -- Tab between controls, Enter to save and Esc to hide.
+            dialog <- c_IsDialogMessage window msg
+            handled <- if dialog then pure True else c_IsDialogMessage logWindow msg
+            unless handled (translateMessage msg >> void (dispatchMessage msg))
+            messageLoop made msg
 
--- Note [The groups cbits/gui.c leaves out]
--- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
--- The window's groups of controls move from cbits/gui.c to Haskell one at a
--- time. hts_gui_build is told, as bits, which it leaves out, and each is
--- made here after it, then put where Tab reaches it among cbits/gui.c's
--- controls, after the one hts_gui_group_after names: where cbits/gui.c
--- would have made it ('placeGroups').
-
--- | A group of the window's controls made here, in the order cbits/gui.c
--- comes to them, and numbered as it.
-data Group = MastheadGroup | LiveGroup | BindingsGroup | ResponseGroup | CalibrationGroup | LogLineGroup | BottomRowGroup
-    deriving (Enum, Bounded, Ord, Eq)
-
--- | Put groups where Tab reaches them among cbits/gui.c's controls. The
--- last are placed first, so that groups following the same control keep
--- their order after it.
-placeGroups :: [(Group, HWND)] -> IO ()
-placeGroups groups =
-    forM_ (sortOn (Down . fst) groups) $ \(g, made) -> c_group_after (groupNumber g) >>= placeAfter made
-
-groupNumber :: Group -> CInt
-groupNumber = fromIntegral . fromEnum
-
--- | Groups as hts_gui_build's skip bits.
-groupBits :: [Group] -> CUInt
-groupBits = foldr ((.|.) . shiftL 1 . fromEnum) 0
+-- | The windows made in Haskell that count as open while shown.
+ownWindows :: IORef [HWND]
+ownWindows = unsafePerformIO (newIORef [])
+{-# NOINLINE ownWindows #-}
 
 -- | A Windows error code that making the window failed with.
 newtype Failed = Failed Int
@@ -260,7 +249,7 @@ started rc = Left (fromIntegral rc)
 -- | Remove the tray icon and end the process at once, whatever other
 -- threads are doing.
 quitProcess :: IO a
-quitProcess = c_quit >> error "quitProcess returned"
+quitProcess = stopTray >> c_quit >> error "quitProcess returned"
 
 -- | Show the window of a trackkat already running; False if none is.
 showRunning :: IO Bool
@@ -279,7 +268,7 @@ showVersion v = tell (\s -> s{shownVersion = v}) >> withCWString v c_version
 -- | Open the settings file in an editor: the program Windows opens such a
 -- file with, the one the user picks if there is none, or else Notepad.
 openSettingsFile :: FilePath -> IO ()
-openSettingsFile path = withCWString path c_open_settings
+openSettingsFile path = openSettings path >> withCWString path c_open_settings
 
 -- | Enable the Check for updates button, or not. Call before 'withGui'.
 showUpdateButton :: UpdateButton -> IO ()
@@ -316,7 +305,9 @@ showOffer o = do
 -- | Whether the window or the log's own window is open; hidden in the tray
 -- doesn't count.
 windowOpen :: IO Bool
-windowOpen = (/= 0) <$> c_window_open
+windowOpen = do
+    own <- readIORef ownWindows >>= mapM c_IsWindowVisible
+    (or own ||) . (/= 0) <$> c_window_open
 
 -- | What the user asked for since the last call, in the order to act on
 -- it: cbits/gui.c's requests, then those of the parts made here.

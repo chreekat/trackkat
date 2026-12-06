@@ -159,11 +159,24 @@ module TrackKat.Gui.Win32 (
     nifIcon,
     nifTip,
     nifMessage,
+
+    -- * The console
+    ctrlCloseEvent,
+    ctrlLogoffEvent,
+    ctrlShutdownEvent,
+
+    -- * Opening files
+    seErrNoAssoc,
+    coinitApartmentThreaded,
+    coinitDisableOle1Dde,
+    withOpenAsInfo,
+    cancelledResult,
 ) where
 
 #include <windows.h>
 #include <shellapi.h>
 #include <commctrl.h>
+#include <shlobj.h>
 
 import Data.Bits ((.|.))
 import Foreign.C.String (withCWString, withCWStringLen)
@@ -600,3 +613,33 @@ nifIcon, nifTip, nifMessage :: UINT
 nifIcon = #{const NIF_ICON}
 nifTip = #{const NIF_TIP}
 nifMessage = #{const NIF_MESSAGE}
+
+-- | ShellExecuteW's result when nothing is set to open a file of its kind.
+seErrNoAssoc :: Int
+seErrNoAssoc = #{const SE_ERR_NOASSOC}
+
+coinitApartmentThreaded, coinitDisableOle1Dde :: DWORD
+coinitApartmentThreaded = #{const COINIT_APARTMENTTHREADED}
+coinitDisableOle1Dde = #{const COINIT_DISABLE_OLE1DDE}
+
+-- | An OPENASINFO asking which program should open a file, as Explorer
+-- does, letting the user make it the one for files of its kind, and
+-- opening it with the program chosen.
+withOpenAsInfo :: LPCTSTR -> (Ptr () -> IO a) -> IO a
+withOpenAsInfo file act =
+    allocaBytes size $ \p -> do
+        fillBytes p 0 size
+        #{poke OPENASINFO, pcszFile} p file
+        #{poke OPENASINFO, oaifInFlags} p (#{const OAIF_ALLOW_REGISTRATION} .|. #{const OAIF_EXEC} :: CInt)
+        act p
+  where
+    size = #{size OPENASINFO}
+
+-- | The HRESULT of something the user cancelled.
+cancelledResult :: CInt
+cancelledResult = fromIntegral (0x800704C7 :: Integer)
+
+ctrlCloseEvent, ctrlLogoffEvent, ctrlShutdownEvent :: DWORD
+ctrlCloseEvent = #{const CTRL_CLOSE_EVENT}
+ctrlLogoffEvent = #{const CTRL_LOGOFF_EVENT}
+ctrlShutdownEvent = #{const CTRL_SHUTDOWN_EVENT}
