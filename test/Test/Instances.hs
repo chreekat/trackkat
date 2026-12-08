@@ -128,24 +128,11 @@ instance Arbitrary Use where
 -- and simpler with whole numbers.
 instance Arbitrary Multiplier where
     arbitrary = Multiplier <$> choose (0.1, 20) <*> choose (0, 100) <*> elements viewRanges
-    shrink =
-        shrinkParts
-            [ \e -> [e{precision = p} | p <- shrinkWithin (0, 100) 0 (precision e)]
-            , \e -> [e{factor = k} | k <- shrinkWithin (0.1, 20) 1 (factor e)]
-            , \e -> [e{viewRange = range} | range <- earlier viewRanges (viewRange e)]
-            ]
+    shrink = shrinkParts [shrinkMultiplier, \e -> [e{viewRange = range} | range <- earlier viewRanges (viewRange e)]]
 
-viewRanges :: [Double]
-viewRanges = [yawRange, pitchRange, rollRange, leanRange]
-
--- | Simplest a straight line of one for one; then, for a multiplier, the
--- straight line of it, and simpler multipliers.
 instance Arbitrary Curve where
     arbitrary = oneof [Expo <$> arbitrary, Points <$> genPoints]
-    shrink = shrinkTo (Points [(1, 1)]) steps
-      where
-        steps (Points points) = map Points (shrinkPoints points)
-        steps (Expo e) = Points [(1, factor e)] : map Expo (shrink e)
+    shrink = shrinkCurve
 
 instance Arbitrary Aiming where
     arbitrary = elements [NotAiming, Aiming]

@@ -84,6 +84,29 @@ module Test.Gen (
     shrinkKeyOrButton,
     genBinding,
     shrinkBinding,
+    viewRanges,
+    shrinkMultiplier,
+    shrinkCurve,
+    writtenExactly,
+    validCurve,
+    writableCurve,
+    representableCurve,
+    onAxis,
+    validSmoothing,
+    writableSmoothing,
+    representableSmoothing,
+    representableClip,
+    validBinding,
+    writableBindings,
+    representableBindings,
+    representableAim,
+    representableResponse,
+    RepresentableCurve (..),
+    RepresentableSmoothing (..),
+    RepresentableClip (..),
+    RepresentableBindings (..),
+    RepresentableAim (..),
+    RepresentableResponse (..),
     genConfig,
     shrinkConfig,
     Representable (..),
@@ -612,6 +635,278 @@ shrinkBinding =
         [ \b -> [b{boundGesture = g} | g <- earlier [Tap, Hold, Double] (boundGesture b)]
         , \b -> [b{boundKey = i} | i <- shrinkKeyOrButton (boundKey b)]
         ]
+
+-- | The ends of the views' ranges, one of which a multiplier is over.
+viewRanges :: [Double]
+viewRanges = [yawRange, pitchRange, rollRange, leanRange]
+
+-- | Simpler multipliers over the same range: with no precision, one for
+-- one, and whole numbers.
+shrinkMultiplier :: Multiplier -> [Multiplier]
+shrinkMultiplier =
+    shrinkParts
+        [ \e -> [e{precision = p} | p <- shrinkWithin (0, 100) 0 (precision e)]
+        , \e -> [e{factor = k} | k <- shrinkWithin (0.1, 20) 1 (factor e)]
+        ]
+
+-- | A straight line of one for one; then curves of fewer points, or, for
+-- a multiplier, the straight line of it and simpler multipliers over the
+-- same range.
+shrinkCurve :: Curve -> [Curve]
+shrinkCurve = shrinkTo (Points [(1, 1)]) steps
+  where
+    steps (Points points) = map Points (shrinkPoints points)
+    steps (Expo e) = Points [(1, factor e)] : map Expo (shrinkMultiplier e)
+
+-- | Whether a number is read back as itself once written.
+writtenExactly :: Double -> Bool
+writtenExactly x = parseNumber (renderNumber x) == Just x
+
+-- | A curve as its type has it: points going up from above zero, or a
+-- multiplier above zero with a precision of 0 to 100 over one of the
+-- views' ranges.
+validCurve :: Curve -> Bool
+validCurve (Points points) = not (null points) && and (zipWith (<) (0 : map fst points) (map fst points))
+validCurve (Expo e) = factor e > 0 && precision e >= 0 && precision e <= 100 && viewRange e `elem` viewRanges
+
+-- | A curve as a line of the settings file writes it: its numbers written
+-- exactly. (Which range a multiplier is over, the line leaves to its
+-- axis: see 'onAxis'.)
+writableCurve :: Curve -> Bool
+writableCurve (Points points) = all writtenExactly (concat [[i, o] | (i, o) <- points])
+writableCurve (Expo e) = all writtenExactly [factor e, precision e]
+
+representableCurve :: Curve -> Bool
+representableCurve c = validCurve c && writableCurve c
+
+-- | Whether a curve is one the line of an axis with that end to its view's
+-- range reads: points, or a multiplier over that range.
+onAxis :: Double -> Curve -> Bool
+onAxis range (Expo e) = viewRange e == range
+onAxis _ (Points _) = True
+
+-- | Smoothing as its type has it: none, or a cutoff above zero and a beta
+-- of at least nothing.
+validSmoothing :: Smoothing -> Bool
+validSmoothing NoSmoothing = True
+validSmoothing (Smoothing cutoff b) = cutoff > 0 && b >= 0
+
+-- | Smoothing as the settings file writes it: none, or the smoothing its
+-- knobs, as written, are tuned to, each from 0 to 100.
+writableSmoothing :: Smoothing -> Bool
+writableSmoothing sm = case writtenKnobs sm of
+    Nothing -> True
+    Just (s, r) -> all (\k -> k >= 0 && k <= 100) [s, r] && tuned s r == sm
+
+-- | The steadiness and responsiveness a smoothing is tuned from, as the
+-- settings file writes them.
+writtenKnobs :: Smoothing -> Maybe (Double, Double)
+writtenKnobs = fmap (\(s, r) -> (asWritten s, asWritten r)) . tuning
+  where
+    asWritten x = fromMaybe x (parseNumber (renderNumber x))
+
+representableSmoothing :: Smoothing -> Bool
+representableSmoothing sm = validSmoothing sm && writableSmoothing sm
+
+-- | A clip as the settings file writes it: its distances written exactly.
+-- (Any clip is valid, as only 'clipShape' makes one.)
+representableClip :: ClipShape -> Bool
+representableClip cl = let (lr, lt, rt) = clipDistances cl in all writtenExactly [lr, lt, rt]
+
+-- | A binding as its type has it: a key with its modifiers each once and
+-- in the order of 'Modifier', or a button numbered from 1 of a joystick
+-- numbered from 1.
+validBinding :: Binding -> Bool
+validBinding b = case boundKey b of
+    Key mods _ -> and (zipWith (<) (map fromEnum mods) (drop 1 (map fromEnum mods)))
+    JoystickButton (Joystick _ index) button -> index >= 1 && button >= 1
+
+-- | Bindings as a line of the settings file writes them: read back as
+-- written.
+writableBindings :: [Binding] -> Bool
+writableBindings bs = parseBindings (renderBindings bs) == Right bs
+
+representableBindings :: [Binding] -> Bool
+representableBindings bs = all validBinding bs && writableBindings bs
+
+-- | Aiming's smoothing and curves each representable, each curve on its
+-- own axis.
+representableAim :: Aim -> Bool
+representableAim a =
+    representableSmoothing (aimSmoothing a)
+        && representableOnAxes [(yawRange, aimYaw a), (pitchRange, aimPitch a), (rollRange, aimRoll a)]
+
+-- | A response's smoothing, curves and aiming each representable, each
+-- curve on its own axis.
+representableResponse :: Response -> Bool
+representableResponse r =
+    representableSmoothing (smoothing r)
+        && representableOnAxes
+            [ (yawRange, yawCurve r)
+            , (pitchRange, pitchCurve r)
+            , (rollRange, rollCurve r)
+            , (leanRange, xCurve r)
+            , (leanRange, yCurve r)
+            , (leanRange, zCurve r)
+            ]
+        && representableAim (aim r)
+
+-- | Each curve representable, on the axis with that end to its view's
+-- range.
+representableOnAxes :: [(Double, Curve)] -> Bool
+representableOnAxes = all (\(range, c) -> representableCurve c && onAxis range c)
+
+-- | A curve over an axis with that end to its view's range, as a line of
+-- the settings file writes it: points going up from above zero, or a
+-- multiplier with a precision.
+genRepresentableCurve :: Double -> Gen Curve
+genRepresentableCurve range =
+    oneof
+        [ do
+            steps <- scale (`div` 10) (listOf1 (chooseInt (1, 500000)))
+            Points <$> mapM (\input -> (,) (written input) <$> genWritten (-1000000, 1000000)) (drop 1 (scanl (+) 0 steps))
+        , (\m p -> Expo (Multiplier m p range)) <$> genWritten (1, 200000) <*> genWritten (0, 1000000)
+        ]
+
+-- | None, or tuned from knobs as the settings file writes them.
+genRepresentableSmoothing :: Gen Smoothing
+genRepresentableSmoothing = oneof [pure NoSmoothing, tuned <$> genWritten (0, 1000000) <*> genWritten (0, 1000000)]
+
+-- | None; and then tuned with one of its knobs at nothing, or at the
+-- whole number it is nearest.
+shrinkRepresentableSmoothing :: Smoothing -> [Smoothing]
+shrinkRepresentableSmoothing = shrinkTo NoSmoothing steps
+  where
+    steps sm = case writtenKnobs sm of
+        Nothing -> []
+        Just (s, r) -> [tuned s' r | s' <- shrinkWritten s] ++ [tuned s r' | r' <- shrinkWritten r]
+
+-- | A triangle of written distances from 10 to 300 mm.
+genRepresentableClip :: Gen ClipShape
+genRepresentableClip = (clipShape <$> side <*> side <*> side) `suchThatMap` id
+  where
+    side = genWritten (100000, 3000000)
+
+-- | The default clip; and the clip with one of its distances the whole
+-- number it is nearest, where that is still a triangle.
+shrinkRepresentableClip :: ClipShape -> [ClipShape]
+shrinkRepresentableClip = shrinkTo (clip defaultConfig) steps
+  where
+    steps cl =
+        let (lr, lt, rt) = clipDistances cl
+         in [ shaped
+            | Just shaped <-
+                [clipShape lr' lt rt | lr' <- shrinkWritten lr]
+                    ++ [clipShape lr lt' rt | lt' <- shrinkWritten lt]
+                    ++ [clipShape lr lt rt' | rt' <- shrinkWritten rt]
+            ]
+
+-- | Up to a tenth as many bindings as QuickCheck's size.
+genRepresentableBindings :: Gen [Binding]
+genRepresentableBindings = scale (`div` 10) (listOf genBinding)
+
+genRepresentableAim :: Gen Aim
+genRepresentableAim =
+    Aim
+        <$> genRepresentableSmoothing
+        <*> genRepresentableCurve yawRange
+        <*> genRepresentableCurve pitchRange
+        <*> genRepresentableCurve rollRange
+
+-- | No smoothing and straight lines of one for one; and simpler with one
+-- of them so, or simpler.
+shrinkRepresentableAim :: Aim -> [Aim]
+shrinkRepresentableAim =
+    shrinkParts
+        [ \a -> [a{aimSmoothing = sm} | sm <- shrinkRepresentableSmoothing (aimSmoothing a)]
+        , \a -> [a{aimYaw = c} | c <- shrinkCurve (aimYaw a)]
+        , \a -> [a{aimPitch = c} | c <- shrinkCurve (aimPitch a)]
+        , \a -> [a{aimRoll = c} | c <- shrinkCurve (aimRoll a)]
+        ]
+
+genRepresentableResponse :: Gen Response
+genRepresentableResponse =
+    Response
+        <$> genRepresentableSmoothing
+        <*> genRepresentableCurve yawRange
+        <*> genRepresentableCurve pitchRange
+        <*> genRepresentableCurve rollRange
+        <*> genRepresentableCurve leanRange
+        <*> genRepresentableCurve leanRange
+        <*> genRepresentableCurve leanRange
+        <*> elements [LeanWithView, LeanWithScreen]
+        <*> genRepresentableAim
+
+-- | No smoothing, straight lines of one for one, leaning with the view
+-- and aiming at its simplest; and simpler with one of them so, or
+-- simpler.
+shrinkRepresentableResponse :: Response -> [Response]
+shrinkRepresentableResponse =
+    shrinkParts
+        [ \r -> [r{smoothing = sm} | sm <- shrinkRepresentableSmoothing (smoothing r)]
+        , \r -> [r{yawCurve = c} | c <- shrinkCurve (yawCurve r)]
+        , \r -> [r{pitchCurve = c} | c <- shrinkCurve (pitchCurve r)]
+        , \r -> [r{rollCurve = c} | c <- shrinkCurve (rollCurve r)]
+        , \r -> [r{xCurve = c} | c <- shrinkCurve (xCurve r)]
+        , \r -> [r{yCurve = c} | c <- shrinkCurve (yCurve r)]
+        , \r -> [r{zCurve = c} | c <- shrinkCurve (zCurve r)]
+        , \r -> [r{lean = l} | l <- earlier [LeanWithView, LeanWithScreen] (lean r)]
+        , \r -> [r{aim = a} | a <- shrinkRepresentableAim (aim r)]
+        ]
+
+-- | A curve some axis's line of the settings file represents exactly
+-- (see 'representableCurve').
+newtype RepresentableCurve = RepresentableCurve Curve
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableCurve where
+    arbitrary = RepresentableCurve <$> (elements viewRanges >>= genRepresentableCurve)
+    shrink (RepresentableCurve c) = RepresentableCurve <$> shrinkCurve c
+
+-- | Smoothing the settings file represents exactly (see
+-- 'representableSmoothing').
+newtype RepresentableSmoothing = RepresentableSmoothing Smoothing
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableSmoothing where
+    arbitrary = RepresentableSmoothing <$> genRepresentableSmoothing
+    shrink (RepresentableSmoothing sm) = RepresentableSmoothing <$> shrinkRepresentableSmoothing sm
+
+-- | A clip the settings file represents exactly (see
+-- 'representableClip').
+newtype RepresentableClip = RepresentableClip ClipShape
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableClip where
+    arbitrary = RepresentableClip <$> genRepresentableClip
+    shrink (RepresentableClip cl) = RepresentableClip <$> shrinkRepresentableClip cl
+
+-- | Bindings a line of the settings file represents exactly (see
+-- 'representableBindings'); simplest none, and simpler fewer and simpler.
+newtype RepresentableBindings = RepresentableBindings [Binding]
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableBindings where
+    arbitrary = RepresentableBindings <$> genRepresentableBindings
+    shrink (RepresentableBindings bs) = RepresentableBindings <$> shrinkList shrinkBinding bs
+
+-- | Aiming the settings file represents exactly (see
+-- 'representableAim').
+newtype RepresentableAim = RepresentableAim Aim
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableAim where
+    arbitrary = RepresentableAim <$> genRepresentableAim
+    shrink (RepresentableAim a) = RepresentableAim <$> shrinkRepresentableAim a
+
+-- | A response the settings file represents exactly (see
+-- 'representableResponse').
+newtype RepresentableResponse = RepresentableResponse Response
+    deriving (Eq, Show)
+
+instance Arbitrary RepresentableResponse where
+    arbitrary = RepresentableResponse <$> genRepresentableResponse
+    shrink (RepresentableResponse r) = RepresentableResponse <$> shrinkRepresentableResponse r
 
 -- | Settings a settings file represents exactly: numbers as it writes
 -- them, each smoothing from its two knobs, each curve's points going up
