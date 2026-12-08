@@ -861,9 +861,13 @@ trim :: String -> String
 trim = f . f where f = reverse . dropWhile isSpace
 
 splitOn :: Char -> String -> [String]
-splitOn c str = case break (== c) str of
-    (a, []) -> [a]
-    (a, _ : rest) -> a : splitOn c rest
+splitOn c = go []
+  where
+    -- The piece so far, backwards.
+    go piece [] = [reverse piece]
+    go piece (x : rest)
+        | x == c = reverse piece : go [] rest
+        | otherwise = go (x : piece) rest
 
 -- | The number a string of decimal digits spells.
 decimal :: String -> Integer
