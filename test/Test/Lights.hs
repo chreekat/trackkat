@@ -9,7 +9,7 @@ import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.QuickCheck
 
 import Test.Check
-import Test.Gen (earlier, shrinkFrom, shrinkParts, shrinkPlace, shrinkTo)
+import Test.Gen (earlier, shrinkFrom, shrinkParts, shrinkPlace, shrinkTo, shrinkWithin)
 import Test.Simulation
 import TrackKat.Frame
 import TrackKat.Lights
@@ -19,6 +19,7 @@ import TrackKat.Pose
 import TrackKat.Synth
 import TrackKat.Tracker
 import TrackKat.World (clockAt, inSeconds)
+import qualified TrackKat.World as World
 
 simulations :: TestTree
 simulations = group "Lights" $ do
@@ -298,6 +299,32 @@ tests =
                         , holding centres places ls === not (null gone)
                         , sort (map fst (lightAreas left) ++ gone) === sort centres
                         ]
+        , testProperty "a blob that looks like a reflector, the clip not tracked elsewhere with all three in view, is learnt only once it has stayed put as long as a head is held still, however long since the clip was tracked" $
+            \(Spot (place, size)) (AsBig asBig) (Away away) (Showing inView) ->
+                let reflector = fromIntegral size / asBig
+                    clip = nudged place 100 0
+                    meanwhile = if inView == 0 then unseen else clipAt clip reflector inView
+                    frames = [(away + fromIntegral i / 5, meanwhile, [blobAt place size]) | i <- [1 .. round (5 * (headStill + 1)) :: Int]]
+                    (_, told) = viewed noLights ((0, clipAt clip reflector 3, []) : frames)
+                 in counterexample (show told) $ case told of
+                        [(_, Learnt _ (Learning still _ StillLongerThanHeads))] -> property (still >= headStill && still < headStill + 0.2 + 1e-6)
+                        _ -> property False
+        , testProperty "a blob that looks like a reflector is learnt once it has stayed put long enough for a light, while the clip is tracked elsewhere with all three in view" $
+            \(Spot (place, size)) (AsBig asBig) ->
+                let tracked = clipAt (nudged place 100 0) (fromIntegral size / asBig) 3
+                    (_, told) = viewed noLights [(fromIntegral i / 5, tracked, [blobAt place size]) | i <- [0 .. round (5 * (inSeconds learnSeconds + 1)) :: Int]]
+                 in counterexample (show told) $ case told of
+                        [(_, Learnt _ (Learning still _ ClipElsewhere))] -> property (still >= inSeconds learnSeconds && still < inSeconds learnSeconds + 0.2 + 1e-6)
+                        _ -> property False
+        , testProperty "a blob bigger than the clip's reflectors look where the head was recentered is learnt once it has stayed put long enough for a light, however long since the clip was tracked" $
+            \(Spot (place, size)) (Bigger bigger) (Away away) ->
+                let reflector = fromIntegral size / bigger
+                    frames = [(away + fromIntegral i / 5, unseen, [blobAt place size]) | i <- [1 .. round (5 * (inSeconds learnSeconds + 1)) :: Int]]
+                    (_, told) = viewed noLights ((0, clipAt (nudged place 100 0) reflector 3, []) : frames)
+                 in counterexample (show told) $ case told of
+                        [(_, Learnt _ (Learning still _ (BiggerThanReflectors biggest)))] ->
+                            property (still >= inSeconds learnSeconds && still < inSeconds learnSeconds + 0.2 + 1e-6) .&&. biggest === reflector
+                        _ -> property False
         , testProperty "a reflector that passes in front of a light, tracked or not as it does, leaves it learnt" $
             \(Spot (place, size)) (Passing tracked) ->
                 let aside = nudged place 60 0
@@ -307,7 +334,7 @@ tests =
                         [(Just aside, [lamp, blobAt aside size]), (Just aside, [lamp, blobAt aside size])]
                             ++ [(if seen then Just place else Nothing, [lamp]) | seen <- tracked]
                             ++ [(Just aside, [lamp, blobAt aside size])]
-                    (_, told) = viewed (lampAt place size) [(lampLearnt + 0.2 * i, [reflector p | Just p <- [at']], blobs) | (i, (at', blobs)) <- zip [1 ..] frames]
+                    (_, told) = viewed (lampAt place size) [(lampLearnt + 0.2 * i, View [reflector p | Just p <- [at']] [] Nothing, blobs) | (i, (at', blobs)) <- zip [1 ..] frames]
                  in [news | (_, news@(Moved _ _)) <- told] === []
         , testProperty "a light a reflector was taken for, tracked in its place, is carried off with it" $
             \(Spot (place, size)) (Positive (Small held)) ->
@@ -315,7 +342,7 @@ tests =
                     reflector p = [Just (Sight p (fromIntegral size) Whole)]
                     frames = replicate held (reflector place, [blobAt place size]) ++ [(reflector aside, [blobAt aside size])]
                     lamp = lampAt place size
-                    (_, told) = viewed lamp [(lampLearnt + 0.2 * i, sights, blobs) | (i, (sights, blobs)) <- zip [1 ..] frames]
+                    (_, told) = viewed lamp [(lampLearnt + 0.2 * i, View sights [] Nothing, blobs) | (i, (sights, blobs)) <- zip [1 ..] frames]
                  in [news | (_, news@(Moved _ _)) <- told] === [Moved centre CarriedOff | (centre, _) <- lightAreas lamp] .&&. length (lightAreas lamp) === 1
         , testProperty "a light gone from its place as the clip comes into view elsewhere has left, and one still lit stays" $
             \(Spot (place, size)) ->
@@ -397,13 +424,66 @@ lampAt place size = fst (watched noLights [(fromIntegral i / 5, [blobAt place si
 lampLearnt :: Double
 lampLearnt = inSeconds learnSeconds + 0.4
 
--- | Learn from frames of blobs at their times, each with where each
--- reflector was tracked, if anywhere: the lights after them, and the news
--- with its times.
-viewed :: Lights -> [(Double, [Maybe Sight], [Blob])] -> (Lights, [(Double, News)])
+-- | Learn from frames of blobs at their times, each with what it showed
+-- of the clip: the lights after them, and the news with its times.
+viewed :: Lights -> [(Double, View, [Blob])] -> (Lights, [(Double, News)])
 viewed ls frames = (ls', concat told)
   where
-    (ls', told) = mapAccumL (\l (t, sights, blobs) -> let (l', news) = learnLightsBy ReflectorLeavingDark (clockAt t) (View sights [] Nothing) blobs l in (l', map ((,) t) news)) ls frames
+    (ls', told) = mapAccumL (\l (t, view, blobs) -> let (l', news) = learnLightsBy ReflectorLeavingDark (clockAt t) view blobs l in (l', map ((,) t) news)) ls frames
+
+-- | The clip tracked about a place, long enough to learn lights clear of,
+-- with the first so many of its reflectors in view, each lighting so many
+-- pixels, as the biggest would where the head was recentered.
+clipAt :: (Double, Double) -> Double -> Int -> View
+clipAt place reflector inView =
+    View
+        { viewSights = [Just (Sight p reflector Whole) | p <- take inView spots] ++ replicate (3 - inView) Nothing
+        , viewDiscs = [(p, 15) | p <- spots]
+        , viewUsual = Just reflector
+        }
+  where
+    spots = [nudged place (20 * i) 0 | i <- [0, 1, 2]]
+
+-- | Seconds a blob that looks like a reflector must stay put to be learnt,
+-- the clip not tracked elsewhere.
+headStill :: Double
+headStill = inSeconds (World.headStillFor World.world)
+
+-- | A blob's pixels over the biggest reflector's, as a reflector can look
+-- when the head comes nearer; simplest the same.
+newtype AsBig = AsBig Double
+    deriving (Show)
+
+instance Arbitrary AsBig where
+    arbitrary = AsBig <$> choose (0.25, 1.4)
+    shrink (AsBig x) = AsBig <$> shrinkWithin (0.25, 1.4) 1 x
+
+-- | A blob's pixels over the biggest reflector's, bigger than a reflector
+-- can look; simplest twice.
+newtype Bigger = Bigger Double
+    deriving (Show)
+
+instance Arbitrary Bigger where
+    arbitrary = Bigger <$> choose (1.6, 10)
+    shrink (Bigger x) = Bigger <$> shrinkWithin (1.6, 10) 2 x
+
+-- | Seconds from when the clip was last tracked to when a blob shows, up
+-- to two hours; simplest none.
+newtype Away = Away Double
+    deriving (Show)
+
+instance Arbitrary Away where
+    arbitrary = Away <$> choose (0, 7200)
+    shrink (Away x) = Away <$> shrinkWithin (0, 7200) 0 x
+
+-- | How many of the clip's reflectors are in view as it is tracked, fewer
+-- than all three; none being the clip out of sight, the simplest.
+newtype Showing = Showing Int
+    deriving (Show)
+
+instance Arbitrary Showing where
+    arbitrary = Showing <$> elements [0, 1, 2]
+    shrink (Showing n) = Showing <$> earlier [0, 1, 2] n
 
 -- | Whether a reflector in front of a light is tracked in each frame it is
 -- there. Simplest one frame, tracked; simpler with fewer frames, and with
