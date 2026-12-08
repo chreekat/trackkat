@@ -1,5 +1,4 @@
--- | The clip's reflectors as tape on curved tabs, and its shape learnt from
--- how the head moves.
+-- | The clip's shape learnt from how the head moves.
 module Test.Shape (simulations) where
 
 import Control.Monad (forM_)
@@ -15,23 +14,6 @@ import TrackKat.Tracker
 
 simulations :: TestTree
 simulations = group "Shape" $ do
-    -- Curved tabs: each reflector is tape round a tab, and the centre of
-    -- its light slides round the arc toward the camera as the head turns
-    -- (see Note [Curved reflectors] in TrackKat.Pose). Turning left and
-    -- right while nodding, with the reflectors taken for points, the clip
-    -- is tracked moving several mm it didn't, and turning a little off;
-    -- taken for tape on tabs, both come to about what tracking points
-    -- drawn as discs leaves.
-    let tabTurning t = (50 * sin (2 * pi * t / 4), 15 * sin (2 * pi * t / 2.7))
-        tabFrames = [(t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose)) | t <- at120 8, let (y, p) = tabTurning t; pose = headSeen bentWorn y p 0]
-        asPoints = trackFrames clipBent tabFrames
-        asTabs = trackFrames (clipModel (clip defaultConfig)) tabFrames
-        ((pointsTurn, pointsMoved), _) = turnError asPoints
-        ((tabsTurn, tabsMoved), _) = turnError asTabs
-    checkShowing "tape on tabs taken for points, off by" (show (turnError asPoints)) $ lostCount asPoints == 0 && pointsMoved > 5
-    checkShowing "tape on tabs followed, off by" (show (turnError asTabs)) $
-        lostCount asTabs == 0 && tabsMoved < 0.3 * pointsMoved && tabsTurn < 0.75 * pointsTurn
-
     -- The clip's shape from how the head moves (see Note [Clip shape from
     -- movement] in TrackKat.Shape): three minutes of glancing, the clip
     -- other than configured, its reflectors seen with 0.2 px of noise,

@@ -9,12 +9,13 @@ import Test.Tasty.QuickCheck
 import Test.Check
 import Test.Gen
 import Test.Instances ()
-import Test.Simulation (clipBent, deg, headset)
+import Test.Simulation (bentWorn, clipBent, deg, headSeen, headset)
 import TrackKat.Calibration (levelFromTurns)
 import TrackKat.Config
 import TrackKat.Linear
 import TrackKat.Pose
 import TrackKat.Synth
+import TrackKat.World (World (centroidNoise), inPixels, world)
 
 tests :: TestTree
 tests = group "Pose" $ do
@@ -218,6 +219,23 @@ properties =
                         Just (solved, misfit) ->
                             let (turn, move) = poseChange (V3 0 0 0) truth solved
                              in counterexample (show (misfit, turn, move)) (misfit < 0.01 && turn < 1 && move < 1)
+        , -- Synth works out the centre of tape's light its own way (see
+          -- Note [Simulated frames] in "TrackKat.Synth"); 'centroidNoise'
+          -- allows for the tracker's model of the tabs being off from it.
+          testProperty "tape on tabs shows where its model has it, and is solved nearer its pose than taken for points" $
+            \(HeadTurned (y, p, r)) ->
+                let truth = headSeen bentWorn y p r
+                    shown = [at | (at, _) <- tapeDiscs defaultIntrinsics tapeClip allLit truth]
+                    modelled = [seenAt defaultIntrinsics tapeClip truth which | which <- [LeftReflector, RightReflector, TopReflector]]
+                    apart (u, v) (u', v') = sqrt ((u - u') ^ (2 :: Int) + (v - v') ^ (2 :: Int))
+                    off model = case shown of
+                        [left, right, top] -> poseChange (V3 0 0 0) truth . fst <$> solvePose defaultIntrinsics model (Just truth) (left, right, top)
+                        _ -> Nothing
+                 in case (off tapeClip, off tapeClip{mTabs = pointReflectors}) of
+                        (Just (tapeTurn, tapeMove), Just (pointsTurn, pointsMove)) ->
+                            counterexample (show (zipWith apart shown modelled, (tapeTurn, tapeMove), (pointsTurn, pointsMove))) $
+                                all (< inPixels (centroidNoise world)) (zipWith apart shown modelled) && tapeTurn < pointsTurn && tapeMove < pointsMove
+                        _ -> counterexample "not solved" False
         , testProperty "a clip's reflectors are as far apart as it was made, the lower pair level about the middle" $
             \(Sides (lr, lt, rt)) ->
                 case clipShape lr lt rt of
@@ -308,6 +326,26 @@ data ClipFacing = ClipFacing Model Placing
 instance Arbitrary ClipFacing where
     arbitrary = elements clips >>= \m -> ClipFacing m <$> genSeen 25 trackedRange m
     shrink = shrinkTo (ClipFacing trackClip (squarelyAhead trackedRange)) (\(ClipFacing m placing) -> [ClipFacing m' placing | m' <- earlier clips m, inView m' placing] ++ (ClipFacing m <$> shrinkSeen trackedRange m placing))
+
+-- | The user's clip, its reflectors tape on curved tabs.
+tapeClip :: Model
+tapeClip = clipModel (clip defaultConfig)
+
+-- | Degrees of yaw, pitch and roll of a head looking about: up to 50
+-- either way, 30 and 20.
+newtype HeadTurned = HeadTurned (Double, Double, Double)
+    deriving (Show)
+
+instance Arbitrary HeadTurned where
+    arbitrary = HeadTurned <$> ((,,) <$> choose (-50, 50) <*> choose (-30, 30) <*> choose (-20, 20))
+    shrink (HeadTurned angles) =
+        HeadTurned
+            <$> shrinkParts
+                [ \(y, p, r) -> [(y', p, r) | y' <- shrinkWithin (-50, 50) 0 y]
+                , \(y, p, r) -> [(y, p', r) | p' <- shrinkWithin (-30, 30) 0 p]
+                , \(y, p, r) -> [(y, p, r') | r' <- shrinkWithin (-20, 20) 0 r]
+                ]
+                angles
 
 -- | Degrees of yaw, pitch and roll, short of where they stop telling a
 -- turn apart: pitch straight up or down, and yaw or roll half a turn.
