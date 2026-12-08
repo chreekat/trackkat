@@ -76,11 +76,8 @@ import TrackKat.World (Instant, Seconds, World (..), inMillimetres, inPerSecond,
 
 -- | Estimates of up and of the neck pivot, with the evidence for each.
 data Calibration = Calibration
-    { upScatter :: !M33
-    -- ^ the sum of turns' axes, in camera axes, each times itself and the
-    -- degrees it counts for, older turns faded (see Note [Learning up])
-    , upWeight :: !Double
-    -- ^ degrees of turning in 'upScatter'
+    { upTurning :: !Turning
+    -- ^ the turns learnt from, for up
     , pivotInfo :: !M33
     -- ^ information about the pivot from windows of turning, per mm
     -- squared, faded as in Note [Learning the pivot]; the prior's isn't in it
@@ -94,14 +91,39 @@ data Calibration = Calibration
     }
     deriving (Eq, Show)
 
+-- | Turns' axes, in camera axes: the sum of each times itself and the
+-- degrees it counts for, older turns faded (see Note [Learning up]); the
+-- degrees in that; and its 'turningAxes'.
+data Turning = Turning !M33 !Double [(Double, V3)]
+
+instance Eq Turning where
+    Turning m w _ == Turning m' w' _ = (m, w) == (m', w')
+
+instance Show Turning where
+    showsPrec d (Turning m w _) = showParen (d > 10) (showString "turning " . showsPrec 11 m . showString " " . showsPrec 11 w)
+
+-- | Turns' axes summed as a 'Turning' is, and the degrees in that.
+turning :: M33 -> Double -> Turning
+turning m w = Turning m w (turningAxes m)
+
+upScatter :: Calibration -> M33
+upScatter c = let Turning m _ _ = upTurning c in m
+
+upWeight :: Calibration -> Double
+upWeight c = let Turning _ w _ = upTurning c in w
+
+-- | The main axes of turning in what a calibration has learnt from (see
+-- 'turningAxes').
+upAxes :: Calibration -> [(Double, V3)]
+upAxes c = let Turning _ _ axes = upTurning c in axes
+
 -- | Nothing learnt yet: the camera is taken to be level, and the pivot is
 -- where it is on most heads, for a clip mounted the standard way (see
 -- 'standardMounting').
 defaultCalibration :: Calibration
 defaultCalibration =
     Calibration
-        { upScatter = zeroM
-        , upWeight = 0
+        { upTurning = turning zeroM 0
         , pivotInfo = zeroM
         , pivotMoment = V3 0 0 0
         , pivotWindows = 0
@@ -124,7 +146,7 @@ cameraUp = V3 0 (-1) 0
 -- camera's own up, pointing up (see Note [Learning up]).
 estimatedUp :: Calibration -> V3
 estimatedUp c
-    | upWeight c > 0 = pointingUp (snd (maximumBy (comparing (abs . dot cameraUp . snd)) (turningAxes (upScatter c))))
+    | upWeight c > 0 = pointingUp (snd (maximumBy (comparing (abs . dot cameraUp . snd)) (upAxes c)))
     | otherwise = cameraUp
 
 -- | An axis, the way along it nearer the camera's own up.
@@ -342,10 +364,7 @@ addTurn rot c
     | otherwise =
         let fade = if upWeight c + degrees > upMemory then (upMemory - degrees) / upWeight c else 1
          in Just
-                c
-                    { upScatter = scaleM fade (upScatter c) `addM` scaleM degrees (outer axis axis)
-                    , upWeight = fade * upWeight c + degrees
-                    }
+                c{upTurning = turning (scaleM fade (upScatter c) `addM` scaleM degrees (outer axis axis)) (fade * upWeight c + degrees)}
   where
     v = rotationVector rot
     turned = norm v * 180 / pi
@@ -363,7 +382,7 @@ withLevel l = turnedAbout (upMemory / 2) (levelUp l)
 -- counted as learning counts them (see Note [Learning up]). The result is
 -- Nothing if they come to less turning than learning uses an up after.
 levelFromTurns :: [M33] -> Maybe Level
-levelFromTurns rots = levelFromUp (pointingUp (snd (maximumBy (comparing fst) (turningAxes (upScatter swept))))) <$ usableUp swept
+levelFromTurns rots = levelFromUp (pointingUp (snd (maximumBy (comparing fst) (upAxes swept)))) <$ usableUp swept
   where
     swept = fst (foldl' turn (defaultCalibration, Nothing) rots)
     -- A turn ends once it shows an axis.
@@ -373,7 +392,7 @@ levelFromTurns rots = levelFromUp (pointingUp (snd (maximumBy (comparing fst) (t
 -- | A calibration whose turning, so many degrees of it, was all about the
 -- given up.
 turnedAbout :: Double -> V3 -> Calibration -> Calibration
-turnedAbout weight up c = c{upScatter = scaleM weight (outer u u), upWeight = weight}
+turnedAbout weight up c = c{upTurning = turning (scaleM weight (outer u u)) weight}
   where
     u = normalize up
 
@@ -919,8 +938,7 @@ parseCalibration mount str = do
             weight
             up
             Calibration
-                { upScatter = zeroM
-                , upWeight = 0
+                { upTurning = turning zeroM 0
                 , pivotInfo = info
                 , pivotMoment = mulMV (priorInfo `addM` info) pivot ^-^ mulMV priorInfo prior
                 , pivotWindows = fromMaybe 0 (fWindows s)
