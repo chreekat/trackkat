@@ -778,7 +778,7 @@ joystickButton s =
         (gap, beforeGap) = span isSpace beforeNumber
         (word, name) = splitAt (length "button") beforeGap
      in if map toLower (reverse word) == "button" && all isSpace (take 1 name) && (not (null gap) || null number)
-            then Just (trim (reverse name), if null number then Nothing else Just (decimal (reverse number)))
+            then Just (trimReversed name, if null number then Nothing else Just (decimal (reverse number)))
             else Nothing
 
 -- | Read a joystick's name, perhaps followed by which of those with that
@@ -791,7 +791,7 @@ parseJoystick name = case reverse name of
         , let n = decimal (reverse index)
         , n >= 1
         , not (null (trim beforeIndex)) ->
-            Right (Joystick (trim (reverse beforeIndex)) (fromInteger n))
+            Right (Joystick (trimReversed beforeIndex) (fromInteger n))
     _ -> Right (Joystick name 1)
 
 -- | A joystick's name, with its number in brackets if it isn't the first
@@ -859,6 +859,10 @@ keys =
 
 trim :: String -> String
 trim = f . f where f = reverse . dropWhile isSpace
+
+-- | Text given backwards, the right way round and trimmed.
+trimReversed :: String -> String
+trimReversed = dropWhile isSpace . reverse . dropWhile isSpace
 
 splitOn :: Char -> String -> [String]
 splitOn c = go []
