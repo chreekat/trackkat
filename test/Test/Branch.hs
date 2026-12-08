@@ -119,8 +119,9 @@ describeFidgeting (Fidgeting worn pivot) = printf "fidgeting, the clip worn pitc
 fidgetPivot :: Fidgeting -> V3
 fidgetPivot (Fidgeting worn pivot) = goneBy pivot (wornPitched worn)
 
--- | A pose tracked on the mirror image, at 60 frames a second: of a clip
--- with points for reflectors, and of the user's clip, on tabs.
+-- | A pose tracked on the mirror image: of a clip with points for
+-- reflectors, at 60 frames a second, and of the user's clip, on tabs, at
+-- 30.
 simulations :: TestTree
 simulations = group "Branch" $ do
     -- A brief loss of the clip while nodding through where its triangle
@@ -159,7 +160,7 @@ simulations = group "Branch" $ do
         sway t = V3 (6 * sin (2 * pi * t / 9.3)) (3 * sin (2 * pi * t / 7.1)) (8 * sin (2 * pi * t / 11.7))
         phoneFrames =
             [ (t, pose, renderDiscs (concat (zipWith (inPieces i p) [0 ..] (clipDiscs defaultIntrinsics userClip allLit pose))))
-            | (i, t) <- zip [0 ..] (framesAt 60 13)
+            | (i, t) <- zip [0 ..] (framesAt 30 13)
             , let (y, p, r) = phoneTurn t
                   Pose headTurned placed = headPose userCamera (clipWear userClip) y p r
                   pose = Pose headTurned (placed ^+^ sway t)
