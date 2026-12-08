@@ -246,7 +246,6 @@ test-suite tests
     Test.Old.Lights
     Test.Old.Match
     Test.Old.Mount
-    Test.Old.Scorecard
     Test.Old.Shape
     Test.Old.Simulation
     Test.Old.Tracker
@@ -265,7 +264,6 @@ test-suite tests
     Test.Recording
     Test.Release
     Test.Response
-    Test.Scorecard
     Test.Session
     Test.ServedGame
     Test.Shape
@@ -328,6 +326,26 @@ benchmark memory
     Test.Simulation
   -- See its use in Test.Memory.
   ghc-options:      "-with-rtsopts=-T"
+  build-depends:
+    , base
+    , tasty
+    , tasty-hunit
+    , trackkat
+    , trackkat:synth
+
+-- Too slow to run with the tests: see README.md.
+benchmark scorecard
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   bench test
+  main-is:          Scorecard.hs
+  other-modules:
+    Test.Check
+    Test.Old.Scorecard
+    Test.Old.Simulation
+    Test.Scorecard
+    Test.Simulation
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N"
   build-depends:
     , base
     , tasty

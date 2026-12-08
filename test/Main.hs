@@ -36,7 +36,6 @@ import qualified Test.Protocol
 import qualified Test.Recording
 import qualified Test.Release
 import qualified Test.Response
-import qualified Test.Scorecard
 import qualified Test.ServedGame
 import qualified Test.Session
 import qualified Test.Shape
@@ -134,7 +133,6 @@ main = do
                 , Test.Mount.simulations
                 , Test.Visibility.simulations
                 , Test.Recording.simulations
-                , Test.Scorecard.simulations
                 , testGroup
                     "the old tracker"
                     [ Test.Old.Tracker.simulations
