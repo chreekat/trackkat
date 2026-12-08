@@ -9,9 +9,10 @@ import Test.Tasty.QuickCheck
 import Test.Gen (Fraction (..), shrinkParts, shrinkWithin)
 import Test.Instances ()
 import Test.Simulation (headset)
-import TrackKat.Branch (newBranch)
+import TrackKat.Branch (Branch, Clarity (..), followedMirror, newBranch, watch)
 import TrackKat.Linear (V3 (..), identity)
 import TrackKat.Pose (Pose (..))
+import TrackKat.Synth (rotYXZ)
 import TrackKat.Tracker.Outcome (Way (..))
 import TrackKat.Tracker.Trail
 import TrackKat.World (Instant, clockAt, inClockSeconds, seconds, (.+^), (.-.))
@@ -35,20 +36,25 @@ tests =
                 let Marks lastLater leftLater = times (stillPredicting (now .+^ seconds later) (trail spec))
                     Marks lastSooner leftSooner = times (stillPredicting now (trail spec))
                  in property ((isJust lastLater <= isJust lastSooner) && (isJust leftLater <= isJust leftSooner))
-        , testProperty "a pose found afresh has been tracked since now, and leaves behind the last pose, unless one was left before it" $
+        , testProperty "a pose found afresh has been tracked since now, believed afresh, and leaves behind the last pose, unless one was left before it" $
             \spec (Now now) ->
-                let carried = carryOn Appeared now belief (trail spec)
+                let carried = carryOn Appeared now watched (trail spec)
                  in carriedSince carried === now
+                        .&&. counterexample "the mirror image still followed" (not (isJust (followedMirror (carriedBelief carried))))
                         .&&. leftTime carried === (if isJust (leftAt spec) then leftAt spec else lastAt spec)
-        , testProperty "a pose resumed has been tracked since the pose left behind was, and leaves nothing behind" $
+        , testProperty "a pose resumed has been tracked since the pose left behind was, is believed as that was, and leaves nothing behind" $
             \spec (Now now) ->
                 isJust (leftAt spec) ==>
                     let carried = carryOn Resumed now belief (trail spec)
-                     in Just (carriedSince carried) === fmap trackedSince (leftAt spec) .&&. leftTime carried === Nothing
-        , testProperty "a pose that continues the last has been tracked since the last was, and leaves behind what was left" $
+                     in Just (carriedSince carried) === fmap trackedSince (leftAt spec)
+                            .&&. counterexample "the mirror image not followed" (isJust (followedMirror (carriedBelief carried)))
+                            .&&. leftTime carried === Nothing
+        , testProperty "a pose that continues the last has been tracked since the last was, is believed as that was, and leaves behind what was left" $
             \spec (Now now) (Continuing way) ->
-                let carried = carryOn way now belief (trail spec)
-                 in carriedSince carried === maybe now trackedSince (lastAt spec) .&&. leftTime carried === leftAt spec
+                let carried = carryOn way now watched (trail spec)
+                 in carriedSince carried === maybe now trackedSince (lastAt spec)
+                        .&&. counterexample "the mirror image not followed" (isJust (followedMirror (carriedBelief carried)))
+                        .&&. leftTime carried === leftAt spec
         , testProperty "however a pose was come by, it has been tracked since no later than now, and what it leaves behind was there to leave" $
             \spec (Now now) way ->
                 let carried = carryOn way now belief (stillPredicting now (trail spec))
@@ -59,7 +65,8 @@ tests =
     keep ok at = if maybe False ok at then at else Nothing
 
 -- | A trail as what to make it from: when the last pose was tracked, and
--- when one left behind was, if there are such; none after time 2.
+-- when one left behind was, if there are such; none after time 2. A pose
+-- left behind had its mirror image followed (see 'watched').
 data TrailSpec = TrailSpec {lastAt :: Maybe Instant, leftAt :: Maybe Instant}
     deriving (Show)
 
@@ -73,9 +80,14 @@ trackedSince :: Instant -> Instant
 trackedSince at = at .+^ seconds (-3)
 
 trail :: TrailSpec -> Trail
-trail (TrailSpec recent left) = Trail (at <$> recent) ((\time -> LeftBehind (at time) (newBranch headset)) <$> left)
+trail (TrailSpec recent left) = Trail (at <$> recent) ((\time -> LeftBehind (at time) watched) <$> left)
   where
     at time = Recent (Pose identity (V3 0 0 700)) time time (trackedSince time)
+
+-- | What is believed of a pose that has had its mirror image, 30 degrees
+-- off, followed.
+watched :: Branch
+watched = watch (clockAt 0) (V3 0 100 100) Nothing Doubtful (Pose identity (V3 0 0 700)) (Just [Pose (rotYXZ 30 0 0) (V3 0 0 700)]) (newBranch headset)
 
 times :: Trail -> Marks
 times (Trail recent left) = Marks (recentTime <$> recent) ((\(LeftBehind r _) -> recentTime r) <$> left)
