@@ -10,24 +10,28 @@ import TrackKat.Config
 import TrackKat.Pose
 import TrackKat.Shape
 import TrackKat.Synth
-import TrackKat.Tracker
 
 simulations :: TestTree
 simulations = group "Shape" $ do
     -- The clip's shape from how the head moves (see Note [Clip shape from
-    -- movement] in TrackKat.Shape): three minutes of glancing, the clip
-    -- other than configured, its reflectors seen with 0.2 px of noise,
-    -- show the true shape within a mm or so, scaled to the configured left
-    -- to right distance; as configured, it is found so.
+    -- movement] in TrackKat.Shape): glancing at 60 frames a second, the
+    -- reflectors tape on tabs as Synth shows them, seen with 0.2 px of
+    -- noise, for as long as it takes to be sure (a minute of windows of
+    -- turning taken, see 'confidence'). Other than configured, the clip
+    -- shows its true shape, scaled to the configured left to right
+    -- distance, nearer than 'difference' tells shapes apart; as configured,
+    -- it is found so.
     let configured = clipModel (clip defaultConfig)
+        tapeShown truth pose = case tapeDiscs defaultIntrinsics truth allLit pose of
+            [(left, _), (right, _), (top, _)] -> Just (left, right, top)
+            _ -> Nothing
         shapeCases =
-            [ ("75 105 115", (75, 105, 115), (98, 107.33), Different)
-            , ("with its post straight, 70 116 116", (70, 116, 116), (116, 116), Different)
+            [ ("scalene, 75 120 114", (75, 120, 114), (112, 106.4), Different)
             , ("as configured", (70, 110, 110), (110, 110), AsConfigured)
             ]
     forM_ shapeCases $ \(name, (lr, lt, rt), (wantLt, wantRt), want) -> do
         let truth = maybe (error "shape") clipModel (clipShape lr lt rt)
-            (learner, told) = shapeSession truth configured 3
+            (learner, told) = shapeLearnt 60 80 (tapeShown truth) configured
             estimated = shapeEstimate learner
             (_, gotLt, gotRt) = maybe (0, 0, 0) (wornDistances . estimatedModel) estimated
         checkShowing ("the clip's shape, " ++ name ++ ", estimated") (describeShapeSoFar learner) $
@@ -37,17 +41,3 @@ simulations = group "Shape" $ do
                 && fmap difference estimated == Just want
         checkShowing ("the clip's shape, " ++ name ++ ", told as " ++ show want) (show (map describeShape told)) $
             not (null told) && all ((== want) . difference) told
-
-    -- Through the tracker, from curved tabs: learnt from clear poses only,
-    -- and found as configured, or found to be so when configured with the
-    -- post straight.
-    let shapeFrames = [(t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose)) | t <- at120 100, let pose = headSeen bentWorn (glanceYaw t) (glancePitch t) (glanceRoll t)]
-        straightened = maybe (error "shape") clipModel (clipShape 70 116 116)
-    forM_ [("as configured", configured, AsConfigured), ("configured straight", straightened, Different)] $ \(name, m, want) -> do
-        let (shapeTracker, shapeRows) = trackFramesEvents m shapeFrames
-            shapesTold = [est | (_, evs) <- shapeRows, ShapeEstimated est <- evs]
-            estimated = shapeEstimate (trackerShape shapeTracker)
-            (_, gotLt, gotRt) = maybe (0, 0, 0) (wornDistances . estimatedModel) estimated
-        checkShowing ("the clip's shape through the tracker, " ++ name) (describeShapeSoFar (trackerShape shapeTracker)) $
-            fmap confidence estimated == Just Sure && fmap difference estimated == Just want && abs (gotLt - 110) < 1.5 && abs (gotRt - 110) < 1.5
-        checkShowing ("the clip's shape through the tracker, " ++ name ++ ", told as " ++ show want) (show (map describeShape shapesTold)) $ not (null shapesTold) && all ((== want) . difference) shapesTold

@@ -28,6 +28,7 @@ module Test.Simulation (
     trackNoisy,
     runLearnerWith,
     shapeSession,
+    shapeLearnt,
 
     -- * What tracking came to
     corrections,
@@ -92,23 +93,34 @@ glancePitch t = 10 * sin (2 * pi * t / 5.3 + 0.5) + 5 * sin (2 * pi * t / 2.1 + 
 glanceRoll t = 5 * sin (2 * pi * t / 7.7 + 0.2) + 2 * sin (2 * pi * t / 1.3 + 0.9)
 
 -- | Learn the shape of a clip configured as one model, worn as another,
--- from the given minutes of glancing at 120 frames a second, swaying, the
--- reflectors seen with 0.2 px of noise and the poses solved with the
--- configured model: what was learnt, and the estimates told.
+-- from the given minutes of glancing at 120 frames a second, as
+-- 'shapeLearnt' does, its reflectors shown where the tracker takes them to
+-- show.
 shapeSession :: Model -> Model -> Double -> (ShapeLearner, [ShapeEstimate])
-shapeSession truth configured minutes = go (0 :: Int) (seenPose 0) (newShapeLearner configured) []
+shapeSession truth configured minutes = shapeLearnt 120 (60 * minutes) (\pose -> Just (shown pose LeftReflector, shown pose RightReflector, shown pose TopReflector)) configured
   where
-    frames = round (minutes * 60 * 120)
+    shown = seenAt defaultIntrinsics truth
+
+-- | Learn the shape of a clip configured as the given model from so many
+-- seconds of glancing at so many frames a second, swaying, the
+-- reflectors (left, right, top) shown where the given function has them
+-- at the clip's true pose, if they show, seen with 0.2 px of noise, and
+-- the poses solved with the configured model: what was learnt, and the
+-- estimates told.
+shapeLearnt :: Double -> Double -> (Pose -> Maybe ((Double, Double), (Double, Double), (Double, Double))) -> Model -> (ShapeLearner, [ShapeEstimate])
+shapeLearnt rate seconds showing configured = go (0 :: Int) (seenPose 0) (newShapeLearner configured) []
+  where
+    frames = round (seconds * rate)
     seenPose t =
         let Pose r p = headSeen (-23) (glanceYaw t) (glancePitch t) (glanceRoll t)
          in Pose r (p ^+^ V3 (6 * sin (2 * pi * t / 11) + 2 * sin (2 * pi * t / 2.7)) (4 * sin (2 * pi * t / 13)) (5 * sin (2 * pi * t / 9)))
     go i prev sl told
         | i >= frames = (sl, reverse told)
         | otherwise =
-            let t = fromIntegral i / 120
+            let t = fromIntegral i / rate
                 noisy j (u, v) = (u + 0.2 * gaussian i j, v + 0.2 * gaussian i (j + 0.5))
-                seen which j = noisy j (seenAt defaultIntrinsics truth (seenPose t) which)
-             in case solvePose defaultIntrinsics configured (Just prev) (seen LeftReflector 0, seen RightReflector 1, seen TopReflector 2) of
+                seen (l, r, top) = (noisy 0 l, noisy 1 r, noisy 2 top)
+             in case solvePose defaultIntrinsics configured (Just prev) . seen =<< showing (seenPose t) of
                     Just (pose, _) ->
                         let (sl', new) = watchShape defaultIntrinsics (clockAt t) (V3 0 100 100) pose sl
                          in sl' `seq` go (i + 1) pose sl' (maybe told (: told) new)
