@@ -13,8 +13,7 @@ import Control.Monad (guard)
 import Data.Char (digitToInt, intToDigit, isDigit)
 import Data.List (dropWhileEnd, unsnoc)
 import Data.Ratio ((%))
-import Numeric (floatToDigits)
-import Text.Printf (printf)
+import Numeric (floatToDigits, showFFloat)
 
 -- | A decimal number such as @-12@, @0.5@ or @.25@.
 parseNumber :: String -> Maybe Double
@@ -90,7 +89,7 @@ renderNatural n
 -- | A number with no more decimals than it needs, up to four.
 renderNumber :: Double -> String
 renderNumber x =
-    let fixed = printf "%.4f" x :: String
+    let fixed = showFFloat (Just 4) x ""
         trimmed = dropWhileEnd (== '0') fixed
      in case unsnoc trimmed of
             Just (whole, '.') -> whole
