@@ -236,7 +236,6 @@ test-suite tests
     Test.Linear
     Test.Lights
     Test.Match
-    Test.Memory
     Test.Mount
     Test.Number
     Test.Old.Branch
@@ -246,7 +245,6 @@ test-suite tests
     Test.Old.Instances
     Test.Old.Lights
     Test.Old.Match
-    Test.Old.Memory
     Test.Old.Mount
     Test.Old.Scorecard
     Test.Old.Shape
@@ -303,7 +301,6 @@ test-suite tests
     Test.Updater
     Test.Visibility
     Test.World
-  ghc-options:      "-with-rtsopts=-T"
   build-depends:
     , base
     , bytestring
@@ -316,3 +313,23 @@ test-suite tests
     , trackkat
     , trackkat:synth
     , zip-archive
+
+-- Too slow to run with the tests: see README.md.
+benchmark memory
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   bench test
+  main-is:          Memory.hs
+  other-modules:
+    Test.Memory
+    Test.Old.Memory
+    Test.Old.Simulation
+    Test.Simulation
+  -- See its use in Test.Memory.
+  ghc-options:      "-with-rtsopts=-T"
+  build-depends:
+    , base
+    , tasty
+    , tasty-hunit
+    , trackkat
+    , trackkat:synth

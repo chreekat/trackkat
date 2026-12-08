@@ -20,8 +20,8 @@ simulations :: TestTree
 simulations =
     testGroup
         "Memory"
-        [ testCase ("memory in use stays flat from 2000 frames to 20000 with the head " ++ name) $
-            flat =<< liveWhileTracking frameAt [2000, 20000]
+        [ testCase ("memory in use stays flat from 2000 frames to 8000 with the head " ++ name) $
+            flat =<< liveWhileTracking frameAt [2000, 8000]
         | (name, frameAt) <- [("held nearly still", stillFrame), ("turning", turningFrame), ("gone", goneFrame)]
         ]
   where

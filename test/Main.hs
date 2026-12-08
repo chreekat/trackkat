@@ -19,7 +19,6 @@ import qualified Test.Level
 import qualified Test.Lights
 import qualified Test.Linear
 import qualified Test.Match
-import qualified Test.Memory
 import qualified Test.Mount
 import qualified Test.Number
 import qualified Test.Old.Branch
@@ -28,7 +27,6 @@ import qualified Test.Old.Following
 import qualified Test.Old.Gen
 import qualified Test.Old.Lights
 import qualified Test.Old.Match
-import qualified Test.Old.Memory
 import qualified Test.Old.Mount
 import qualified Test.Old.Shape
 import qualified Test.Old.Tracker
@@ -136,7 +134,6 @@ main = do
                 , Test.Mount.simulations
                 , Test.Visibility.simulations
                 , Test.Recording.simulations
-                , Test.Memory.simulations
                 , Test.Scorecard.simulations
                 , testGroup
                     "the old tracker"
@@ -148,7 +145,6 @@ main = do
                     , Test.Old.Clips.simulations
                     , Test.Old.Mount.simulations
                     , Test.Old.Visibility.simulations
-                    , Test.Old.Memory.simulations
                     ]
                 ]
             ]

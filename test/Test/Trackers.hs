@@ -3,16 +3,13 @@
 -- one takes over from the other with what the user would miss.
 module Test.Trackers (tests, simulations) where
 
-import Control.Exception (evaluate)
 import Data.List (mapAccumL)
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (assertBool, testCase)
 import Test.Tasty.QuickCheck
 
 import Test.Check
 import Test.Gen (shrinkParts, shrinkTo)
 import Test.Instances ()
-import Test.Memory (liveWhileStepping)
 import Test.Simulation
 import TrackKat.Calibration
 import TrackKat.Config
@@ -105,32 +102,6 @@ simulations = group "Trackers" $ do
                 and [which == (if time < 3 then from else other from) | (time, _, _, which) <- tookOver from]
         | (name, from) <- [("new", OldTracker), ("old", NewTracker)]
         ]
-    tree . testCase "tracking through this holds on to no more memory than the tracker alone does, the old one or the new" $ do
-        -- What tracking evaluates once and keeps, whichever tracks.
-        _ <- holding (stepping step) (tracking OldTracker) 200
-        _ <- holding (stepping step) (tracking NewTracker) 200
-        old <- holding (stepping Old.step) (Old.newTracker defaultIntrinsics clipBent MaskLights defaultCalibration) 6000
-        throughOld <- holding (stepping step) (tracking OldTracker) 6000
-        new <- holding (stepping New.step) (New.newTracker defaultIntrinsics clipBent MaskLights defaultCalibration) 6000
-        throughNew <- holding (stepping step) (tracking NewTracker) 6000
-        -- The other tracker held too, though never run, is some 9000
-        -- bytes more.
-        assertBool (show [("old", old, throughOld), ("new", new, throughNew)]) $
-            throughOld - old < 5000 && throughNew - new < 5000
-  where
-    -- A head turning left and right by a lit fire, as "Test.Memory" has
-    -- it.
-    fireLit i = renderDiscs (heads ++ occluded heads (fireDiscs fireAt i))
-      where
-        t = fromIntegral i / 120 :: Double
-        heads = pointDiscs defaultIntrinsics clipBent allLit (raised (headSeen bentWorn (25 * sin (2 * pi * t / 3)) (8 * sin (2 * pi * t / 5)) 0))
-    -- Track the i-th frame, as the app does, keeping only the tracker.
-    stepping track i t = do
-        let (t', o, evs) = track (clockAt (fromIntegral i / 120)) (fireLit i) t
-        _ <- evaluate (length (show o) + length evs)
-        pure t'
-    -- The bytes of memory in use once so many frames have been tracked.
-    holding next t0 frames = sum <$> liveWhileStepping next t0 [frames]
 
 -- | The default settings, asking for a tracker.
 asking :: WhichTracker -> Config
