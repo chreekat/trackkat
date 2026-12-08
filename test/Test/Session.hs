@@ -208,12 +208,11 @@ tests =
                                 ++ [describeTracker (chosenTracker new) | chosenTracker new /= chosenTracker old]
                                 ++ ["Aiming ended." | sAim after /= sAim before]
         , testProperty "the tracker is the one the settings ask for, whatever happens" $
-            \(Moves moves) ->
-                checkCoverage . cover 30 (or [chosenTracker (sSettings after) == NewTracker | (_, _, after, _) <- trace moves]) "the new tracker asked for" $
-                    conjoin
-                        [ counterexample (show event) $ whichTracker (sTracker after) === chosenTracker (sSettings after)
-                        | (_, event, after, _) <- trace moves
-                        ]
+            \which (Moves moves) ->
+                conjoin
+                    [ counterexample (show event) $ whichTracker (sTracker after) === chosenTracker (sSettings after)
+                    | (_, event, after, _) <- trace (Save defaultConfig{chosenTracker = which} : moves)
+                    ]
         , testProperty "settings that ask for the other tracker have it take over, which is logged: with the calibration as it was, the pause, the trim, and aiming as they were, and the view shaped afresh from the next frame" $
             \(Moves moves) ->
                 let before = reached moves
