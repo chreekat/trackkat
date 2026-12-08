@@ -280,20 +280,20 @@ parseRecording text = case zip [1 :: Int ..] (wholeLines text) of
                     , startClock = clock
                     }
         _ <- startTracker start
-        pure (Recording start (entries clock (startSettings start) ls))
+        pure (Recording start (entries clock ls))
     startsTimed (c : _) = isDigit c || c == '-'
     startsTimed [] = False
     trim = dropWhileEnd isSpace . dropWhile isSpace
-    -- The entries, given the settings as the lines before them leave them.
-    entries _ _ [] = []
-    entries _ _ ((n, Nothing) : _) = [Unreadable n "cut short"]
-    entries clock settings ((n, Just l) : rest)
-        | BL.all isSpace l || BL.isPrefixOf "#" l = entries clock settings rest
+    entries _ [] = []
+    entries _ ((n, Nothing) : _) = [Unreadable n "cut short"]
+    entries clock ((n, Just l) : rest)
+        | BL.all isSpace l || BL.isPrefixOf "#" l = entries clock rest
         | otherwise = case parseEntry clock (BL.toStrict l) of
-            Right e@(InputEntry _ (Setting name value)) -> case parseSettings (set name value settings) of
-                Right _ -> e : entries clock (set name value settings) rest
+            -- A setting's value can be had or not whatever the others'.
+            Right e@(InputEntry _ (Setting name value)) -> case parseSettings [(name, value)] of
+                Right _ -> e : entries clock rest
                 Left why -> [Unreadable n why]
-            Right e -> e : entries clock settings rest
+            Right e -> e : entries clock rest
             Left why -> [Unreadable n why]
 
 -- | A text's lines, each but one cut short at the end of the text.
