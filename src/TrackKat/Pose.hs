@@ -650,19 +650,19 @@ solverSteps = 50
 -- Jacobian, for up to the given number of steps. Rotation updates are
 -- applied as small axis-angle rotations.
 levenbergMarquardt :: Int -> (Pose -> [Double]) -> Pose -> Maybe Pose
-levenbergMarquardt steps residuals = go steps 1e-3
+levenbergMarquardt steps residuals p0 = go steps 1e-3 p0 (residuals p0)
   where
-    cost = sum . map (^ (2 :: Int)) . residuals
+    cost = sum . map (^ (2 :: Int))
     step (Pose r t) [a, b, c, x, y, z] = Pose (mulMM (rodrigues (V3 a b c)) r) (t ^+^ V3 x y z)
     step p _ = p
     deltas = [(i, if i < 3 then 1e-6 else 1e-3) | i <- [0 .. 5 :: Int]]
     unit i h = [if j == i then h else 0 | j <- [0 .. 5]]
-    go 0 _ p = Just p
-    go n lambda p
+    -- r0 is p's residuals.
+    go 0 _ p _ = Just p
+    go n lambda p r0
         | c0 < 1e-12 = Just p
         | otherwise =
-            let r0 = residuals p
-                cols = [map (/ h) (zipWith (-) (residuals (step p (unit i h))) r0) | (i, h) <- deltas]
+            let cols = [map (/ h) (zipWith (-) (residuals (step p (unit i h))) r0) | (i, h) <- deltas]
                 jtj = [[sum (zipWith (*) ci cj) | cj <- cols] | ci <- cols]
                 jtr = [sum (zipWith (*) ci r0) | ci <- cols]
                 damped = [[if i == j then v * (1 + lambda) + 1e-9 else v | (j, v) <- zip [0 :: Int ..] row] | (i, row) <- zip [0 ..] jtj]
@@ -670,12 +670,13 @@ levenbergMarquardt steps residuals = go steps 1e-3
                     Nothing -> Nothing
                     Just d ->
                         let p' = step p d
-                            c1 = cost p'
+                            r1 = residuals p'
+                            c1 = cost r1
                          in if c1 < c0
-                                then if c0 - c1 < 1e-10 * c0 || c0 - c1 < 1e-4 then Just p' else go (n - 1) (lambda / 10) p'
-                                else if lambda > 1e8 then Just p else go (n - 1) (lambda * 10) p
+                                then if c0 - c1 < 1e-10 * c0 || c0 - c1 < 1e-4 then Just p' else go (n - 1) (lambda / 10) p' r1
+                                else if lambda > 1e8 then Just p else go (n - 1) (lambda * 10) p r0
       where
-        c0 = cost p
+        c0 = cost r0
 
 -- | Rotation from the camera's axes to level axes facing the camera.
 newtype Level = Level M33
