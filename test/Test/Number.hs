@@ -2,6 +2,8 @@
 module Test.Number (tests) where
 
 import Data.Char (isDigit)
+import Data.List (dropWhileEnd, unsnoc)
+import Numeric (showFFloat)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.QuickCheck
 
@@ -26,6 +28,8 @@ tests =
                             , property (null decimals || last decimals /= '0')
                             , property (last text /= '.')
                             ]
+        , testProperty "a number is written as its shortest decimal is, rounded to four decimals, halves to even" $
+            \(AnyNumber x) -> renderNumber x === shortestToFour x
         , testProperty "a number written exactly is read back as the very same number" $ \x ->
             parseExact (renderExact x) === Just x
         , -- Earlier recordings' cameras were written so.
@@ -48,6 +52,40 @@ tests =
                         _ -> False
                  in (parseNumber text /= Nothing) === decimal .&&. parseNumber ('-' : text) === fmap negate (parseNumber text)
         ]
+
+-- | A number's shortest decimal, as 'showFFloat' rounds it to four
+-- decimals, with no more of them than it needs.
+shortestToFour :: Double -> String
+shortestToFour x =
+    let trimmed = dropWhileEnd (== '0') (showFFloat (Just 4) x "")
+     in case unsnoc trimmed of
+            Just (whole, '.') -> whole
+            _ -> trimmed
+
+-- | Any number, of either sign and any size, and not a number; mostly a
+-- few steps of the doubles from halfway between two ten-thousandths, of
+-- any number of digits; simplest nothing.
+newtype AnyNumber = AnyNumber Double
+    deriving (Show)
+
+instance Arbitrary AnyNumber where
+    arbitrary =
+        AnyNumber
+            <$> frequency
+                [ (1, arbitrary)
+                , (1, elements [0, -0, 1 / 0, -1 / 0, 0 / 0, 5.0e-324, 2 ^ (39 :: Int), 2 ^ (53 :: Int)])
+                , (1, (\sign tens -> sign * 10 ** tens) <$> elements [1, -1] <*> choose (-20, 20))
+                , (5, nearHalfway)
+                ]
+      where
+        nearHalfway = do
+            sign <- elements [1, -1]
+            digits <- chooseInt (0, 20)
+            halfway <- (+ 0.5) . fromInteger <$> chooseInteger (0, 10 ^ digits)
+            steps <- chooseInteger (-3, 3)
+            let (m, e) = decodeFloat (halfway / 10000 :: Double)
+            pure (sign * encodeFloat (m + steps) e)
+    shrink (AnyNumber x) = [AnyNumber 0 | not (x == 0 && not (isNegativeZero x))]
 
 -- | A number as trackkat's text files give one, of up to four decimals and
 -- up to ten thousand either way (see 'genWritten').

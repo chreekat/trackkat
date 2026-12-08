@@ -10,6 +10,7 @@ module TrackKat.Number (
 ) where
 
 import Control.Monad (guard)
+import Data.Bits (bit, shiftL, shiftR)
 import Data.Char (digitToInt, intToDigit, isDigit)
 import Data.List (dropWhileEnd, unsnoc)
 import Data.Ratio ((%))
@@ -86,11 +87,39 @@ renderNatural n
     | n < 10 = [intToDigit (fromInteger n)]
     | otherwise = renderNatural (n `div` 10) ++ [intToDigit (fromInteger (n `mod` 10))]
 
--- | A number with no more decimals than it needs, up to four.
+-- | A number with no more decimals than it needs, up to four: its
+-- shortest decimal (as 'floatToDigits' gives it) rounded to four, halves to
+-- even.
 renderNumber :: Double -> String
-renderNumber x =
-    let fixed = showFFloat (Just 4) x ""
-        trimmed = dropWhileEnd (== '0') fixed
-     in case unsnoc trimmed of
-            Just (whole, '.') -> whole
-            _ -> trimmed
+renderNumber x
+    | x < 0 || isNegativeZero x = '-' : renderNumber (negate x)
+    | Just n <- clearTenThousandths x = case n `quotRem` 10000 of
+        (whole, 0) -> renderNatural whole
+        (whole, decimals) ->
+            let digits = renderNatural decimals
+             in renderNatural whole ++ "." ++ dropWhileEnd (== '0') (replicate (4 - length digits) '0' ++ digits)
+    | otherwise =
+        let fixed = showFFloat (Just 4) x ""
+            trimmed = dropWhileEnd (== '0') fixed
+         in case unsnoc trimmed of
+                Just (whole, '.') -> whole
+                _ -> trimmed
+
+-- | How many ten-thousandths a number of at least nothing is nearest, where
+-- its shortest decimal is sure to be nearest as many. That decimal is within
+-- half a step of the doubles of the number, which is 5000 / 2 ^ places
+-- ten-thousandths; so it is when the number is further than that from
+-- halfway between two ten-thousandths, as only one whose steps are under
+-- a ten-thousandth can be.
+clearTenThousandths :: Double -> Maybe Integer
+clearTenThousandths x
+    | isNaN x || isInfinite x || power >= 0 = Nothing
+    | abs (2 * past - bit places) > 10000 = Just (if 2 * past < bit places then whole else whole + 1)
+    | otherwise = Nothing
+  where
+    (mantissa, power) = decodeFloat x
+    places = negate power
+    -- x * 10000 is whole + past / 2 ^ places, past under 2 ^ places.
+    scaled = mantissa * 10000
+    whole = scaled `shiftR` places
+    past = scaled - whole `shiftL` places
