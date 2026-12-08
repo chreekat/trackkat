@@ -141,45 +141,54 @@ Roughly in order.
 26. C files don't recompile when only a header they include changes (cabal
     compares the .c with its .o): touch the .c, or build clean, after
     editing a header.
+27. Quitting takes 250 to 420 ms with `window = haskell`, against 90 ms with
+    `window = c`: find where the time goes.
+28. The binding lists' `quiet` and `swallowing` (`TrackKat.Gui.Bindings`)
+    are `IORef Bool`s: give them types that say what each state means.
+29. A calibration loaded from the file counts all its remembered turning as
+    turning about up (`turnedAbout`), so the nods and tilts behind it are
+    lost, and a wrong level is corrected 1.5 to 2 times more slowly than
+    one learnt in the same session. Saving the whole scatter would keep
+    them, at the cost of a change to the file.
 
 ## Promises that don't hold yet
 
 Things the code looks as if it promises, or that would be good to promise,
 that tests found false. None is fixed.
 
-27. A frame is dropped if its stripe bytes happen to spell the next frame's
+30. A frame is dropped if its stripe bytes happen to spell the next frame's
     header.
-28. The mirror-image belief's least chance (`Belief.leastChance`) is applied
+31. The mirror-image belief's least chance (`Belief.leastChance`) is applied
     before scaling, so strong evidence goes below it; `normalise` is not
     idempotent.
-29. A saved level more than about 45° from the camera's reloads as a
+32. A saved level more than about 45° from the camera's reloads as a
     perpendicular one.
-30. `verdict`'s accepted score and `score` sum in different orders and can
+33. `verdict`'s accepted score and `score` sum in different orders and can
     differ in the last bit; a NaN score is accepted.
-31. `rotationVector` loses turns below about 1e-7 rad; `rotateToward` does
+34. `rotationVector` loses turns below about 1e-7 rad; `rotateToward` does
     not turn toward the exactly opposite direction; `levelFromUp (V3 0 0 1)`
     is not a rotation.
-32. Not every `Config` value survives render-then-parse: out-of-range
+35. Not every `Config` value survives render-then-parse: out-of-range
     steadiness, empty or sub-0.0001 Points, joystick names ending in "(n)".
-33. `parseNumber` is not correctly rounded and accepts "--5"; `renderNumber`
+36. `parseNumber` is not correctly rounded and accepts "--5"; `renderNumber`
     can write "-0".
-34. A Points curve can turn back by one ulp at a knot.
-35. `Belief.weighed` given a score that is impossible both ways, alike and
+37. A Points curve can turn back by one ulp at a knot.
+38. `Belief.weighed` given a score that is impossible both ways, alike and
     unalike, gives no belief but not-a-numbers; nothing gives it one today,
     as how far a head is turned is never scored impossible.
-36. `NoTrim` and a trim of zero disagree once the curved view passes half a
+39. `NoTrim` and a trim of zero disagree once the curved view passes half a
     turn.
-37. `solvePose` promises reprojection, not pose: up to about 0.07° and
+40. `solvePose` promises reprojection, not pose: up to about 0.07° and
     0.16 mm off at under 1e-3 px.
-38. `parseVersion "0.1" < parseVersion "0.1.0"`.
-39. `matches` considers only the first 8 blobs, in the order given.
-40. The most a way of making out the clip is reckoned to score, before it is
+41. `parseVersion "0.1" < parseVersion "0.1.0"`.
+42. `matches` considers only the first 8 blobs, in the order given.
+43. The most a way of making out the clip is reckoned to score, before it is
     solved, is right only to within a slack (`Tracker.Choose.boundSlack`):
     what the sizes say is reckoned at a few distances, not all.
-41. One frame of the clip's three blobs, with nothing else known, is at
+44. One frame of the clip's three blobs, with nothing else known, is at
     some poses less than nine times likelier the clip than not, nearer than
     about 400 mm, and isn't taken until it is.
-42. Before any size is learnt, a blob just where a reflector should be, a
+45. Before any size is learnt, a blob just where a reflector should be, a
     ninth the size of the other two or less, ranks below that reflector
     unseen and the blob a stray. `alikeness` counts a blob as all of its
     reflector by how likely that is of the blob alone (`readWhole`), which
@@ -190,32 +199,32 @@ that tests found false. None is fixed.
     small blob teaches (`learntFrom`) and how much its place counts
     (`sightWeight`, by the size expected before any is learnt) are reckoned
     of the blob alone likewise.
-43. Two blobs are one reflector's pieces only inside a round disc of their
+46. Two blobs are one reflector's pieces only inside a round disc of their
     pixels, and tape on a curved tab shows wider than tall: a piece at its
     end is left a stray. And what the second piece gains (`pieces`) is
     reckoned as for halves, the least it can be; a chip's centre has a
     quarter the room.
-44. The clip followed onto a light beside a reflector gone dark keeps to
+47. The clip followed onto a light beside a reflector gone dark keeps to
     the light for a few frames after the reflector shows again, until doubt
     outweighs the turn back.
-45. A settings reload that changes nothing still rebinds hotkeys and
+48. A settings reload that changes nothing still rebinds hotkeys and
     re-shows settings.
-46. Keys and buttons are only looked at when frames arrive, so they do nothing
+49. Keys and buttons are only looked at when frames arrive, so they do nothing
     while the camera is away, and then every press made meanwhile acts at
     once when it is back, up to 64 presses and releases; and a hold begins,
     and a tap that waited on a double is made, only at a frame.
-47. A key whose release Windows never tells of, as when the screen is locked
+50. A key whose release Windows never tells of, as when the screen is locked
     while it is down, stays held, and aiming its hold began stays on, until
     the key is next pressed.
-48. With two keys down that each aim while held, letting go of either ends
+51. With two keys down that each aim while held, letting go of either ends
     aiming.
-49. `describeChanges` says a list of bindings emptied as `trim = `, with a
+52. `describeChanges` says a list of bindings emptied as `trim = `, with a
     space after it.
-50. Pause after a recenter with the clip out of sight holds the centered
+53. Pause after a recenter with the clip out of sight holds the centered
     view, not the pose games last saw.
-51. A "Check for updates" click with no network still puts off the next
+54. A "Check for updates" click with no network still puts off the next
     automatic look by four hours.
-52. The trim log line can print "-0".
-53. A failed write of the served-game file is never retried.
-54. Camera diagnostics ("# …" lines) are developer lines but go to the
+55. The trim log line can print "-0".
+56. A failed write of the served-game file is never retried.
+57. Camera diagnostics ("# …" lines) are developer lines but go to the
     window log.
