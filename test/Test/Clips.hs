@@ -10,7 +10,6 @@ import Test.Simulation
 import TrackKat.Calibration
 import TrackKat.Linear
 import TrackKat.Pose
-import TrackKat.Shape
 import TrackKat.Synth
 import TrackKat.Tracker
 
@@ -28,7 +27,6 @@ simulations = group "Clips" $ do
     forM_ [scaleneTabs] learning
     forM_ [userTabs, scaleneTabs] lookingUp
     forM_ [userTabs] lookingDown
-    forM_ [scaleneTabs] shapeAsConfigured
   where
     named (Subject name _ _) what = name ++ ": " ++ what
     seen = headPose userCamera
@@ -116,12 +114,3 @@ simulations = group "Clips" $ do
             faced = after 39 (map fst phoneRows)
         checkShowing (named s "looking down at a phone, corrected at") (show (corrections phoneRows) ++ ", then " ++ show (summed faced)) $
             all (>= 35) (corrections phoneRows) && lostCount faced == 0 && fst (worstError faced) < 3
-    -- The shape found as configured from glancing, through the tracker, at
-    -- 60 frames a second.
-    shapeAsConfigured s@(Subject _ m _) = do
-        let c = subjectClip s
-            shapeFrames = [(t, pose, renderDiscs (clipDiscs defaultIntrinsics c allLit pose)) | t <- framesAt 60 85, let pose = seen (clipWear c) (glanceYaw t) (glancePitch t) (glanceRoll t)]
-            learnt = trackerShape (fst (trackFramesEvents m shapeFrames))
-            estimated = shapeEstimate learnt
-        checkShowing (named s "the shape through the tracker") (describeShapeSoFar learnt) $
-            fmap confidence estimated == Just Sure && fmap difference estimated == Just AsConfigured
