@@ -50,7 +50,7 @@ makeLive :: Kit -> (String -> IO ()) -> Tips -> Settings -> (Switch -> IO ()) ->
 makeLive kit report tips settings act window = do
     l <- Live kit tips settings act <$> newIORef VirtualView <*> newIORef []
     -- Under the masthead, at 96 dpi.
-    makeGroup kit report "The live view" "trackkat_live" Unfilled window (10, 50, panelWidth, panelHeight) (liveProc l)
+    makeGroup kit report "The live view" "trackkat_live" Unfilled window (10, 50, fst paneSize, snd paneSize) (liveProc l)
 
 liveProc :: Live -> WindowClosure
 liveProc l w msg wp lp
@@ -106,11 +106,6 @@ liveProc l w msg wp lp
   where
     kit = liveKit l
 
--- | The live view's size, at 96 dpi.
-panelWidth, panelHeight :: Int
-panelWidth = 700
-panelHeight = 296
-
 headViewId :: Int
 headViewId = 501
 
@@ -127,32 +122,14 @@ build :: Live -> HWND -> IO ()
 build l w = do
     let kit = liveKit l
         tips = liveTips l
-        s = scaledAt (kitDpi kit)
-        x0 = s tableX
-        barL = x0 + s 226
-        right = s (panelWidth - 10)
-        rows = s 26 + 6 * s 24
-        lights = s 192
-        lightW = s ((panelWidth - 16) `div` 3)
-        area = tipArea tips w
-    area 2 (x0, 0, x0 + s 130, rows) "Your head as the camera measures it, from where you recentered"
-    area 3 (x0 + s 130, 0, barL - s 4, rows) "What games get: your head after smoothing, the curves, and any trim"
-    area 4 (barL, 0, right, rows) "Blue: where games see each axis in its range. Yellow tick: your head"
-    area 5 (s 8, lights, s 8 + lightW, lights + s 18) "Green: camera in use. Gray: looking for it. Red: can't use it, and why"
-    area 6 (s 8 + lightW, lights, s 8 + 2 * lightW, lights + s 18) "Whether the camera sees the clip's reflectors; out of sight, the view holds"
-    area 7 (s 8 + 2 * lightW, lights, right, lights + s 18) "Games reading your head through trackkat, by name where it is known"
-    area 8 (s 8, s 274, right, s panelHeight) "The last second's latency, frame gaps, stripes, and GCs, for bug reports"
-    headView <- control kit w "BUTTON" "" (wS_TABSTOP .|. bsOwnerDraw) (8, 8, headSize, headSize) headViewId UiFont
+    mapM_ (\(ident, (area, help)) -> tipArea tips w ident area help) (zip [2 ..] (paneHelp (kitDpi kit)))
+    headView <- control kit w "BUTTON" "" (wS_TABSTOP .|. bsOwnerDraw) headViewPlace headViewId UiFont
     tip tips headView ""
     showView l w VirtualView
     forM_ [minBound .. maxBound] $ \sw -> do
-        c <- control kit w "BUTTON" "" (wS_TABSTOP .|. bsOwnerDraw) (8 + fromEnum sw * (switchWidth + 10), 216, switchWidth, 52) (switchId sw) UiFont
+        c <- control kit w "BUTTON" "" (wS_TABSTOP .|. bsOwnerDraw) (switchPlace sw) (switchId sw) UiFont
         tip tips c (switchTip sw)
     addField (liveSettings l) (headViewField l w)
-  where
-    headSize = 176
-    tableX = 8 + 176 + 16
-    switchWidth = (panelWidth - 16 - 30) `div` 4
 
 switchTip :: Switch -> String
 switchTip RecenterSwitch = "Make the way you face now straight ahead, and clear any trim"

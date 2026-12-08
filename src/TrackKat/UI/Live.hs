@@ -7,6 +7,10 @@ module TrackKat.UI.Live (
     TrimMoves (..),
     trimMoves,
     livePane,
+    paneSize,
+    paneHelp,
+    headViewPlace,
+    switchPlace,
     Switch (..),
     Press (..),
     switchFace,
@@ -49,7 +53,7 @@ livePane dpi (width, height) st =
         ++ [Text SmallFont dim 0 AlignLeft (box (s 8) (s statsY) (width - s 18) (s 18)) (shownStats st) | cameraOn, not (null (shownStats st))]
   where
     s = scaledAt dpi
-    x0 = s (8 + headSize + 16)
+    x0 = s tableX
     barL = x0 + s 226
     barR = width - s 10
     cameraOn = shownCamera st == Tracking
@@ -109,12 +113,54 @@ livePane dpi (width, height) st =
         , ("Y", ty, leanRange, "up", "down")
         , ("Z", tz, leanRange, "fwd", "back")
         ]
-    -- The live view's layout, in pixels at 96 dots per inch, as
-    -- cbits/gui.c's build_window lays out the controls in it.
-    headSize = 176
-    lightsY = 192
-    lightW = (700 - 16) `div` 3
-    statsY = 274
+
+-- | The live view's width and height, in pixels at 96 dots per inch.
+paneSize :: (Int, Int)
+paneSize = (700, 296)
+
+-- | The head view's place in the live view, x, y, w, h at 96 dots per inch.
+headViewPlace :: (Int, Int, Int, Int)
+headViewPlace = (8, 8, headSize, headSize)
+
+-- | A switch's place in the live view, x, y, w, h at 96 dots per inch.
+switchPlace :: Switch -> (Int, Int, Int, Int)
+switchPlace sw = (8 + fromEnum sw * (w + 10), 216, w, 52)
+  where
+    w = (fst paneSize - 16 - 30) `div` 4
+
+-- | The help over the parts of 'livePane' at a number of dots per inch,
+-- each with where it is, in pixels; the head view and switches have their
+-- own.
+paneHelp :: Int -> [(Rect, String)]
+paneHelp dpi =
+    [ ((x0, 0, x0 + s 130, rows), "Your head as the camera measures it, from where you recentered")
+    , ((x0 + s 130, 0, barL - s 4, rows), "What games get: your head after smoothing, the curves, and any trim")
+    , ((barL, 0, right, rows), "Blue: where games see each axis in its range. Yellow tick: your head")
+    , ((s 8, lights, s 8 + w, lights + s 18), "Green: camera in use. Gray: looking for it. Red: can't use it, and why")
+    , ((s 8 + w, lights, s 8 + 2 * w, lights + s 18), "Whether the camera sees the clip's reflectors; out of sight, the view holds")
+    , ((s 8 + 2 * w, lights, right, lights + s 18), "Games reading your head through trackkat, by name where it is known")
+    , ((s 8, s statsY, right, s (snd paneSize)), "The last second's latency, frame gaps, stripes, and GCs, for bug reports")
+    ]
+  where
+    s = scaledAt dpi
+    x0 = s tableX
+    barL = x0 + s 226
+    right = s (fst paneSize - 10)
+    rows = s 26 + 6 * s 24
+    lights = s lightsY
+    w = s lightW
+
+-- The live view's layout, in pixels at 96 dots per inch.
+headSize, lightsY, lightW, statsY :: Int
+headSize = 176
+lightsY = 192
+lightW = (fst paneSize - 16) `div` 3
+statsY = 274
+
+-- | Where the axis table starts, right of the head view, in pixels at 96
+-- dots per inch.
+tableX :: Int
+tableX = 8 + headSize + 16
 
 -- | An axis's figure, numbered from yaw to z: degrees to a tenth for the
 -- turns, whole mm for the moves.
