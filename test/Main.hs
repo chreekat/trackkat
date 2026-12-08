@@ -72,6 +72,7 @@ main = do
                 , Test.Term.tests
                 , Test.Match.tests
                 , Test.Belief.tests
+                , Test.Branch.tests
                 , Test.Lights.tests
                 , Test.Tracker.tests
                 , Test.Trackers.tests
