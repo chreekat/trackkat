@@ -12,6 +12,7 @@ module TrackKat.Response (
     leanRange,
     Smoothing (..),
     tuned,
+    tuning,
     Lean (..),
     leanWithView,
     Trim (..),
@@ -115,6 +116,12 @@ tuned steadiness responsiveness =
         { minCutoff = 20 * 0.01 ** (steadiness / 100)
         , beta = 0.001 * 1000 ** (responsiveness / 100)
         }
+
+-- | The steadiness and responsiveness 'tuned' makes a smoothing from;
+-- none for no smoothing.
+tuning :: Smoothing -> Maybe (Double, Double)
+tuning NoSmoothing = Nothing
+tuning (Smoothing mc b) = Just (100 * logBase 0.01 (mc / 20), 100 * logBase 1000 (b / 0.001))
 
 -- | Which way leaning moves the game's head.
 data Lean

@@ -251,11 +251,9 @@ defaultDials = Dials defaultKnobs defaultAimKnobs
 knobSmoothing :: Knobs -> Smoothing
 knobSmoothing (Knobs on s r) = if on then tuned s r else NoSmoothing
 
--- | The knobs that give a smoothing, inverting 'tuned'; off keeps the
--- knobs given.
+-- | The knobs that give a smoothing; off keeps the knobs given.
 smoothingKnobs :: Knobs -> Smoothing -> Knobs
-smoothingKnobs (Knobs _ s r) NoSmoothing = Knobs False s r
-smoothingKnobs _ (Smoothing mc b) = Knobs True (100 * logBase 0.01 (mc / 20)) (100 * logBase 1000 (b / 0.001))
+smoothingKnobs (Knobs _ s r) sm = maybe (Knobs False s r) (uncurry (Knobs True)) (tuning sm)
 
 -- | Read a settings file. Unmentioned settings keep their defaults; the
 -- error names the offending line. The smoothing settings combine, so their
