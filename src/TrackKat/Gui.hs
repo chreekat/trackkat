@@ -147,8 +147,11 @@ foreign import ccall unsafe "hts_gui_take_saved_setting" c_take_saved_setting ::
 -- whether they started (Left is a Windows error code), and remove them when
 -- it ends.
 withGui :: WhichWindow -> WindowAtStart -> (Either Int () -> IO a) -> IO a
-withGui CWindow w work = bracket (c_start (windowCode w)) (const c_stop) (work . started)
-withGui HaskellWindow w work = do
+withGui which w work = atomicWriteIORef running (Just which) >> withWindow which w work
+
+withWindow :: WhichWindow -> WindowAtStart -> (Either Int () -> IO a) -> IO a
+withWindow CWindow w work = bracket (c_start (windowCode w)) (const c_stop) (work . started)
+withWindow HaskellWindow w work = do
     made <- newEmptyMVar
     withAsyncBound (runGui made) $ \gui -> do
         link gui
@@ -205,6 +208,11 @@ withGui HaskellWindow w work = do
             handled <- if dialog then pure True else c_IsDialogMessage logWindow msg
             unless handled (translateMessage msg >> void (dispatchMessage msg))
             messageLoop made msg
+
+-- | The window 'withGui' runs, once it has started one.
+running :: IORef (Maybe WhichWindow)
+running = unsafePerformIO (newIORef Nothing)
+{-# NOINLINE running #-}
 
 -- | The windows made in Haskell that count as open while shown.
 ownWindows :: IORef [HWND]
@@ -367,9 +375,11 @@ capturing = (<|>) <$> Requests.capturing <*> (fromC <$> c_capturing)
 -- bound as the settings file binds one with no gesture written, and stop
 -- waiting for one.
 addBinding :: Hotkey -> KeyOrButton -> IO ()
-addBinding k b = do
-    queueBinding k b
-    forM_ (list k) $ \which -> withCWString (renderKeyOrButton b) (c_add_binding which)
+addBinding k b =
+    readIORef running >>= \case
+        Just HaskellWindow -> queueBinding k b
+        Just CWindow -> forM_ (list k) $ \which -> withCWString (renderKeyOrButton b) (c_add_binding which)
+        Nothing -> pure ()
 
 -- | How cbits/gui.c numbers the binding lists; marking has none, and is
 -- bound in the settings file alone.
