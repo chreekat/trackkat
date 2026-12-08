@@ -822,9 +822,11 @@ virtualKey k = maybe 0 snd (lookupKey k)
 
 -- | A key's canonical name and virtual-key code, ignoring case.
 lookupKey :: String -> Maybe (String, Int)
-lookupKey k = case [kv | kv@(name, _) <- keys, map toLower name == map toLower k] of
-    kv : _ -> Just kv
-    [] -> Nothing
+lookupKey k = lookup (map toLower k) keysByLowerCase
+
+-- | 'keys' by their names in lower case.
+keysByLowerCase :: [(String, (String, Int))]
+keysByLowerCase = [(map toLower name, kv) | kv@(name, _) <- keys]
 
 keys :: [(String, Int)]
 keys =
