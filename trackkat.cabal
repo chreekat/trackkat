@@ -278,7 +278,9 @@ test-suite tests
     Test.Updater
     Test.Visibility
     Test.World
-  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N"
+  -- A bigger nursery: with every core allocating, the default one has
+  -- them stop together to collect it many times a second.
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N -A64m"
   build-depends:
     , base
     , bytestring
