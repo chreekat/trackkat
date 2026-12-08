@@ -108,8 +108,9 @@ jobs:
           $usb = Join-Path "${{ steps.msys2.outputs.msys2-location }}" "ucrt64"
           "USB_PREFIX=$usb" | Out-File -FilePath $env:GITHUB_ENV -Append
           # trackkat.exe links the icon, and knows its version (TrackKat.Build);
-          # trackkat builds without warnings, as its C does.
-          @('package trackkat', '  flags: +icon', ('  ghc-options: -Werror "-DTRACKKAT_VERSION=\"{0}\""' -f $env:TRACKKAT_VERSION)) |
+          # trackkat builds without warnings, as its C does; the old tracker's
+          # tests run too.
+          @('package trackkat', '  flags: +icon +old-tracker', ('  ghc-options: -Werror "-DTRACKKAT_VERSION=\"{0}\""' -f $env:TRACKKAT_VERSION)) |
             Out-File -FilePath cabal.project.local -Encoding ascii
           cabal build all --enable-tests `
             --extra-include-dirs="$usb\include" --extra-lib-dirs="$usb\lib"
@@ -317,6 +318,6 @@ jobs:
           restore-keys: linux-cabal-${{ steps.haskell.outputs.ghc-version }}-${{ steps.haskell.outputs.cabal-version }}-
       - run: cabal update
       - run: |
-          printf 'package trackkat\n  ghc-options: -Werror\n' > cabal.project.local
+          printf 'package trackkat\n  flags: +old-tracker\n  ghc-options: -Werror\n' > cabal.project.local
           cabal build all --enable-tests
       - run: cabal test all --test-show-details=direct

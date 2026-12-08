@@ -238,27 +238,6 @@ test-suite tests
     Test.Match
     Test.Mount
     Test.Number
-    Test.Old.Branch
-    Test.Old.Clips
-    Test.Old.Following
-    Test.Old.Gen
-    Test.Old.Instances
-    Test.Old.Lights
-    Test.Old.Match
-    Test.Old.Mount
-    Test.Old.Shape
-    Test.Old.Simulation
-    Test.Old.Tracker
-    Test.Old.Tracker.Blobs
-    Test.Old.Tracker.Choose
-    Test.Old.Tracker.Follow
-    Test.Old.Tracker.Judge
-    Test.Old.Tracker.Kept
-    Test.Old.Tracker.Layout
-    Test.Old.Tracker.Sizes
-    Test.Old.Tracker.Step
-    Test.Old.Tracker.Trail
-    Test.Old.Visibility
     Test.Pose
     Test.Protocol
     Test.Recording
@@ -312,6 +291,56 @@ test-suite tests
     , trackkat
     , trackkat:synth
     , zip-archive
+
+flag old-tracker
+  description:
+    Build the old tracker's tests: see README.md.
+  default:     False
+  manual:      True
+
+test-suite old-tracker
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          OldTracker.hs
+  other-modules:
+    Test.Check
+    Test.Gen
+    Test.Instances
+    Test.Old.Branch
+    Test.Old.Clips
+    Test.Old.Following
+    Test.Old.Gen
+    Test.Old.Instances
+    Test.Old.Lights
+    Test.Old.Match
+    Test.Old.Mount
+    Test.Old.Shape
+    Test.Old.Simulation
+    Test.Old.Tracker
+    Test.Old.Tracker.Blobs
+    Test.Old.Tracker.Choose
+    Test.Old.Tracker.Follow
+    Test.Old.Tracker.Judge
+    Test.Old.Tracker.Kept
+    Test.Old.Tracker.Layout
+    Test.Old.Tracker.Sizes
+    Test.Old.Tracker.Step
+    Test.Old.Tracker.Trail
+    Test.Old.Visibility
+    Test.Shrink
+    Test.Simulation
+  ghc-options:      -threaded -rtsopts "-with-rtsopts=-N"
+  build-depends:
+    , base
+    , tasty
+    , tasty-hunit
+    , tasty-quickcheck
+    , trackkat
+    , trackkat:synth
+
+  if !flag(old-tracker)
+    buildable: False
 
 -- Too slow to run with the tests: see README.md.
 benchmark memory

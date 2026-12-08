@@ -152,6 +152,9 @@ longer it goes on: run it for changes that could make it hold more.
 `cabal bench scorecard` checks how accurately each tracker tracks a set of
 scenes, against the figures each came to: run it for changes that could
 affect tracking accuracy.
+`cabal test -f old-tracker old-tracker` runs the old tracker's tests, kept
+apart as it is only the fallback: run them for changes to it, or to what it
+shares with the new one.
 
 Tracking is Bayesian inference: see [docs/heuristics.md](docs/heuristics.md)
 for the principle, and every number tracking judges by.

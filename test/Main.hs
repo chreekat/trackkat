@@ -21,16 +21,6 @@ import qualified Test.Linear
 import qualified Test.Match
 import qualified Test.Mount
 import qualified Test.Number
-import qualified Test.Old.Branch
-import qualified Test.Old.Clips
-import qualified Test.Old.Following
-import qualified Test.Old.Gen
-import qualified Test.Old.Lights
-import qualified Test.Old.Match
-import qualified Test.Old.Mount
-import qualified Test.Old.Shape
-import qualified Test.Old.Tracker
-import qualified Test.Old.Visibility
 import qualified Test.Pose
 import qualified Test.Protocol
 import qualified Test.Recording
@@ -44,14 +34,14 @@ import qualified Test.Stats
 import qualified Test.Term
 import qualified Test.Tracker
 import qualified Test.Trackers
+import qualified Test.UI.Bindings
 import qualified Test.UI.Cover
 import qualified Test.UI.Curve
-import qualified Test.UI.Bindings
-import qualified Test.UI.Response
 import qualified Test.UI.HeadView
 import qualified Test.UI.Live
 import qualified Test.UI.Log
 import qualified Test.UI.Masthead
+import qualified Test.UI.Response
 import qualified Test.UI.Settings
 import qualified Test.UI.Tray
 import qualified Test.UI.Window
@@ -112,12 +102,6 @@ main = do
                 , Test.Updater.tests
                 , Test.Idle.tests
                 , Test.Icons.tests
-                , testGroup
-                    "the old tracker"
-                    [ Test.Old.Gen.shrinks
-                    , Test.Old.Match.tests
-                    , Test.Old.Tracker.tests
-                    ]
                 ]
             , testGroup
                 "simulation"
@@ -133,16 +117,5 @@ main = do
                 , Test.Mount.simulations
                 , Test.Visibility.simulations
                 , Test.Recording.simulations
-                , testGroup
-                    "the old tracker"
-                    [ Test.Old.Tracker.simulations
-                    , Test.Old.Following.simulations
-                    , Test.Old.Branch.simulations
-                    , Test.Old.Lights.simulations
-                    , Test.Old.Shape.simulations
-                    , Test.Old.Clips.simulations
-                    , Test.Old.Mount.simulations
-                    , Test.Old.Visibility.simulations
-                    ]
                 ]
             ]
