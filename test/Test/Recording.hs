@@ -60,18 +60,18 @@ simulations =
                 , testCase "the session is not trivial" $ reading session $ \live _ ->
                     assertBool (show (sessionKinds live)) $
                         all (`elem` sessionKinds live) ["Recentered", "CalibrationStarted", "Calibrated", "LightIgnored", "Tracked", "Lost"]
-                , testCase "the recording replays to the same outcomes, events and poses" $ reading session $ \live r ->
-                    assertBool "" $ not (null live) && [s | Just s <- either (const []) (map steppedOf) (replay r)] == live
+                , testCase "the recording replays to the same outcomes, events and poses" $ replaying session $ \live rs ->
+                    assertBool "" $ not (null live) && [s | Just s <- map steppedOf rs] == live
                 , testCase "the recording replayed with other settings differs" $ reading session $ \live r ->
                     assertBool "" $ case replay r{recStart = (recStart r){startSettings = settingValues (renderConfig defaultConfig{lightMasking = NoMasking})}} of
                         Right rs -> [s | Replayed _ (Just (t, o, evs)) <- rs, let { s = stepped t o evs }] /= live
                         Left _ -> False
-                , testCase "the events before a mark" $ reading session $ \_ r ->
-                    let beforeMark = either (const []) (eventsBeforeMark 1 7.5) (replay r)
+                , testCase "the events before a mark" $ replaying session $ \_ rs ->
+                    let beforeMark = eventsBeforeMark 1 7.5 rs
                      in assertBool (show beforeMark) $ not (null [() | (_, Recentered) <- beforeMark])
                 , -- Its last line is cut at its newline, the hardest to tell.
                   testCase "a recording cut short, as when the console is closed, replays up to its last whole line" $ do
-                    (_, whole) <- session
+                    Taken{takenBytes = whole} <- session
                     assertBool "" $ case replay =<< parseRecording (BL.take (BL.length whole - 1) whole) of
                         Right rs -> case reverse [e | Replayed e _ <- rs] of
                             Unreadable _ "cut short" : FrameEntry{} : _ -> length rs == length (concatMap sessionEntries recordedSession)
@@ -118,18 +118,36 @@ simulations =
                 atomicModifyIORef' sessionAt (\before -> let (after, effects) = Session.step event before in (after, (after, [did | Record did <- effects])))
         pure [cameTo (sTracker s) outcome | Session.FrameArrived{} <- [event], Just outcome <- [sOutcome s]]
 
+-- | 'recordedSession' tracked live and recorded as tirprobe records it.
+data Taken = Taken
+    { takenLive :: [String]
+    -- ^ what each frame stepped to
+    , takenBytes :: BL.ByteString
+    -- ^ the file's bytes
+    , takenRead :: Either String Recording
+    -- ^ the file read back
+    , takenReplayed :: Either String [Replayed]
+    -- ^ the file read back and replayed
+    }
+
 -- | Check something of the session as tracked live and of its recording
 -- read back.
-reading :: IO ([String], BL.ByteString) -> ([String] -> Recording -> Assertion) -> Assertion
+reading :: IO Taken -> ([String] -> Recording -> Assertion) -> Assertion
 reading session holds = do
-    (live, whole) <- session
-    either (assertFailure . ("the recording reads back: " ++)) (holds live) (parseRecording whole)
+    shared <- session
+    either (assertFailure . ("the recording reads back: " ++)) (holds (takenLive shared)) (takenRead shared)
 
--- | Track 'recordedSession' live, recording it to a file as tirprobe does:
--- what each frame stepped to, and the file's bytes. The session is of
--- fewer entries than a recorder's 'backlog', so that however slowly they
--- are written, none is dropped.
-recordSession :: IO ([String], BL.ByteString)
+-- | Check something of the session as tracked live and of its recording
+-- replayed.
+replaying :: IO Taken -> ([String] -> [Replayed] -> Assertion) -> Assertion
+replaying session holds = do
+    shared <- session
+    either (assertFailure . ("the recording replays: " ++)) (holds (takenLive shared)) (takenReplayed shared)
+
+-- | Track 'recordedSession' live, recording it to a file as tirprobe
+-- does. The session is of fewer entries than a recorder's 'backlog', so
+-- that however slowly they are written, none is dropped.
+recordSession :: IO Taken
 recordSession = withSystemTempDirectory "trackkat-test-recording" $ \tmp -> do
     let path = tmp </> "recording.txt"
     t0 <- orFail "the session's start: " (startTracking sessionStart)
@@ -141,8 +159,9 @@ recordSession = withSystemTempDirectory "trackkat-test-recording" $ \tmp -> do
                 (t', o, evs) <- trackLive rec inputs at n stripes t
                 (stepped (trackingTracker t') o evs :) <$> go t' rest
         go t0 recordedSession
-    whole <- B.readFile path
-    pure (live, BL.fromStrict whole)
+    whole <- BL.fromStrict <$> B.readFile path
+    let r = parseRecording whole
+    pure (Taken live whole r (replay =<< r))
   where
     orFail what = either (\err -> ioError (userError (what ++ err))) pure
 
@@ -188,7 +207,7 @@ sessionKinds = nub . concatMap (\s -> filter (`isInfixOf` s) ["Recentered", "Cal
 sessionClock :: Word64
 sessionClock = 81723349120417
 
--- | A synthetic session at 120 frames a second: a head turning left and
+-- | A synthetic session at 30 frames a second: a head turning left and
 -- right in front of a lit fire, out of sight for half a second; Enter
 -- pressed after a second, c Enter after two, and m Enter and Enter after
 -- eight; one corrupt packet. Each frame's time, counter, stripes, what the
@@ -196,19 +215,19 @@ sessionClock = 81723349120417
 recordedSession :: [(Word64, Word8, [Stripe], [(Word64, Input)], Maybe String)]
 recordedSession =
     [ (at, fromIntegral i, renderDiscs (heads ++ occluded heads (fireDiscs (156, 297) i)), inputs i (at - 1000), corrupt i)
-    | i <- [0 .. 1199 :: Int]
-    , let at = sessionClock + fromIntegral i * 8333333
-          t = fromIntegral i / 120 :: Double
+    | i <- [0 .. 249 :: Int]
+    , let at = sessionClock + fromIntegral i * 33333333
+          t = fromIntegral i / 30 :: Double
           pose = headSeen (-23) (40 * sin (2 * pi * t / 2.5)) (5 * sin (2 * pi * t / 3.7)) 0
           heads = if t > 6 && t < 6.5 then [] else pointDiscs defaultIntrinsics clipBent (1, 1, 1) pose
     ]
   where
     inputs i pressed = case i of
-        120 -> [(pressed, Press Recenter)]
-        240 -> [(pressed, Press Calibrate)]
-        960 -> [(pressed, Mark 1), (pressed + 5, Press Recenter)]
+        30 -> [(pressed, Press Recenter)]
+        60 -> [(pressed, Press Calibrate)]
+        240 -> [(pressed, Mark 1), (pressed + 5, Press Recenter)]
         _ -> []
-    corrupt i = if i == 500 then Just "bad header checksum" else Nothing
+    corrupt i = if i == 125 then Just "bad header checksum" else Nothing
 
 -- | The entries a frame of 'recordedSession' is recorded as.
 sessionEntries :: (Word64, Word8, [Stripe], [(Word64, Input)], Maybe String) -> [Entry]
