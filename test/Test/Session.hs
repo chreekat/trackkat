@@ -540,7 +540,7 @@ instance Arbitrary OnBench where
         aiming <- bindings
         marking <- bindings
         pure (OnBench defaultConfig{recenterBindings = recenter, pauseBindings = pause, trimBindings = trim, aimBindings = aiming, markBindings = marking})
-    shrink (OnBench config) = [OnBench simpler | simpler <- shrinkConfig config, benched simpler]
+    shrink (OnBench config) = [OnBench simpler | simpler <- shrinkHotkeys config, benched simpler]
       where
         benched c = all ((`elem` bench) . boundKey) (concatMap (hotkeyBindings c) [minBound .. maxBound])
 

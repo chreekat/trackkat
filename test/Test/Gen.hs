@@ -107,8 +107,10 @@ module Test.Gen (
     RepresentableBindings (..),
     RepresentableAim (..),
     RepresentableResponse (..),
+    representableConfig,
     genConfig,
     shrinkConfig,
+    shrinkHotkeys,
     Representable (..),
 ) where
 
@@ -908,86 +910,75 @@ instance Arbitrary RepresentableResponse where
     arbitrary = RepresentableResponse <$> genRepresentableResponse
     shrink (RepresentableResponse r) = RepresentableResponse <$> shrinkRepresentableResponse r
 
--- | Settings a settings file represents exactly: numbers as it writes
--- them, each smoothing from its two knobs, each curve's points going up
--- from above zero or a multiplier with a precision over the axis's own
--- range, and a clip that is a triangle.
+-- Note [Settings read one by one]
+-- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+-- 'parseConfig' reads each setting from its own line, and checks none
+-- against another, but for a smoothing's three lines (on or off,
+-- steadiness and responsiveness), which it reads together into the one
+-- smoothing. So the settings file represents settings just when it
+-- represents each of their parts alone, a smoothing being one part and a
+-- curve being one on its own axis; and checking settings part by part is
+-- as good as reading back the whole file, which is far longer.
+-- "Test.Config" reads back the whole file to bear this out.
+
+-- | Each part of settings representable.
+-- See Note [Settings read one by one].
+representableConfig :: Config -> Bool
+representableConfig c =
+    all representableBindings [recenterBindings c, pauseBindings c, trimBindings c, aimBindings c, markBindings c]
+        && representableResponse (response c)
+        && representableClip (clip c)
+
+-- | Settings of parts a settings file represents, and any of the rest.
 genConfig :: Gen Config
-genConfig = do
-    recenter <- bindings
-    pause <- bindings
-    trim <- bindings
-    aiming <- bindings
-    marking <- bindings
-    smooth <- smoothed
-    aimed <- Aim <$> smoothed <*> curve yawRange <*> curve pitchRange <*> curve rollRange
-    curves <-
-        Response smooth
-            <$> curve yawRange
-            <*> curve pitchRange
-            <*> curve rollRange
-            <*> curve leanRange
-            <*> curve leanRange
-            <*> curve leanRange
-    leaning <- elements [LeanWithView, LeanWithScreen]
-    worn <- clip' `suchThatMap` id
-    Config recenter pause trim aiming marking (curves leaning aimed) worn
-        <$> elements [TrackKatNPClient, TrackIRNPClient]
+genConfig =
+    Config
+        <$> genRepresentableBindings
+        <*> genRepresentableBindings
+        <*> genRepresentableBindings
+        <*> genRepresentableBindings
+        <*> genRepresentableBindings
+        <*> genRepresentableResponse
+        <*> genRepresentableClip
+        <*> elements [TrackKatNPClient, TrackIRNPClient]
         <*> elements [UpdatesOn, UpdatesOff]
-        <*> elements [StartAtLogin, NoStartAtLogin]
+        <*> elements [NoStartAtLogin, StartAtLogin]
         <*> elements [MaskLights, NoMasking]
         <*> elements [OldTracker, NewTracker]
         <*> elements [CWindow, HaskellWindow]
         <*> elements [VirtualView, PhysicalView, CameraView]
-  where
-    bindings = scale (`div` 10) (listOf genBinding)
-    smoothed = oneof [pure NoSmoothing, tuned <$> genWritten (0, 1000000) <*> genWritten (0, 1000000)]
-    curve range =
-        oneof
-            [ do
-                steps <- scale (`div` 10) (listOf1 (chooseInt (1, 500000)))
-                Points <$> mapM (\input -> (,) (written input) <$> genWritten (-1000000, 1000000)) (drop 1 (scanl (+) 0 steps))
-            , (\m p -> Expo (Multiplier m p range)) <$> genWritten (1, 200000) <*> genWritten (0, 1000000)
-            ]
-    clip' = do
-        lr <- genWritten (100000, 3000000)
-        lt <- genWritten (100000, 3000000)
-        clipShape lr lt <$> genWritten (100000, 3000000)
 
--- | The default settings with nothing bound; and settings with fewer and
--- simpler bindings, and with one more of them as the default has it.
+-- | Nothing bound, and every other part at its simplest, the rest as the
+-- default settings have them; and simpler with one part so, or simpler.
 shrinkConfig :: Config -> [Config]
 shrinkConfig =
+    shrinkParts
+        [ shrinkHotkeys
+        , \c -> [c{response = r} | r <- shrinkRepresentableResponse (response c)]
+        , \c -> [c{clip = cl} | cl <- shrinkRepresentableClip (clip c)]
+        , \c -> [c{npclient = x} | x <- earlier [TrackKatNPClient, TrackIRNPClient] (npclient c)]
+        , \c -> [c{updates = x} | x <- earlier [UpdatesOn, UpdatesOff] (updates c)]
+        , \c -> [c{startup = x} | x <- earlier [NoStartAtLogin, StartAtLogin] (startup c)]
+        , \c -> [c{lightMasking = x} | x <- earlier [MaskLights, NoMasking] (lightMasking c)]
+        , \c -> [c{chosenTracker = x} | x <- earlier [OldTracker, NewTracker] (chosenTracker c)]
+        , \c -> [c{chosenWindow = x} | x <- earlier [CWindow, HaskellWindow] (chosenWindow c)]
+        , \c -> [c{headView = x} | x <- earlier [VirtualView, PhysicalView, CameraView] (headView c)]
+        ]
+
+-- | Settings with nothing bound to any hotkey; and with fewer and simpler
+-- bindings to one of them.
+shrinkHotkeys :: Config -> [Config]
+shrinkHotkeys =
     shrinkParts
         [ \c -> [c{recenterBindings = bs} | bs <- shrinkList shrinkBinding (recenterBindings c)]
         , \c -> [c{pauseBindings = bs} | bs <- shrinkList shrinkBinding (pauseBindings c)]
         , \c -> [c{trimBindings = bs} | bs <- shrinkList shrinkBinding (trimBindings c)]
         , \c -> [c{aimBindings = bs} | bs <- shrinkList shrinkBinding (aimBindings c)]
         , \c -> [c{markBindings = bs} | bs <- shrinkList shrinkBinding (markBindings c)]
-        , asDefault (smoothing . response) (\c x -> c{response = (response c){smoothing = x}})
-        , asDefault (yawCurve . response) (\c x -> c{response = (response c){yawCurve = x}})
-        , asDefault (pitchCurve . response) (\c x -> c{response = (response c){pitchCurve = x}})
-        , asDefault (rollCurve . response) (\c x -> c{response = (response c){rollCurve = x}})
-        , asDefault (xCurve . response) (\c x -> c{response = (response c){xCurve = x}})
-        , asDefault (yCurve . response) (\c x -> c{response = (response c){yCurve = x}})
-        , asDefault (zCurve . response) (\c x -> c{response = (response c){zCurve = x}})
-        , asDefault (lean . response) (\c x -> c{response = (response c){lean = x}})
-        , asDefault (aim . response) (\c x -> c{response = (response c){aim = x}})
-        , asDefault clip (\c x -> c{clip = x})
-        , asDefault npclient (\c x -> c{npclient = x})
-        , asDefault updates (\c x -> c{updates = x})
-        , asDefault startup (\c x -> c{startup = x})
-        , asDefault lightMasking (\c x -> c{lightMasking = x})
-        , asDefault chosenTracker (\c x -> c{chosenTracker = x})
-        , asDefault chosenWindow (\c x -> c{chosenWindow = x})
-        , asDefault headView (\c x -> c{headView = x})
         ]
-  where
-    asDefault :: (Eq b) => (Config -> b) -> (Config -> b -> Config) -> Config -> [Config]
-    asDefault part with c = [c `with` part defaultConfig | part c /= part defaultConfig]
 
 -- | Settings a settings file represents exactly, so reads back as
--- written (see 'genConfig').
+-- written (see 'representableConfig').
 newtype Representable = Representable Config
     deriving (Eq, Show)
 

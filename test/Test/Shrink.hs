@@ -80,8 +80,8 @@ tests =
         , shrinksWell "a clip a file represents" (RepresentableClip (clip defaultConfig)) (\(RepresentableClip cl) -> representableClip cl)
         , shrinksWell "bindings a file represents" (RepresentableBindings []) (\(RepresentableBindings bs) -> representableBindings bs)
         , shrinksWell "aiming a file represents" (RepresentableAim unaimed) (\(RepresentableAim a) -> representableAim a)
-        , shrinksWell "a response a file represents" (RepresentableResponse (Response NoSmoothing straight straight straight straight straight straight LeanWithView unaimed)) (\(RepresentableResponse r) -> representableResponse r)
-        , shrinksWell "settings a file represents" (Representable defaultConfig{recenterBindings = [], pauseBindings = []}) (\(Representable c) -> parseConfig (renderConfig c) == Right c)
+        , shrinksWell "a response a file represents" (RepresentableResponse plain) (\(RepresentableResponse r) -> representableResponse r)
+        , shrinksWell "settings a file represents" (Representable defaultConfig{recenterBindings = [], pauseBindings = [], response = plain}) (\(Representable c) -> representableConfig c)
         , shrinksWell "a vector" (V3 0 0 0) (upTo 1000)
         , shrinksWell "a moment" (clockAt 0) (\at -> at >= clockAt 0 && at <= clockAt 86400)
         , shrinksWell "a length of time" (seconds 0) (\d -> d >= seconds 0 && d <= seconds 86400)
@@ -118,6 +118,7 @@ tests =
   where
     straight = Points [(1, 1)]
     unaimed = Aim NoSmoothing straight straight straight
+    plain = Response NoSmoothing straight straight straight straight straight straight LeanWithView unaimed
     aiming a = all curve [aimYaw a, aimPitch a, aimRoll a] && smooth (aimSmoothing a)
     smooth NoSmoothing = True
     smooth (Smoothing cutoff b) = cutoff >= 0.2 - 1e-9 && cutoff <= 20 && b >= 0.001 && b <= 1 + 1e-9

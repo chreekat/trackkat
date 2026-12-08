@@ -305,7 +305,8 @@ properties :: TestTree
 properties =
     testGroup
         "properties"
-        [ testProperty "settings are read back as written" $
+        [ -- See Note [Settings read one by one] in "Test.Gen".
+          testProperty "settings are read back as written" $
             \(Representable c) ->
                 parseConfig (renderConfig c) === Right c
         , testProperty "written settings set each setting once, in the order of their names, none of them retired" $
