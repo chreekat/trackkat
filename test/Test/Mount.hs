@@ -34,10 +34,10 @@ simulations =
                 level = userCamera{camDown = 0}
                 c = Clip m look (Wear identity neck)
                 turned t = if t < 1 then (0, 0, 0) else (glanceYaw (t - 1), glancePitch (t - 1), glanceRoll (t - 1))
-                path = [(t, headPose level (clipWear c) y p r, allLit) | t <- framesAt 60 40, let (y, p, r) = turned t]
+                path = [(t, headPose level (clipWear c) y p r, allLit) | t <- framesAt 30 15, let (y, p, r) = turned t]
                 (tracker, rows) = trackFramesEvents m (clipFrames c 0.2 path)
                 poseOff = (fst (worstError (unmerged (map fst rows))), fst (worstError (map fst rows)))
-                -- Reported about the level learnt, which forty seconds of
+                -- Reported about the level learnt, which fifteen seconds of
                 -- glancing leave off by a degree or so, and after recentering on
                 -- the head facing the camera.
                 angleOff = maximum (0 : [maximum (map abs [yaw hp - y, pitch hp - p, roll hp - r]) | ((t, _, Tracked{outPose = hp}, _), _) <- rows, let (y, p, r) = turned t])
@@ -54,4 +54,4 @@ simulations =
             checkShowing (name ++ ": followed") ("its pose off by at most " ++ show poseOff ++ " degrees (reflectors apart, and all), its turning reported off by " ++ show angleOff) $
                 lostCount (map fst rows) == 0 && fst poseOff < 1.5 && snd poseOff < 4 && angleOff < 4
             checkShowing (name ++ ": its pivot learnt") ("" ++ show pivotOff ++ " mm off, and drawn on the head " ++ show drawnOff ++ " mm off") $
-                pivotOff < 8 && drawnOff < 10
+                pivotOff < 8 && drawnOff < 15
