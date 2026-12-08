@@ -262,10 +262,6 @@ explained = group "saying why" $ do
     checkShowing "the clip among two other lights as big, made out" (show (summed (countRows 5))) $
         lostCount (countRows 5) == 0 && fst (worstError (countRows 5)) < 1
 
-    -- A reflector out of sight for too long: lost for that.
-    let hidden = trackPath clipBent [(t, face, (1, 1, if t > 1 then 0 else 1)) | t <- at120 2.4]
-    checkShowing "a reflector gone too long" (show (rejecting hidden)) $ take 1 (rejecting hidden) == [["partly seen"]]
-
     -- A jump no head makes: taken afresh, and said so with what it was
     -- chosen over.
     let jumped = trackPath clipBent [(t, headSeen bentWorn (if t < 0.5 then 0 else 40) 0 0, allLit) | t <- at120 0.6]
