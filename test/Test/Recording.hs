@@ -530,7 +530,7 @@ written :: Recording -> BL.ByteString
 written r = toLazyByteString (renderStart (recStart r) <> foldMap (renderEntry (recStart r)) (recEntries r))
 
 -- | A recording of anything: notes, any camera, settings a settings file
--- can say, and frames, presses, marks, corrupt packets, settings saved,
+-- represents, and frames, presses, marks, corrupt packets, settings saved,
 -- the calibration cleared and notes at times around the clock's. Simplest of no entries or notes, with the default camera
 -- and no calibration; and simpler with one of those so, or fewer. (Its
 -- settings and its clock are left as they are.)

@@ -75,7 +75,7 @@ tests =
         , shrinksWell "the reflectors' blobs" (ReflectorBlobs (pure (roundBlob (0, 0) 6))) (\(ReflectorBlobs blobs) -> all (blobOf 500) blobs)
         , shrinksWell "the reflectors' sizes" (Sizes (pure unlearnt)) (\(Sizes sizes) -> sizes == pure unlearnt || all (\s -> sizeEvidence s >= 0 && sizeEvidence s <= log 3000 && sizeWeight s >= 1 && sizeWeight s <= exp 12) sizes)
         , shrinksWell "the reflectors' sights" (ReflectorSights (pure (Sight (0, 0) 6 Whole))) (\(ReflectorSights sights) -> all (sightOf 500) sights)
-        , shrinksWell "settings a file can say" (Sayable defaultConfig{recenterBindings = [], pauseBindings = []}) (\(Sayable c) -> parseConfig (renderConfig c) == Right c)
+        , shrinksWell "settings a file represents" (Representable defaultConfig{recenterBindings = [], pauseBindings = []}) (\(Representable c) -> parseConfig (renderConfig c) == Right c)
         , shrinksWell "a vector" (V3 0 0 0) (upTo 1000)
         , shrinksWell "a moment" (clockAt 0) (\at -> at >= clockAt 0 && at <= clockAt 86400)
         , shrinksWell "a length of time" (seconds 0) (\d -> d >= seconds 0 && d <= seconds 86400)

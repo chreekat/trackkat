@@ -17,7 +17,7 @@ tests =
     testGroup
         "Controls"
         [ testProperty "each hotkey has the bindings the settings give it, and the log's line names every one" $
-            \(Sayable c) ->
+            \(Representable c) ->
                 concatMap (hotkeyBindings c) [minBound .. maxBound] === recenterBindings c ++ pauseBindings c ++ trimBindings c ++ aimBindings c ++ markBindings c
                     .&&. conjoin
                         [ counterexample (describeBindings c) (renderBinding b `isInfixOf` describeBindings c)

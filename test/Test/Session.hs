@@ -194,7 +194,7 @@ tests =
                         .&&. sSettings after === same
                         .&&. unchanged before after
         , testProperty "settings saved are the session's settings, and games and Windows are told of just what changed for them" $
-            \(Moves moves) (Sayable new) ->
+            \(Moves moves) (Representable new) ->
                 let before = reached moves
                     old = sSettings before
                     (after, effects) = step (SettingsSaved "text" new) before

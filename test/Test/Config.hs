@@ -300,19 +300,19 @@ textFiles =
             found @?= Right (text, defaultConfig{recenterBindings = [tap (JoystickButton (Joystick stick 1) 3)]})
         ]
 
--- | Settings here are those a settings file can say (see 'genConfig').
+-- | Settings here are those a settings file represents (see 'genConfig').
 properties :: TestTree
 properties =
     testGroup
         "properties"
         [ testProperty "settings are read back as written" $
-            \(Sayable c) ->
+            \(Representable c) ->
                 parseConfig (renderConfig c) === Right c
         , testProperty "written settings set each setting once, in the order of their names, none of them retired" $
-            \(Sayable c) ->
+            \(Representable c) ->
                 map fst (settingValues (renderConfig c)) === settingNames .&&. retiredSettings (renderConfig c) === []
         , testProperty "nothing is said to have changed just when nothing but the head view has" $
-            \(Sayable a) (Sayable b) ->
+            \(Representable a) (Representable b) ->
                 let same = a{headView = headView b} == b
                  in describeChanges a a === "Settings reloaded." .&&. (describeChanges a b == "Settings reloaded.") === same
         , testProperty "bindings are read back as written" $
@@ -330,7 +330,7 @@ properties =
             \(Edited file) ->
                 let text = fileText file in editSettings (settingValues text) text === Right text
         , testProperty "a file edited to other settings says those settings, its other lines and comments kept" $
-            \(Edited file) (Sayable c) ->
+            \(Edited file) (Representable c) ->
                 let text = fileText file
                  in case editSettings (settingValues (renderConfig c)) text of
                         Left err -> counterexample err False
@@ -343,7 +343,7 @@ properties =
                                     , property (all (null . comment) (drop (length (lines text)) (lines edited)))
                                     ]
         , testProperty "a file edited to other settings but for one the window doesn't show, as mark, keeps what it says of that one" $
-            \(Edited file) (Sayable c) (Unshown name) ->
+            \(Edited file) (Representable c) (Unshown name) ->
                 let text = fileText file
                     shown = [(n, v) | (n, v) <- settingValues (renderConfig c), n /= name]
                  in case editSettings shown text of
@@ -353,7 +353,7 @@ properties =
                                 filter ((== Just name) . named) (lines edited) === filter ((== Just name) . named) (lines text)
                                     .&&. lookup name (settingValues edited) === lookup name (settingValues text)
         , testProperty "a file edited twice to the same settings is edited once" $
-            \(Edited file) (Sayable c) ->
+            \(Edited file) (Representable c) ->
                 let values = settingValues (renderConfig c)
                     once' = editSettings values (fileText file)
                  in (once' >>= editSettings values) === once'

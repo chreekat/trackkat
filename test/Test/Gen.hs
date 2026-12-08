@@ -86,7 +86,7 @@ module Test.Gen (
     shrinkBinding,
     genConfig,
     shrinkConfig,
-    Sayable (..),
+    Representable (..),
 ) where
 
 import Data.Maybe (fromMaybe)
@@ -613,11 +613,10 @@ shrinkBinding =
         , \b -> [b{boundKey = i} | i <- shrinkKeyOrButton (boundKey b)]
         ]
 
--- | Settings a settings file can say: numbers as it writes them, each
--- smoothing from its two knobs, each curve's points going up from above
--- zero or a multiplier with a precision over the axis's own range, and a
--- clip that is a triangle. (See the tests' report for the settings it
--- can't say.)
+-- | Settings a settings file represents exactly: numbers as it writes
+-- them, each smoothing from its two knobs, each curve's points going up
+-- from above zero or a multiplier with a precision over the axis's own
+-- range, and a clip that is a triangle.
 genConfig :: Gen Config
 genConfig = do
     recenter <- bindings
@@ -692,10 +691,11 @@ shrinkConfig =
     asDefault :: (Eq b) => (Config -> b) -> (Config -> b -> Config) -> Config -> [Config]
     asDefault part with c = [c `with` part defaultConfig | part c /= part defaultConfig]
 
--- | Settings a settings file can say (see 'genConfig').
-newtype Sayable = Sayable Config
+-- | Settings a settings file represents exactly, so reads back as
+-- written (see 'genConfig').
+newtype Representable = Representable Config
     deriving (Eq, Show)
 
-instance Arbitrary Sayable where
-    arbitrary = Sayable <$> genConfig
-    shrink (Sayable c) = Sayable <$> shrinkConfig c
+instance Arbitrary Representable where
+    arbitrary = Representable <$> genConfig
+    shrink (Representable c) = Representable <$> shrinkConfig c
