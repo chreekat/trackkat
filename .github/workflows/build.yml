@@ -297,13 +297,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Check formatting
-        run: |
-          fourmolu="$RUNNER_TEMP/fourmolu"
-          curl -fsSLo "$fourmolu" https://github.com/fourmolu/fourmolu/releases/download/v0.19.0.1/fourmolu-0.19.0.1-linux-x86_64
-          echo "2c5ccd4be51e72dcbd09468d6e62082fc3a47f5fabdd8c6979729129bc81e755  $fourmolu" | sha256sum -c
-          chmod +x "$fourmolu"
-          git ls-files -z '*.hs' | xargs -0 "$fourmolu" --mode check
       - run: sudo apt-get update && sudo apt-get install -y libusb-1.0-0-dev
       - uses: haskell-actions/setup@0f8e8c99d88aeb3fbfd523f1ef2c6f762d10d64d # v2.12.1
         id: haskell
@@ -317,6 +310,15 @@ jobs:
           key: linux-cabal-${{ steps.haskell.outputs.ghc-version }}-${{ steps.haskell.outputs.cabal-version }}-${{ hashFiles('trackkat.cabal', 'cabal.project', 'cabal.project.freeze') }}
           restore-keys: linux-cabal-${{ steps.haskell.outputs.ghc-version }}-${{ steps.haskell.outputs.cabal-version }}-
       - run: cabal update
+      # Tilia asks cabal for the project's plan, so it runs after setup.
+      - name: Check formatting
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLO https://github.com/mrkkrp/tilia/releases/download/v0.2.0.1/tilia-0.2.0.1-x86_64-linux.tar.gz
+          echo "308d4df63601820e0fc8cb6f01266322d76c3a04eda094eb5230579f9e025efe  tilia-0.2.0.1-x86_64-linux.tar.gz" | sha256sum -c
+          tar xzf tilia-0.2.0.1-x86_64-linux.tar.gz tilia
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/tilia" check
       - run: |
           printf 'package trackkat\n  flags: +old-tracker\n  ghc-options: -Werror\n' > cabal.project.local
           cabal build all --enable-tests

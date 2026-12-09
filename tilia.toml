@@ -1,0 +1,4 @@
+indentation = 4
+column-limit = 120
+leading-commas = true
+leading-arrows = true
