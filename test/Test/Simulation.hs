@@ -1,65 +1,66 @@
 -- | Simulated heads and clips in front of the camera, tracked: what the
 -- simulations of several subjects share.
-module Test.Simulation (
-    -- * Clips and heads
-    deg,
-    headset,
-    clipStraight,
-    clipBent,
-    headSeen,
-    glanceYaw,
-    glancePitch,
-    glanceRoll,
-    Subject (..),
-    subjectClip,
-    userTabs,
-    unbentTabs,
-    scaleneTabs,
-    framesAt,
-    clipFrames,
-    rendered,
+module Test.Simulation
+    ( -- * Clips and heads
+      deg
+    , headset
+    , clipStraight
+    , clipBent
+    , headSeen
+    , glanceYaw
+    , glancePitch
+    , glanceRoll
+    , Subject (..)
+    , subjectClip
+    , userTabs
+    , unbentTabs
+    , scaleneTabs
+    , framesAt
+    , clipFrames
+    , rendered
 
-    -- * Tracking
-    Row,
-    trackFrames,
-    trackFramesEvents,
-    trackFramesEventsWith,
-    trackPath,
-    trackNoisy,
-    runLearnerWith,
-    shapeSession,
-    shapeLearnt,
+      -- * Tracking
+    , Row
+    , trackFrames
+    , trackFramesEvents
+    , trackFramesEventsWith
+    , trackPath
+    , trackNoisy
+    , runLearnerWith
+    , shapeSession
+    , shapeLearnt
 
-    -- * What tracking came to
-    corrections,
-    isMirrored,
-    mirroredOn,
-    lastMirrored,
-    lastMirroredOn,
-    outputError,
-    poseError,
-    turnError,
-    lostCount,
-    isLost,
-    worstError,
-    seens,
-    unmerged,
-    after,
-    distance,
-    summed,
+      -- * What tracking came to
+    , corrections
+    , isMirrored
+    , mirroredOn
+    , lastMirrored
+    , lastMirroredOn
+    , outputError
+    , poseError
+    , turnError
+    , lostCount
+    , isLost
+    , worstError
+    , seens
+    , unmerged
+    , after
+    , distance
+    , summed
 
-    -- * Scenes
-    at120,
-    at30,
-    straightWorn,
-    bentWorn,
-    glance,
-    fireAt,
-    raised,
-    fidgeting,
-    slipping,
-    slipTurn,
-) where
+      -- * Scenes
+    , at120
+    , at30
+    , straightWorn
+    , bentWorn
+    , glance
+    , fireAt
+    , raised
+    , fidgeting
+    , slipping
+    , slipTurn
+    )
+where
 
 import Data.List (mapAccumL)
 
@@ -97,9 +98,14 @@ glanceRoll t = 5 * sin (2 * pi * t / 7.7 + 0.2) + 2 * sin (2 * pi * t / 1.3 + 0.
 -- 'shapeLearnt' does, its reflectors shown where the tracker takes them to
 -- show.
 shapeSession :: Model -> Model -> Double -> (ShapeLearner, [ShapeEstimate])
-shapeSession truth configured minutes = shapeLearnt 120 (60 * minutes) (\pose -> Just (shown pose LeftReflector, shown pose RightReflector, shown pose TopReflector)) configured
-  where
-    shown = seenAt defaultIntrinsics truth
+shapeSession truth configured minutes =
+    shapeLearnt
+        120
+        (60 * minutes)
+        (\pose -> Just (shown pose LeftReflector, shown pose RightReflector, shown pose TopReflector))
+        configured
+    where
+        shown = seenAt defaultIntrinsics truth
 
 -- | Learn the shape of a clip configured as the given model from so many
 -- seconds of glancing at so many frames a second, swaying, the
@@ -107,24 +113,36 @@ shapeSession truth configured minutes = shapeLearnt 120 (60 * minutes) (\pose ->
 -- at the clip's true pose, if they show, seen with 0.2 px of noise, and
 -- the poses solved with the configured model: what was learnt, and the
 -- estimates told.
-shapeLearnt :: Double -> Double -> (Pose -> Maybe ((Double, Double), (Double, Double), (Double, Double))) -> Model -> (ShapeLearner, [ShapeEstimate])
+shapeLearnt
+    :: Double
+    -> Double
+    -> (Pose -> Maybe ((Double, Double), (Double, Double), (Double, Double)))
+    -> Model
+    -> (ShapeLearner, [ShapeEstimate])
 shapeLearnt rate seconds showing configured = go (0 :: Int) (seenPose 0) (newShapeLearner configured) []
-  where
-    frames = round (seconds * rate)
-    seenPose t =
-        let Pose r p = headSeen (-23) (glanceYaw t) (glancePitch t) (glanceRoll t)
-         in Pose r (p ^+^ V3 (6 * sin (2 * pi * t / 11) + 2 * sin (2 * pi * t / 2.7)) (4 * sin (2 * pi * t / 13)) (5 * sin (2 * pi * t / 9)))
-    go i prev sl told
-        | i >= frames = (sl, reverse told)
-        | otherwise =
-            let t = fromIntegral i / rate
-                noisy j (u, v) = (u + 0.2 * gaussian i j, v + 0.2 * gaussian i (j + 0.5))
-                seen (l, r, top) = (noisy 0 l, noisy 1 r, noisy 2 top)
-             in case solvePose defaultIntrinsics configured (Just prev) . seen =<< showing (seenPose t) of
-                    Just (pose, _) ->
-                        let (sl', new) = watchShape defaultIntrinsics (clockAt t) (V3 0 100 100) pose sl
-                         in sl' `seq` go (i + 1) pose sl' (maybe told (: told) new)
-                    Nothing -> go (i + 1) prev (shapeLostSight sl) told
+    where
+        frames = round (seconds * rate)
+        seenPose t =
+            let Pose r p = headSeen (-23) (glanceYaw t) (glancePitch t) (glanceRoll t)
+             in Pose
+                    r
+                    ( p
+                        ^+^ V3
+                            (6 * sin (2 * pi * t / 11) + 2 * sin (2 * pi * t / 2.7))
+                            (4 * sin (2 * pi * t / 13))
+                            (5 * sin (2 * pi * t / 9))
+                    )
+        go i prev sl told
+            | i >= frames = (sl, reverse told)
+            | otherwise =
+                let t = fromIntegral i / rate
+                    noisy j (u, v) = (u + 0.2 * gaussian i j, v + 0.2 * gaussian i (j + 0.5))
+                    seen (l, r, top) = (noisy 0 l, noisy 1 r, noisy 2 top)
+                 in case solvePose defaultIntrinsics configured (Just prev) . seen =<< showing (seenPose t) of
+                        Just (pose, _) ->
+                            let (sl', new) = watchShape defaultIntrinsics (clockAt t) (V3 0 100 100) pose sl
+                             in sl' `seq` go (i + 1) pose sl' (maybe told (: told) new)
+                        Nothing -> go (i + 1) prev (shapeLostSight sl) told
 
 -- | The headset clip as first made, and with its post bent.
 clipStraight, clipBent :: Model
@@ -150,8 +168,9 @@ trackFramesEvents = trackFramesEventsWith (lightMasking defaultConfig)
 -- | Track frames as 'trackFramesEvents' does, still lights masked or not.
 trackFramesEventsWith :: Masking -> Model -> [(Double, Pose, [Stripe])] -> (Tracker, [(Row, [Event])])
 trackFramesEventsWith masking m = mapAccumL frame (newTracker defaultIntrinsics m masking defaultCalibration)
-  where
-    frame t (time, truth, stripes) = let (t', o, evs) = step (clockAt time) stripes t in (t', ((time, truth, o, trackerPose t'), evs))
+    where
+        frame t (time, truth, stripes) =
+            let (t', o, evs) = step (clockAt time) stripes t in (t', ((time, truth, o, trackerPose t'), evs))
 
 distance :: (Double, Double) -> (Double, Double) -> Double
 distance (a, b) (c, d) = sqrt ((a - c) ^ (2 :: Int) + (b - d) ^ (2 :: Int))
@@ -169,14 +188,18 @@ rendered m path = [(t, pose, renderDiscs (pointDiscs defaultIntrinsics m lit pos
 -- noise moves a blob's centroid.
 trackNoisy :: Model -> Double -> [(Double, Pose, (Double, Double, Double))] -> (Tracker, [(Row, [Event])])
 trackNoisy m amp path =
-    trackFramesEvents m [(t, pose, renderDiscs (jitter amp i (pointDiscs defaultIntrinsics m lit pose))) | (i, (t, pose, lit)) <- zip [0 :: Int ..] path]
+    trackFramesEvents
+        m
+        [ (t, pose, renderDiscs (jitter amp i (pointDiscs defaultIntrinsics m lit pose)))
+        | (i, (t, pose, lit)) <- zip [0 :: Int ..] path
+        ]
 
 -- | Times of the frames where a pose was corrected.
 corrections :: [(Row, [Event])] -> [Double]
 corrections rows = [t | ((t, _, _, _), evs) <- rows, any isCorrected evs]
-  where
-    isCorrected Corrected{} = True
-    isCorrected _ = False
+    where
+        isCorrected Corrected{} = True
+        isCorrected _ = False
 
 -- | Whether the pose tracked is the mirror image of the true pose rather
 -- than the true pose.
@@ -187,7 +210,10 @@ isMirrored = mirroredOn clipBent
 -- clip of the given shape rather than the true pose.
 mirroredOn :: Model -> (time, Pose, outcome, Maybe Pose) -> Bool
 mirroredOn m (_, truth, _, tracked) = case (mirrorPose defaultIntrinsics m truth, tracked) of
-    (Just other, Just p) -> fst (poseError other p) < fst (poseError truth p) && fst (poseError truth p) > 3 && fst (poseError truth other) > 10
+    (Just other, Just p) ->
+        fst (poseError other p) < fst (poseError truth p)
+            && fst (poseError truth p) > 3
+            && fst (poseError truth other) > 10
     _ -> False
 
 -- | The time of the last frame tracked on the mirror image, or 0.
@@ -202,12 +228,22 @@ lastMirroredOn m rows = maximum (0 : [t | r@(t, _, _, _) <- rows, mirroredOn m r
 -- | The worst error, in degrees, of the yaw and pitch reported, against
 -- the head's true yaw and pitch at each time.
 outputError :: (Double -> (Double, Double)) -> [Row] -> Double
-outputError turned rows = maximum (0 : [max (abs (yaw hp - y)) (abs (pitch hp - p)) | (t, _, Tracked{outPose = hp}, _) <- rows, let (y, p) = turned t])
+outputError turned rows =
+    maximum
+        ( 0
+            : [ max (abs (yaw hp - y)) (abs (pitch hp - p))
+              | (t, _, Tracked{outPose = hp}, _) <- rows
+              , let (y, p) = turned t
+              ]
+        )
 
 -- | Learn from (time, pose) pairs from scratch, for a head wearing the
 -- given clip: the learner, and what it reported.
 runLearnerWith :: Model -> [(Double, Pose)] -> (Learner, [Refinement])
-runLearnerWith m = foldl (\(l, rs) (time, pose) -> let (l', new) = learn (clockAt time) pose l in (l', rs ++ new)) (newLearner m defaultCalibration, [])
+runLearnerWith m =
+    foldl
+        (\(l, rs) (time, pose) -> let (l', new) = learn (clockAt time) pose l in (l', rs ++ new))
+        (newLearner m defaultCalibration, [])
 
 -- | Degrees of turning and mm of movement between two poses.
 poseError :: Pose -> Pose -> (Double, Double)
@@ -223,8 +259,8 @@ isLost Tracked{} = False
 -- | The worst error of the poses tracked: degrees, mm.
 worstError :: [Row] -> (Double, Double)
 worstError rows = (maximum (0 : map fst errors), maximum (0 : map snd errors))
-  where
-    errors = [poseError truth p | (_, truth, Tracked{}, Just p) <- rows]
+    where
+        errors = [poseError truth p | (_, truth, Tracked{}, Just p) <- rows]
 
 seens :: [Row] -> [Seen]
 seens rows = [s | (_, _, Tracked{outSeen = s}, _) <- rows]
@@ -243,14 +279,20 @@ after t0 = filter (\(t, _, _, _) -> t >= t0)
 turnError :: [Row] -> ((Double, Double), (Double, Double))
 turnError rows = case [(truth, p) | (_, truth, Tracked{}, Just p) <- rows] of
     (truth0, p0) : rest ->
-        let errors = [(fst (poseError turned seen), norm (middle turned ^-^ middle seen)) | (truth, p) <- rest, let turned = moved truth0 truth; seen = moved p0 p]
+        let errors =
+                [ (fst (poseError turned seen), norm (middle turned ^-^ middle seen))
+                | (truth, p) <- rest
+                , let turned = moved truth0 truth; seen = moved p0 p
+                ]
             mean xs = sum xs / fromIntegral (max 1 (length xs))
-         in ((mean (map fst errors), mean (map snd errors)), (maximum (0 : map fst errors), maximum (0 : map snd errors)))
+         in ( (mean (map fst errors), mean (map snd errors))
+            , (maximum (0 : map fst errors), maximum (0 : map snd errors))
+            )
     [] -> ((0, 0), (0, 0))
-  where
-    -- The rigid movement from one pose to another.
-    moved (Pose r0 t0) (Pose r t) = let r' = r `mulMM` transpose r0 in Pose r' (t ^-^ mulMV r' t0)
-    middle pose = poseAt pose (V3 0 0 900)
+    where
+        -- The rigid movement from one pose to another.
+        moved (Pose r0 t0) (Pose r t) = let r' = r `mulMM` transpose r0 in Pose r' (t ^-^ mulMV r' t0)
+        middle pose = poseAt pose (V3 0 0 900)
 
 -- * Clips of other shapes and looks
 
@@ -272,13 +314,17 @@ scaleneTabs = Subject "a scalene clip, 70 130 95 on tabs" (tabbed 37.5 70 130 95
 -- | A clip as 'clipShape' makes one, with its top tab bent by the given
 -- degrees.
 tabbed :: Double -> Double -> Double -> Double -> Model
-tabbed bend lr lt rt = maybe (error "tabbed") (\m -> m{mTabs = (mTabs m){postBend = bend}}) (clipModel <$> clipShape lr lt rt)
+tabbed bend lr lt rt =
+    maybe (error "tabbed") (\m -> m{mTabs = (mTabs m){postBend = bend}}) (clipModel <$> clipShape lr lt rt)
 
 -- | Frames of a clip along a path of (time, true pose, how lit each
 -- reflector is), each reflector's centre moved by up to half the given
 -- pixels.
 clipFrames :: Clip -> Double -> [(Double, Pose, Lit)] -> [(Double, Pose, [Stripe])]
-clipFrames c amp path = [(t, pose, renderDiscs (jitter amp i (clipDiscs defaultIntrinsics c lit pose))) | (i, (t, pose, lit)) <- zip [0 :: Int ..] path]
+clipFrames c amp path =
+    [ (t, pose, renderDiscs (jitter amp i (clipDiscs defaultIntrinsics c lit pose)))
+    | (i, (t, pose, lit)) <- zip [0 :: Int ..] path
+    ]
 
 -- | Times of frames at so many a second, for so many seconds.
 framesAt :: Double -> Double -> [Double]

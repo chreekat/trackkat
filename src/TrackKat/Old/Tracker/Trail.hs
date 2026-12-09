@@ -1,16 +1,17 @@
 -- | The poses a frame can be followed from: the last tracked, and one
 -- left a moment ago for a pose found afresh; for how long they predict,
 -- and what a tracked frame carries on from them.
-module TrackKat.Old.Tracker.Trail (
-    Recent (..),
-    LeftBehind (..),
-    Trail (..),
-    noTrail,
-    predictionSeconds,
-    stillPredicting,
-    Carried (..),
-    carryOn,
-) where
+module TrackKat.Old.Tracker.Trail
+    ( Recent (..)
+    , LeftBehind (..)
+    , Trail (..)
+    , noTrail
+    , predictionSeconds
+    , stillPredicting
+    , Carried (..)
+    , carryOn
+    )
+where
 
 import TrackKat.Branch (Branch, foundAfresh)
 import TrackKat.Old.Tracker.Outcome (Way (..))
@@ -21,11 +22,11 @@ import TrackKat.World (Instant, Seconds, seconds, (.-.))
 data Recent = Recent
     { recentPose :: !Pose
     , recentTime :: !Instant
-    -- ^ when it was tracked
+      -- ^ when it was tracked
     , recentAllSeen :: !Instant
-    -- ^ when all three reflectors last showed
+      -- ^ when all three reflectors last showed
     , recentSince :: !Instant
-    -- ^ since when the clip has been tracked in every frame
+      -- ^ since when the clip has been tracked in every frame
     }
 
 -- | A pose that was left for one found afresh elsewhere, and what was
@@ -35,10 +36,10 @@ data LeftBehind = LeftBehind !Recent !Branch
 -- | The poses a frame can be followed from.
 data Trail = Trail
     { trailRecent :: !(Maybe Recent)
-    -- ^ the last pose tracked
+      -- ^ the last pose tracked
     , trailLeft :: !(Maybe LeftBehind)
-    -- ^ a pose left for one found afresh (see Note [Following or finding
-    -- afresh] in "TrackKat.Old.Tracker.Choose")
+      -- ^ a pose left for one found afresh (see Note [Following or finding
+      -- afresh] in "TrackKat.Old.Tracker.Choose")
     }
 
 -- | Nothing tracked yet.
@@ -55,20 +56,20 @@ predictionSeconds = seconds 0.5
 -- given time.
 stillPredicting :: Instant -> Trail -> Trail
 stillPredicting now (Trail recent left) = Trail (recent >>= kept id) (left >>= kept (\(LeftBehind r _) -> r))
-  where
-    kept pose a
-        | now .-. recentTime (pose a) <= predictionSeconds = Just a
-        | otherwise = Nothing
+    where
+        kept pose a
+            | now .-. recentTime (pose a) <= predictionSeconds = Just a
+            | otherwise = Nothing
 
 -- | What a tracked frame carries on of what goes by continuity.
 data Carried = Carried
     { carriedBelief :: Branch
-    -- ^ what is believed of its pose being the head's, before the frame
-    -- is weighed
+      -- ^ what is believed of its pose being the head's, before the frame
+      -- is weighed
     , carriedSince :: Instant
-    -- ^ since when the clip has been tracked in every frame
+      -- ^ since when the clip has been tracked in every frame
     , carriedLeft :: Maybe LeftBehind
-    -- ^ the pose left behind that may yet be resumed
+      -- ^ the pose left behind that may yet be resumed
     }
 
 -- | What a frame tracked in the given way, at the given time, carries on
@@ -85,8 +86,8 @@ carryOn way now belief (Trail following left) = case (way, left) of
     (FoundAfresh, _) -> Carried (foundAfresh belief) now leaving
     (Resumed, Just (LeftBehind was believed)) -> Carried believed (recentSince was) Nothing
     _ -> Carried belief (maybe now recentSince following) leaving
-  where
-    leaving = case (way, left, following) of
-        (Resumed, _, _) -> Nothing
-        (FoundAfresh, Nothing, Just r) -> Just (LeftBehind r belief)
-        _ -> left
+    where
+        leaving = case (way, left, following) of
+            (Resumed, _, _) -> Nothing
+            (FoundAfresh, Nothing, Just r) -> Just (LeftBehind r belief)
+            _ -> left

@@ -12,17 +12,34 @@ import Foreign.C.String (withCWString)
 import Foreign.C.Types (CInt (..))
 import Foreign.Ptr (Ptr, nullPtr)
 import Graphics.Win32.GDI.Types (HICON, HMENU, HWND, LPRECT)
-import Graphics.Win32.Menu (appendMenu, createPopupMenu, destroyMenu, mFT_SEPARATOR, mFT_STRING, mF_CHECKED, setMenuDefaultItem, tPM_RIGHTBUTTON)
-import Graphics.Win32.Message (WindowMessage, wM_APP, wM_COMMAND, wM_LBUTTONDBLCLK, wM_LBUTTONUP, wM_RBUTTONUP, wM_TIMER)
+import Graphics.Win32.Menu
+    ( appendMenu
+    , createPopupMenu
+    , destroyMenu
+    , mFT_SEPARATOR
+    , mFT_STRING
+    , mF_CHECKED
+    , setMenuDefaultItem
+    , tPM_RIGHTBUTTON
+    )
+import Graphics.Win32.Message
+    ( WindowMessage
+    , wM_APP
+    , wM_COMMAND
+    , wM_LBUTTONDBLCLK
+    , wM_LBUTTONUP
+    , wM_RBUTTONUP
+    , wM_TIMER
+    )
 import Graphics.Win32.Misc (getCursorPos)
-import Graphics.Win32.Window (
-    WindowClosure,
-    defWindowProc,
-    mkClassName,
-    registerClass,
-    setWindowClosure,
-    wS_OVERLAPPED,
- )
+import Graphics.Win32.Window
+    ( WindowClosure
+    , defWindowProc
+    , mkClassName
+    , registerClass
+    , setWindowClosure
+    , wS_OVERLAPPED
+    )
 import Graphics.Win32.Window.ForegroundWindow (setForegroundWindow)
 import Graphics.Win32.Window.PostMessage (postMessage)
 import System.IO.Unsafe (unsafePerformIO)
@@ -39,8 +56,10 @@ import TrackKat.UI.Tray
 -- Calls that may hand the thread's windows messages, and so the window
 -- procedure here, while they wait: safe.
 foreign import ccall safe "shellapi.h Shell_NotifyIconW" c_Shell_NotifyIcon :: DWORD -> Ptr () -> IO BOOL
+
 foreign import ccall safe "windows.h TrackPopupMenu"
     c_TrackPopupMenu :: HMENU -> UINT -> CInt -> CInt -> CInt -> HWND -> LPRECT -> IO BOOL
+
 foreign import ccall unsafe "windows.h GetSystemMetrics" c_GetSystemMetrics :: CInt -> IO CInt
 foreign import ccall unsafe "windows.h RegisterWindowMessageW" c_RegisterWindowMessage :: LPCTSTR -> IO WindowMessage
 
@@ -96,9 +115,9 @@ makeTray report choose open tick = do
                     void (setWindowClosure w (trayProc report choose open tick taskbarCreated shown))
                     atomicWriteIORef trayWindow (Just w)
                     pure (Right w)
-  where
-    -- As cbits/gui.c's hts_gui_quit_running and hts_gui_show_running find it.
-    className = mkClassName "trackkat"
+    where
+        -- As cbits/gui.c's hts_gui_quit_running and hts_gui_show_running find it.
+        className = mkClassName "trackkat"
 
 -- | Show the icon, and keep it and the window up to date, as often as the
 -- window's live view moves.
@@ -119,8 +138,16 @@ openSettings path = do
     atomicWriteIORef settingsFile (Just path)
     readIORef trayWindow >>= mapM_ (\w -> postMessage (Just w) wmAppOpenSettings 0 0)
 
-trayProc :: (String -> IO ()) -> (TrayChoice -> IO ()) -> (FilePath -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
-trayProc report choose open tick taskbarCreated shown = guarded report "The tray icon" (respond choose open tick taskbarCreated shown)
+trayProc
+    :: (String -> IO ())
+    -> (TrayChoice -> IO ())
+    -> (FilePath -> IO ())
+    -> IO ()
+    -> WindowMessage
+    -> IORef Showing
+    -> WindowClosure
+trayProc report choose open tick taskbarCreated shown =
+    guarded report "The tray icon" (respond choose open tick taskbarCreated shown)
 
 respond :: (TrayChoice -> IO ()) -> (FilePath -> IO ()) -> IO () -> WindowMessage -> IORef Showing -> WindowClosure
 respond choose open tick taskbarCreated shown w msg wp lp
@@ -144,41 +171,45 @@ respond choose open tick taskbarCreated shown w msg wp lp
         when (item >= 0 && item <= fromEnum (maxBound :: TrayChoice)) (choose (toEnum item))
         pure 0
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    update = do
-        kept <- readIORef removal
-        when (kept == IconKept) $ do
+    where
+        update = do
+            kept <- readIORef removal
+            when (kept == IconKept) $ do
+                s <- snapshot
+                was <- readIORef shown
+                let now = ShownAs (trayLook s) (trayTip s)
+                unless (now == was) $ do
+                    icon <- trayIcon (trayLook s)
+                    -- Modified if it is there; added if not, or no longer.
+                    ok <- if was == NotShown then pure False else notify nimModify icon (trayTip s)
+                    added <-
+                        if ok
+                            then pure True
+                            else do
+                                new <- notify nimAdd icon (trayTip s)
+                                -- Taken back if 'stopTray' removed it as it was added.
+                                stopped <- readIORef removal
+                                when (new && stopped == IconRemoved) $ void (notify nimDelete icon "")
+                                pure new
+                    writeIORef shown (if added then now else NotShown)
+        menu = do
             s <- snapshot
-            was <- readIORef shown
-            let now = ShownAs (trayLook s) (trayTip s)
-            unless (now == was) $ do
-                icon <- trayIcon (trayLook s)
-                -- Modified if it is there; added if not, or no longer.
-                ok <- if was == NotShown then pure False else notify nimModify icon (trayTip s)
-                added <-
-                    if ok
-                        then pure True
-                        else do
-                            new <- notify nimAdd icon (trayTip s)
-                            -- Taken back if 'stopTray' removed it as it was added.
-                            stopped <- readIORef removal
-                            when (new && stopped == IconRemoved) $ void (notify nimDelete icon "")
-                            pure new
-                writeIORef shown (if added then now else NotShown)
-    menu = do
-        s <- snapshot
-        bracket createPopupMenu destroyMenu $ \m -> do
-            forM_ (trayMenu s) $ \case
-                MenuItem choice name ticked ->
-                    appendMenu m (mFT_STRING .|. (case ticked of Ticked -> mF_CHECKED; Unticked -> 0)) (itemId choice) (Just name)
-                MenuSeparator -> appendMenu m mFT_SEPARATOR 0 Nothing
-            setMenuDefaultItem m (itemId OpenChoice) False
-            (x, y) <- getCursorPos
-            -- Without these, the menu doesn't close when clicking elsewhere.
-            void (setForegroundWindow w)
-            void (c_TrackPopupMenu m tPM_RIGHTBUTTON (fromIntegral x) (fromIntegral y) 0 w nullPtr)
-            postMessage (Just w) 0 0 0
-    notify message icon tip = notifyIcon message w icon tip
+            bracket createPopupMenu destroyMenu $ \m -> do
+                forM_ (trayMenu s) $ \case
+                    MenuItem choice name ticked ->
+                        appendMenu
+                            m
+                            (mFT_STRING .|. (case ticked of Ticked -> mF_CHECKED; Unticked -> 0))
+                            (itemId choice)
+                            (Just name)
+                    MenuSeparator -> appendMenu m mFT_SEPARATOR 0 Nothing
+                setMenuDefaultItem m (itemId OpenChoice) False
+                (x, y) <- getCursorPos
+                -- Without these, the menu doesn't close when clicking elsewhere.
+                void (setForegroundWindow w)
+                void (c_TrackPopupMenu m tPM_RIGHTBUTTON (fromIntegral x) (fromIntegral y) 0 w nullPtr)
+                postMessage (Just w) 0 0 0
+        notify message icon tip = notifyIcon message w icon tip
 
 -- | The menu's items' IDs, from this on in the order of 'TrayChoice'.
 firstItem :: Int

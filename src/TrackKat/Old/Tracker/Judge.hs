@@ -7,36 +7,37 @@
 -- had. What they promise is tested one by one: a gate that lets something
 -- through lets through anything nearer, slower or bigger, and a score
 -- falls the further off its figure is.
-module TrackKat.Old.Tracker.Judge (
-    -- * What is judged
-    Reach (..),
-    Moved (..),
-    Found (..),
-    metres,
+module TrackKat.Old.Tracker.Judge
+    ( -- * What is judged
+      Reach (..)
+    , Moved (..)
+    , Found (..)
+    , metres
 
-    -- * Gates
-    canBeThere,
-    jumpable,
-    followable,
-    bigEnough,
-    clipLike,
+      -- * Gates
+    , canBeThere
+    , jumpable
+    , followable
+    , bigEnough
+    , clipLike
 
-    -- * Scores
-    misfit,
-    continuing,
-    anywhere,
-    afreshCost,
-    usualSize,
-    blobsSay,
+      -- * Scores
+    , misfit
+    , continuing
+    , anywhere
+    , afreshCost
+    , usualSize
+    , blobsSay
 
-    -- * Limits
-    maxTurn,
-    maxMove,
-    nearest,
-    farthest,
-    maxFit,
-    smallestShare,
-) where
+      -- * Limits
+    , maxTurn
+    , maxMove
+    , nearest
+    , farthest
+    , maxFit
+    , smallestShare
+    )
+where
 
 import Data.Foldable (toList)
 
@@ -46,25 +47,37 @@ import TrackKat.Old.Match
 import TrackKat.Old.World (headMoveRate, headTurnRate)
 import TrackKat.Pose
 import TrackKat.Term
-import TrackKat.World (Seconds, World (..), during, inDegrees, inMillimetres, inPerSecond, inPixels, inSeconds, seconds, times, world)
+import TrackKat.World
+    ( Seconds
+    , World (..)
+    , during
+    , inDegrees
+    , inMillimetres
+    , inPerSecond
+    , inPixels
+    , inSeconds
+    , seconds
+    , times
+    , world
+    )
 
 -- | What says where a head can be.
 data Reach = Reach
     { reachPivot :: V3
-    -- ^ the point of the clip's axes the head turns about
+      -- ^ the point of the clip's axes the head turns about
     , reachCentre :: Maybe Pose
-    -- ^ the clip's pose at the last recenter
+      -- ^ the clip's pose at the last recenter
     }
 
 -- | A pose following another.
 data Moved = Moved
     { movedPose :: Pose
     , movedFit :: Double
-    -- ^ RMS reprojection error, pixels
+      -- ^ RMS reprojection error, pixels
     , movedTurn :: Double
-    -- ^ degrees turned from the other
+      -- ^ degrees turned from the other
     , movedMove :: Double
-    -- ^ mm its pivot moved from the other's
+      -- ^ mm its pivot moved from the other's
     }
 
 -- | Three blobs taken for the clip by their layout: the pose, and the
@@ -108,9 +121,11 @@ sinceSeen dt = max dt (seconds (1 / inPerSecond (frameRate world)))
 -- less than nothing: after long enough, a pose says no more than that the
 -- head is somewhere.
 afreshCost :: Seconds -> Double
-afreshCost dt = 3 * log (max 1 (inDegrees (headTurnSpread world) / turnSpread dt)) + log (max 1 (box / (moveSpread dt * sqrt (2 * pi)) ^ (3 :: Int)))
-  where
-    box = (2 * maxReachMove) ^ (2 :: Int) * (farthest - nearest)
+afreshCost dt =
+    3 * log (max 1 (inDegrees (headTurnSpread world) / turnSpread dt))
+        + log (max 1 (box / (moveSpread dt * sqrt (2 * pi)) ^ (3 :: Int)))
+    where
+        box = (2 * maxReachMove) ^ (2 :: Int) * (farthest - nearest)
 
 -- | The farthest a head turns (degrees) and moves (mm, at its pivot) from
 -- where it was recentered: three of the world's 'headTurnSpread', and its
@@ -152,15 +167,19 @@ canBeThere (Reach pivot centre) =
         (nearest, farthest)
         (norm . poseT)
         <> maybe mempty reach centre
-  where
-    reach ref =
-        atMost (Name "turned" "turned further from where you recentered than a head turns") "degrees" maxReachTurn (\pose -> fst (poseChange pivot ref pose))
-            <> atMost (Name "aside" "too far to the side of where you recentered") "mm" maxReachMove (aside ref)
-    aside ref pose =
-        let fromCamera = normalize (poseAt ref pivot)
-            moved = poseAt pose pivot ^-^ poseAt ref pivot
-            back = dot moved fromCamera
-         in norm (moved ^-^ back *^ fromCamera)
+    where
+        reach ref =
+            atMost
+                (Name "turned" "turned further from where you recentered than a head turns")
+                "degrees"
+                maxReachTurn
+                (\pose -> fst (poseChange pivot ref pose))
+                <> atMost (Name "aside" "too far to the side of where you recentered") "mm" maxReachMove (aside ref)
+        aside ref pose =
+            let fromCamera = normalize (poseAt ref pivot)
+                moved = poseAt pose pivot ^-^ poseAt ref pivot
+                back = dot moved fromCamera
+             in norm (moved ^-^ back *^ fromCamera)
 
 -- | A pose isn't an impossible jump from the last, so long before.
 jumpable :: Seconds -> Term Moved
@@ -191,7 +210,16 @@ bigEnough :: Three Size -> Term Found
 bigEnough sizes =
     gate
         (Name "size" "the lights in view are much smaller than the clip's reflectors have been")
-        (\(Found pose three) -> and (liftA2 (\size b -> fromIntegral (blobPoints b) * smallestShare * metres pose ^ (2 :: Int) >= sizeUsual size) sizes three))
+        ( \(Found pose three) ->
+            and
+                ( liftA2
+                    ( \size b ->
+                        fromIntegral (blobPoints b) * smallestShare * metres pose ^ (2 :: Int) >= sizeUsual size
+                    )
+                    sizes
+                    three
+                )
+        )
         ( \(Found pose three) ->
             let least size = sizeUsual size / (smallestShare * metres pose ^ (2 :: Int))
                 Three l r top = liftA2 (\size b -> (fromIntegral (blobPoints b), least size)) sizes three
@@ -208,14 +236,27 @@ clipLike reach sizes = about (\(Found pose _) -> pose) (canBeThere reach) <> big
 -- | How likely the reflectors are seen so far from where a pose puts
 -- them: each a centre out by the fit, under the world's 'centroidNoise'.
 misfit :: Term Moved
-misfit = gaussian (Name "misfit" "the lights in view don't quite fit the clip's shape") "px" (inPixels (centroidNoise world) / sqrt 3) movedFit
+misfit =
+    gaussian
+        (Name "misfit" "the lights in view don't quite fit the clip's shape")
+        "px"
+        (inPixels (centroidNoise world) / sqrt 3)
+        movedFit
 
 -- | How likely a head turned and moved as far as a pose is from the
 -- last, so long before.
 continuing :: Seconds -> Term Moved
 continuing dt =
-    gaussian (Name "turning" "the head would have turned faster than heads mostly turn") "degrees" (turnSpread dt) movedTurn
-        <> gaussian (Name "moving" "the head would have moved faster than heads mostly move") "mm" (moveSpread dt) movedMove
+    gaussian
+        (Name "turning" "the head would have turned faster than heads mostly turn")
+        "degrees"
+        (turnSpread dt)
+        movedTurn
+        <> gaussian
+            (Name "moving" "the head would have moved faster than heads mostly move")
+            "mm"
+            (moveSpread dt)
+            movedMove
 
 -- | How likely a head is at a pose with nothing known of where it was,
 -- beside how likely one followed for so long is where it was: anywhere it
@@ -223,7 +264,16 @@ continuing dt =
 anywhere :: Reach -> Seconds -> Term Moved
 anywhere (Reach pivot centre) dt =
     cost (Name "afresh" "nothing says where the clip would be") (const (afreshCost dt))
-        <> maybe mempty (\ref -> gaussian (Name "reach" "turned further than heads mostly turn") "degrees" (inDegrees (headTurnSpread world)) (\moved -> fst (poseChange pivot ref (movedPose moved)))) centre
+        <> maybe
+            mempty
+            ( \ref ->
+                gaussian
+                    (Name "reach" "turned further than heads mostly turn")
+                    "degrees"
+                    (inDegrees (headTurnSpread world))
+                    (\moved -> fst (poseChange pivot ref (movedPose moved)))
+            )
+            centre
 
 -- | How likely each blob that is a reflector's own is the size its
 -- reflector has been lately, of the sizes given, at the pose's distance,
@@ -233,7 +283,11 @@ anywhere (Reach pivot centre) dt =
 usualSize :: Three Size -> Term (Pose, Three (Maybe Sight))
 usualSize sizes =
     likelihood (Name "usual size" "the lights in view aren't the size the clip's reflectors have been") $ \(pose, sights) ->
-        sum [nats (sizeScore (sizeUsual size / metres pose ^ (2 :: Int)) (sightPixels sight)) | (size, Just sight) <- toList ((,) <$> sizes <*> sights), sightKind sight /= Merged]
+        sum
+            [ nats (sizeScore (sizeUsual size / metres pose ^ (2 :: Int)) (sightPixels sight))
+            | (size, Just sight) <- toList ((,) <$> sizes <*> sights)
+            , sightKind sight /= Merged
+            ]
 
 -- | What the blobs taken for the reflectors at a pose say of it: how
 -- likely they are the sizes the reflectors have been ('usualSize'), and

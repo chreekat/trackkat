@@ -1,19 +1,20 @@
 -- | Still lights as the tracker keeps them (see "TrackKat.Lights"): which
 -- of them a frame's blobs are masked by, and what each frame teaches of
 -- them, the clip made out in it or not.
-module TrackKat.Old.Tracker.Still (
-    Still (..),
-    maskFor,
+module TrackKat.Old.Tracker.Still
+    ( Still (..)
+    , maskFor
 
-    -- * Learning from a frame
-    Standing (..),
-    confirmSeconds,
-    standing,
-    clipView,
-    learnSeen,
-    learnUnseen,
-    inNewLight,
-) where
+      -- * Learning from a frame
+    , Standing (..)
+    , confirmSeconds
+    , standing
+    , clipView
+    , learnSeen
+    , learnUnseen
+    , inNewLight
+    )
+where
 
 import Data.Foldable (toList)
 
@@ -63,13 +64,13 @@ clipView :: Intrinsics -> Model -> Standing -> Pose -> Three (Maybe Sight) -> Ma
 clipView k m confirmed pose sights usual = case confirmed of
     Confirmed -> View (toList sights) discs usual
     Unconfirmed -> View (toList sights) [] Nothing
-  where
-    -- Where each reflector is, or would be, in the image, out to a margin
-    -- that takes in the pieces of the biggest seen, such as a reflector
-    -- broken in two.
-    discs =
-        let biggestSeen = maximum (0 : [sightPixels s | Just s <- toList sights])
-         in [(seenAt k m pose which, 15 + 2 * sqrt (biggestSeen / pi)) | which <- toList reflectors]
+    where
+        -- Where each reflector is, or would be, in the image, out to a margin
+        -- that takes in the pieces of the biggest seen, such as a reflector
+        -- broken in two.
+        discs =
+            let biggestSeen = maximum (0 : [sightPixels s | Just s <- toList sights])
+             in [(seenAt k m pose which, 15 + 2 * sqrt (biggestSeen / pi)) | which <- toList reflectors]
 
 -- | Learn still lights from a frame's blobs, seen at the given time,
 -- given what it showed of the clip: the lights learnt, and the events
@@ -78,10 +79,10 @@ learnSeen :: Instant -> View -> [Blob] -> Still -> (Lights, [Event])
 learnSeen now view blobs (Still masking lights) = case masking of
     NoMasking -> (lights, [])
     MaskLights -> map toEvent <$> learnLights now view blobs lights
-  where
-    toEvent (Lights.Learnt p why) = LightIgnored p why
-    toEvent (Lights.Forgotten p) = LightForgotten p
-    toEvent (Lights.Moved p how) = LightMoved p how
+    where
+        toEvent (Lights.Learnt p why) = LightIgnored p why
+        toEvent (Lights.Forgotten p) = LightForgotten p
+        toEvent (Lights.Moved p how) = LightMoved p how
 
 -- | Learn still lights from a frame where the clip wasn't made out, as
 -- 'learnSeen' does. Lights just learnt that the clip would be found in
@@ -90,14 +91,14 @@ learnSeen now view blobs (Still masking lights) = case masking of
 -- given what would be masked.
 learnUnseen :: Instant -> [Blob] -> (Mask -> [(Double, Double)]) -> Still -> (Lights, [Event])
 learnUnseen now blobs clipIn still = (lights, [e | e <- learntNews, not (isUnlearnt e)])
-  where
-    (learntLights, learntNews) = learnSeen now unseen blobs still
-    newly = [p | LightIgnored p _ <- learntNews]
-    (lights, unlearnt)
-        | null newly = (learntLights, [])
-        | otherwise = unlearn newly (clipIn (activeMask [] learntLights)) learntLights
-    isUnlearnt (LightIgnored p _) = p `elem` unlearnt
-    isUnlearnt _ = False
+    where
+        (learntLights, learntNews) = learnSeen now unseen blobs still
+        newly = [p | LightIgnored p _ <- learntNews]
+        (lights, unlearnt)
+            | null newly = (learntLights, [])
+            | otherwise = unlearn newly (clipIn (activeMask [] learntLights)) learntLights
+        isUnlearnt (LightIgnored p _) = p `elem` unlearnt
+        isUnlearnt _ = False
 
 -- | Whether any of the given places is in a light that the events say
 -- was just learnt, of the lights given: what was taken for the clip

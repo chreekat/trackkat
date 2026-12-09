@@ -1,16 +1,17 @@
 -- | Pictures of parts of trackkat's window, as shapes in the order they are
 -- drawn, each over those before it: what "TrackKat.Gui.Paint" draws.
-module TrackKat.UI.Draw (
-    Colour (..),
-    Point,
-    Rect,
-    Stroke (..),
-    Align (..),
-    Font (..),
-    Shape (..),
-    scaledAt,
-    lround,
-) where
+module TrackKat.UI.Draw
+    ( Colour (..)
+    , Point
+    , Rect
+    , Stroke (..)
+    , Align (..)
+    , Font (..)
+    , Shape (..)
+    , scaledAt
+    , lround
+    )
+where
 
 -- | Red, green and blue, each 0 to 255.
 data Colour = RGB !Int !Int !Int

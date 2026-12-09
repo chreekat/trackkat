@@ -437,47 +437,53 @@ events = map snd . timeline
 -- says its settings.
 timeline :: [Move] -> [(Word64, Event)]
 timeline = snd . mapAccumL event (0 :: Int, 0 :: Int, 0 :: Int)
-  where
-    event (frames, waits, recenters) move = case move of
-        Seek -> (same, (ns, CameraSought))
-        Connect -> (same, (ns, CameraConnected recenters))
-        Stop why -> (same, (ns, CameraStopped why))
-        See y p -> (next, (ns, FrameArrived now (clipAt (Pose (rotYXZ y p 0) (V3 0 0 700)))))
-        Dark -> (next, (ns, FrameArrived now []))
-        Glint -> (next, (ns, FrameArrived now (squareStripes (300, 200))))
-        Look edges game ->
-            let recenters' = recenters + (if game == GameAsked then 1 else 0)
-             in ((frames, waits, recenters'), (ns, ControlsPolled now [KeyEdge now way key | (way, key) <- edges] recenters'))
-        Wait -> ((frames, waits + 1, recenters), (at frames (waits + 1), ControlsPolled (trackerTime (at frames (waits + 1))) [] recenters))
-        Ask ToRecenter -> (same, (ns, RecenterAsked))
-        Ask ToPause -> (same, (ns, PauseAsked))
-        Ask ToTrim -> (same, (ns, TrimAsked))
-        Ask ToAim -> (same, (ns, AimAsked))
-        Ask ToCalibrate -> (same, (ns, CalibrateAsked))
-        Ask ToClear -> (same, (ns, ClearCalibrationAsked))
-        Ask ToMark -> (same, (ns, MarkAsked))
-        Save config -> (same, (ns, SettingsSaved (renderConfig config) config))
-        Corrupt -> (same, (ns, PacketCorrupt "too short"))
-      where
-        same = (frames, waits, recenters)
-        next = (frames + 1, waits, recenters)
-        ns = at frames waits
-        now = trackerTime ns
-    -- A wait is a third longer than a key is down before it is held.
-    at frames waits = fromIntegral frames * 8333333 + fromIntegral waits * round (4 / 3 * inSeconds holdAfter * 1e9)
-    clipAt pose = concatMap (squareStripes . project defaultIntrinsics pose) [mLeft model, mRight model, mTop model]
-    model = clipModel (clip defaultConfig)
+    where
+        event (frames, waits, recenters) move = case move of
+            Seek -> (same, (ns, CameraSought))
+            Connect -> (same, (ns, CameraConnected recenters))
+            Stop why -> (same, (ns, CameraStopped why))
+            See y p -> (next, (ns, FrameArrived now (clipAt (Pose (rotYXZ y p 0) (V3 0 0 700)))))
+            Dark -> (next, (ns, FrameArrived now []))
+            Glint -> (next, (ns, FrameArrived now (squareStripes (300, 200))))
+            Look edges game ->
+                let recenters' = recenters + (if game == GameAsked then 1 else 0)
+                 in ( (frames, waits, recenters')
+                    , (ns, ControlsPolled now [KeyEdge now way key | (way, key) <- edges] recenters')
+                    )
+            Wait ->
+                ( (frames, waits + 1, recenters)
+                , (at frames (waits + 1), ControlsPolled (trackerTime (at frames (waits + 1))) [] recenters)
+                )
+            Ask ToRecenter -> (same, (ns, RecenterAsked))
+            Ask ToPause -> (same, (ns, PauseAsked))
+            Ask ToTrim -> (same, (ns, TrimAsked))
+            Ask ToAim -> (same, (ns, AimAsked))
+            Ask ToCalibrate -> (same, (ns, CalibrateAsked))
+            Ask ToClear -> (same, (ns, ClearCalibrationAsked))
+            Ask ToMark -> (same, (ns, MarkAsked))
+            Save config -> (same, (ns, SettingsSaved (renderConfig config) config))
+            Corrupt -> (same, (ns, PacketCorrupt "too short"))
+            where
+                same = (frames, waits, recenters)
+                next = (frames + 1, waits, recenters)
+                ns = at frames waits
+                now = trackerTime ns
+        -- A wait is a third longer than a key is down before it is held.
+        at frames waits = fromIntegral frames * 8333333 + fromIntegral waits * round (4 / 3 * inSeconds holdAfter * 1e9)
+        clipAt pose = concatMap (squareStripes . project defaultIntrinsics pose) [mLeft model, mRight model, mTop model]
+        model = clipModel (clip defaultConfig)
 
 -- | A session from its start through moves: before and after each event,
 -- and what the event asked for. A look at the controls is told as what it
 -- asked for, one after another, from the session that has looked.
 trace :: [Move] -> [(Session, Event, Session, [Effect])]
 trace moves = concat (snd (mapAccumL through start (events moves)))
-  where
-    through s event = case event of
-        ControlsPolled now edges recenters -> let (looked, asks) = controlsLooked now edges recenters s in mapAccumL one looked asks
-        _ -> (: []) <$> one s event
-    one s event = let (s', effects) = step event s in (s', (s, event, s', effects))
+    where
+        through s event = case event of
+            ControlsPolled now edges recenters ->
+                let (looked, asks) = controlsLooked now edges recenters s in mapAccumL one looked asks
+            _ -> (: []) <$> one s event
+        one s event = let (s', effects) = step event s in (s', (s, event, s', effects))
 
 start :: Session
 start = newSession defaultConfig defaultCalibration
@@ -532,12 +538,15 @@ instance Arbitrary Move where
             , (1, elements [Seek, Connect, Stop "The camera stopped.", Corrupt])
             ]
     shrink = shrinkTo Dark simpler
-      where
-        simpler move = case move of
-            See y p -> [See 0 0 | (y, p) /= (0, 0)]
-            Look edges game -> [Look [] NoGameAsked] ++ [Look edges' game | edges' <- shrinkList (const []) edges] ++ [Look edges NoGameAsked | game == GameAsked]
-            Save config -> Save <$> shrinkConfig config
-            _ -> []
+        where
+            simpler move = case move of
+                See y p -> [See 0 0 | (y, p) /= (0, 0)]
+                Look edges game ->
+                    [Look [] NoGameAsked]
+                        ++ [Look edges' game | edges' <- shrinkList (const []) edges]
+                        ++ [Look edges NoGameAsked | game == GameAsked]
+                Save config -> Save <$> shrinkConfig config
+                _ -> []
 
 -- | The keys and buttons the moves press: those the default settings bind,
 -- another key, and a joystick's button.
@@ -569,10 +578,19 @@ instance Arbitrary OnBench where
         trim <- bindings
         aiming <- bindings
         marking <- bindings
-        pure (OnBench defaultConfig{recenterBindings = recenter, pauseBindings = pause, trimBindings = trim, aimBindings = aiming, markBindings = marking})
+        pure
+            ( OnBench
+                defaultConfig
+                    { recenterBindings = recenter
+                    , pauseBindings = pause
+                    , trimBindings = trim
+                    , aimBindings = aiming
+                    , markBindings = marking
+                    }
+            )
     shrink (OnBench config) = [OnBench simpler | simpler <- shrinkHotkeys config, benched simpler]
-      where
-        benched c = all ((`elem` bench) . boundKey) (concatMap (hotkeyBindings c) [minBound .. maxBound])
+        where
+            benched c = all ((`elem` bench) . boundKey) (concatMap (hotkeyBindings c) [minBound .. maxBound])
 
 -- | A move that recenters: asked for in the window, or by a game.
 newtype Recentering = Recentering Move

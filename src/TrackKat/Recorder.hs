@@ -4,38 +4,39 @@
 -- holding tracking up.
 --
 -- See Note [Recording never holds up tracking].
-module TrackKat.Recorder (
-    -- * Recorders
-    Recorder,
-    record,
-    finish,
-    soFar,
-    Ending (..),
-    notRecording,
-    withRecorder,
-    describeRecording,
-    describeUnrecorded,
-    describeStopped,
-    describeRecorded,
+module TrackKat.Recorder
+    ( -- * Recorders
+      Recorder
+    , record
+    , finish
+    , soFar
+    , Ending (..)
+    , notRecording
+    , withRecorder
+    , describeRecording
+    , describeUnrecorded
+    , describeStopped
+    , describeRecorded
 
-    -- * Where entries go
-    Sink (..),
-    withRecorderTo,
-    backlog,
+      -- * Where entries go
+    , Sink (..)
+    , withRecorderTo
+    , backlog
 
-    -- * Recording tirprobe
-    trackLive,
+      -- * Recording tirprobe
+    , trackLive
 
-    -- * Recording a session
-    SessionRecorder,
-    sessionRecorder,
-    newSessionRecorder,
-    recordStep,
-    describeMark,
+      -- * Recording a session
+    , SessionRecorder
+    , sessionRecorder
+    , newSessionRecorder
+    , recordStep
+    , describeMark
 
-    -- * Files
-    recordingName,
-) where
+      -- * Files
+    , recordingName
+    )
+where
 
 import Control.Concurrent.Async (wait, withAsync)
 import Control.Concurrent.Chan (newChan, readChan, writeChan)
@@ -71,12 +72,12 @@ import TrackKat.Trackers (Event, Outcome)
 -- | Something to give each entry to, to record it, or not.
 data Recorder = Recorder
     { record :: Entry -> IO ()
-    -- ^ Hand an entry over to be written; this doesn't wait for the file.
+      -- ^ Hand an entry over to be written; this doesn't wait for the file.
     , finish :: IO Ending
-    -- ^ Write what was handed over and close the recording, waiting for
-    -- the file; once finished, it stays as it ended.
+      -- ^ Write what was handed over and close the recording, waiting for
+      -- the file; once finished, it stays as it ended.
     , soFar :: IO Ending
-    -- ^ How the recording stands.
+      -- ^ How the recording stands.
     }
 
 -- | How a recording stands, or ended: with all it was given, or short of
@@ -92,9 +93,9 @@ notRecording = Recorder (const (pure ())) (pure Whole) (pure Whole)
 data Sink = Sink
     { sinkWrite :: Builder -> IO ()
     , sinkFlush :: IO ()
-    -- ^ see that what was written is where it is going
+      -- ^ see that what was written is where it is going
     , sinkClose :: IO ()
-    -- ^ that, and let go of it
+      -- ^ that, and let go of it
     }
 
 -- | How many entries may wait to be written: about twenty seconds of
@@ -119,7 +120,10 @@ withRecorder path start stopped act = mask $ \restore ->
     try (openBinaryFile path WriteMode) >>= \case
         Left e -> restore (act (Left (displayException (e :: IOException))))
         Right h ->
-            restore (hSetBuffering h (BlockBuffering (Just 65536)) >> withRecorderTo (Sink (hPutBuilder h) (hFlush h) (hClose h)) start stopped (act . Right))
+            restore
+                ( hSetBuffering h (BlockBuffering (Just 65536))
+                    >> withRecorderTo (Sink (hPutBuilder h) (hFlush h) (hClose h)) start stopped (act . Right)
+                )
                 `finally` (hClose h `catch` \e -> const (pure ()) (e :: IOException))
 
 -- | Record to a sink, as 'withRecorder' does to a file.
@@ -163,7 +167,13 @@ withRecorderTo sink start stopped act = do
             case verdict of
                 Take -> writeChan entries (Just e)
                 Overrun -> do
-                    mapM_ (\at -> writeChan entries (Just (NoteEntry at "the recording stops here: the disk couldn't keep up"))) (entryTime e)
+                    mapM_
+                        ( \at ->
+                            writeChan
+                                entries
+                                (Just (NoteEntry at "the recording stops here: the disk couldn't keep up"))
+                        )
+                        (entryTime e)
                     stopped "the disk can't keep up"
                 Drop -> pure ()
     withAsync writer $ \w -> do
@@ -180,9 +190,9 @@ withRecorderTo sink start stopped act = do
                     Taking _ -> pure Whole
                     Over ending -> pure ending
         act (Recorder hand finishing standing) `finally` finishing
-  where
-    isMark (InputEntry _ (Mark _)) = True
-    isMark _ = False
+    where
+        isMark (InputEntry _ (Mark _)) = True
+        isMark _ = False
 
 -- | When an entry happened, if it says.
 entryTime :: Entry -> Maybe Word64
@@ -253,6 +263,16 @@ describeMark recording n = case recording of
 -- that any file system takes.
 recordingName :: (Integer, Int, Int) -> (Int, Int, Int) -> FilePath
 recordingName (year, month, day) (hours, minutes, secs) =
-    "recording-" ++ renderNatural year ++ "-" ++ two month ++ "-" ++ two day ++ "-" ++ two hours ++ two minutes ++ two secs ++ ".txt"
-  where
-    two n = let digits = renderNatural (toInteger (max 0 n)) in replicate (2 - length digits) '0' ++ digits
+    "recording-"
+        ++ renderNatural year
+        ++ "-"
+        ++ two month
+        ++ "-"
+        ++ two day
+        ++ "-"
+        ++ two hours
+        ++ two minutes
+        ++ two secs
+        ++ ".txt"
+    where
+        two n = let digits = renderNatural (toInteger (max 0 n)) in replicate (2 - length digits) '0' ++ digits

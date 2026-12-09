@@ -25,7 +25,20 @@ import TrackKat.Gui.Kit (Kit, scaled)
 import TrackKat.Gui.Paint
 import TrackKat.Gui.Shown (snapshot)
 import TrackKat.Gui.Tips (makeTips, tip)
-import TrackKat.Gui.Win32 (bsOwnerDraw, drawItemDC, drawItemRect, drawItemState, drawItemWindow, dtLeft, odsFocus, odsNoFocusRect, odsSelected, ssEtchedFrame, ssOwnerDraw, wmCtlColorStatic)
+import TrackKat.Gui.Win32
+    ( bsOwnerDraw
+    , drawItemDC
+    , drawItemRect
+    , drawItemState
+    , drawItemWindow
+    , dtLeft
+    , odsFocus
+    , odsNoFocusRect
+    , odsSelected
+    , ssEtchedFrame
+    , ssOwnerDraw
+    , wmCtlColorStatic
+    )
 import TrackKat.UI.Cover
 import TrackKat.UI.Draw (Shape (..))
 
@@ -41,7 +54,15 @@ makeCalibration kit report calibrate clear window = do
     cover <- newIORef closedCover
     shown <- newIORef ""
     -- Between the response and the log's line, at 96 dpi.
-    makeGroup kit report "The calibration" "trackkat_calibration" ButtonFace window (10, 746, 700, 58) (calibrationProc kit calibrate clear cover shown)
+    makeGroup
+        kit
+        report
+        "The calibration"
+        "trackkat_calibration"
+        ButtonFace
+        window
+        (10, 746, 700, 58)
+        (calibrationProc kit calibrate clear cover shown)
 
 calibrationProc :: Kit -> IO () -> IO () -> IORef Cover -> IORef String -> WindowClosure
 calibrationProc kit calibrate clear cover shown w msg wp lp
@@ -85,11 +106,11 @@ calibrationProc kit calibrate clear cover shown w msg wp lp
             then pointerParam <$> labelColours (RGB 95 95 95) (wordPtrToPtr (fromIntegral wp))
             else defWindowProc (Just w) msg wp lp
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    set next = do
-        before <- readIORef cover
-        writeIORef cover next
-        when (isLifted before /= isLifted next) (place kit w next)
+    where
+        set next = do
+            before <- readIORef cover
+            writeIORef cover next
+            when (isLifted before /= isLifted next) (place kit w next)
 
 -- | The time, in milliseconds.
 now :: IO Word64
@@ -116,7 +137,8 @@ build kit w = do
     tip tips text calibrationTip
     coverButton <- make "BUTTON" "" (wS_TABSTOP .|. bsOwnerDraw) (460, 6, 230, 38) coverId UiFont
     tip tips coverButton "Covers Calibrate now and Clear calibration against mistakes; click to lift"
-    calibrateButton <- make "BUTTON" "Calibrate now" (wS_TABSTOP .|. bS_PUSHBUTTON) (468, 22, 104, 26) calibrateId UiFont
+    calibrateButton <-
+        make "BUTTON" "Calibrate now" (wS_TABSTOP .|. bS_PUSHBUTTON) (468, 22, 104, 26) calibrateId UiFont
     tip tips calibrateButton "Click, then turn your head left and right for five seconds, to learn level"
     clearButton <- make "BUTTON" "Clear calibration" (wS_TABSTOP .|. bS_PUSHBUTTON) (576, 22, 106, 26) clearId UiFont
     tip tips clearButton "Forget what trackkat has learned; it learns again as you turn your head"
@@ -135,10 +157,12 @@ place kit w c = do
     let s = scaled kit
     moveWindow coverButton (s 460, s (if lifted then 0 else 6), s 230, s (if lifted then 16 else 38))
     mapM_ (\c' -> showWindow c' (fromIntegral (if lifted then sW_SHOWNA else sW_HIDE))) (frame : buttons)
-    setText coverButton (if lifted then "Close the cover" else "Lift the cover over Calibrate now and Clear calibration")
+    setText
+        coverButton
+        (if lifted then "Close the cover" else "Lift the cover over Calibrate now and Clear calibration")
     when (not lifted && focus `elem` buttons) (setFocus coverButton)
-  where
-    lifted = isLifted c
+    where
+        lifted = isLifted c
 
 -- | Whether the mouse is within a margin of some of a window's controls,
 -- over the window shown.
@@ -191,14 +215,26 @@ drawCover kit item c = do
         up = if lifted then -1 else 1
     -- A patch of the face behind the label, so the hatching doesn't cross it.
     fillRect dc (edge (x - s 4) (cy - th `div` 2) (x + total + s 4) (cy - th `div` 2 + th)) face
-    polyline dc Solid (max 1 (s 3 `div` 2)) (RGB 102 102 102) [(x, cy + up * s 2), (x + chevron `div` 2, cy - up * s 2), (x + chevron, cy + up * s 2)]
+    polyline
+        dc
+        Solid
+        (max 1 (s 3 `div` 2))
+        (RGB 102 102 102)
+        [(x, cy + up * s 2), (x + chevron `div` 2, cy - up * s 2), (x + chevron, cy + up * s 2)]
     textAt dc SmallFont (RGB 85 85 85) (x + chevron + gap, cy - th `div` 2, tw + s 2, th) dtLeft text
     -- Inside the edges, clear of the hinge.
     when (st .&. odsFocus /= 0 && st .&. odsNoFocusRect == 0) $
-        draw dc (Focus (if lifted then edge (l + s 2) (t + s 2) (r - s 2) (b - s 4) else edge (l + s 2) (t + s 4) (r - s 2) (b - s 2)))
-  where
-    edge :: (Integral a, Num n) => a -> a -> a -> a -> (n, n, n, n)
-    edge a b' c' d = (fromIntegral a, fromIntegral b', fromIntegral c', fromIntegral d)
+        draw
+            dc
+            ( Focus
+                ( if lifted
+                    then edge (l + s 2) (t + s 2) (r - s 2) (b - s 4)
+                    else edge (l + s 2) (t + s 4) (r - s 2) (b - s 2)
+                )
+            )
+    where
+        edge :: (Integral a, Num n) => a -> a -> a -> a -> (n, n, n, n)
+        edge a b' c' d = (fromIntegral a, fromIntegral b', fromIntegral c', fromIntegral d)
 
 -- | The calibration's title, bold then plain.
 drawTitle :: Kit -> Ptr () -> IO ()
@@ -208,9 +244,9 @@ drawTitle kit item = do
     fillFace dc (fromIntegral l, fromIntegral t, fromIntegral r, fromIntegral b)
     x <- run dc BoldFont (RGB 74 74 74) 0 b "Calibration"
     () <$ run dc UiFont (RGB 95 95 95) x b " \183 learned as you play"
-  where
-    -- Text on one line from x, down a height, returning where it ends.
-    run dc font colour x h text = do
-        w <- textWidth dc font text
-        textAt dc font colour (x, 0, w, h) dtLeft text
-        pure (x + w)
+    where
+        -- Text on one line from x, down a height, returning where it ends.
+        run dc font colour x h text = do
+            w <- textWidth dc font text
+            textAt dc font colour (x, 0, w, h) dtLeft text
+            pure (x + w)

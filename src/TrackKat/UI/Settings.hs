@@ -11,29 +11,30 @@
 -- dropped: the user's change is the newer, and once saved, the file holds it
 -- and pushes it back. Every other push is shown, so the window and the file
 -- come to agree once neither is changing.
-module TrackKat.UI.Settings (
-    Desk,
-    emptyDesk,
-    push,
-    takePushes,
-    saveValues,
-    takeSaved,
-    Check (..),
-    Toggle (..),
-    toggleChecked,
-    toggleValue,
-    sliderRange,
-    sliderPosition,
-) where
+module TrackKat.UI.Settings
+    ( Desk
+    , emptyDesk
+    , push
+    , takePushes
+    , saveValues
+    , takeSaved
+    , Check (..)
+    , Toggle (..)
+    , toggleChecked
+    , toggleValue
+    , sliderRange
+    , sliderPosition
+    )
+where
 
 import Text.Read (readMaybe)
 
 -- | Settings by name, each the latest of its name, oldest first.
 data Desk = Desk
     { pushes :: [(String, String)]
-    -- ^ those the file pushed, not yet shown
+      -- ^ those the file pushed, not yet shown
     , saves :: [(String, String)]
-    -- ^ those the window saved, not yet taken
+      -- ^ those the window saved, not yet taken
     }
 
 emptyDesk :: Desk
@@ -67,7 +68,7 @@ data Toggle = Toggle
     { tickedValue :: String
     , untickedValue :: String
     , otherValues :: Check
-    -- ^ how any other value shows
+      -- ^ how any other value shows
     }
 
 toggleChecked :: Toggle -> String -> Check
@@ -88,5 +89,5 @@ sliderRange = (0, 100)
 -- it is a number.
 sliderPosition :: String -> Maybe Int
 sliderPosition value = clamp . round <$> (readMaybe value :: Maybe Double)
-  where
-    clamp = max (fst sliderRange) . min (snd sliderRange)
+    where
+        clamp = max (fst sliderRange) . min (snd sliderRange)

@@ -1,12 +1,13 @@
 {-# LANGUAGE DeriveTraversable #-}
 
 -- | How each of the clip's reflectors was seen in a frame.
-module TrackKat.Sight (
-    Three (..),
-    reflectors,
-    Kind (..),
-    Sight (..),
-) where
+module TrackKat.Sight
+    ( Three (..)
+    , reflectors
+    , Kind (..)
+    , Sight (..)
+    )
+where
 
 import TrackKat.Pose (Reflector (..))
 

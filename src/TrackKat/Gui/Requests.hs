@@ -1,15 +1,16 @@
 -- | What passes from the parts of the window made in Haskell to the rest of
 -- trackkat, and back, from any thread: what the user asks for, and the
 -- binding lists' Add.
-module TrackKat.Gui.Requests (
-    Action (..),
-    request,
-    takeRequests,
-    capture,
-    capturing,
-    queueBinding,
-    takeBindings,
-) where
+module TrackKat.Gui.Requests
+    ( Action (..)
+    , request
+    , takeRequests
+    , capture
+    , capturing
+    , queueBinding
+    , takeBindings
+    )
+where
 
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import System.IO.Unsafe (unsafePerformIO)

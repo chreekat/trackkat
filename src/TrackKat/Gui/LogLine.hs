@@ -29,7 +29,15 @@ makeLogLine :: Kit -> (String -> IO ()) -> HWND -> HWND -> IO (Either Int HWND)
 makeLogLine kit report logWindow window = do
     mark <- newIORef start
     -- Between the calibration and the bottom row, at 96 dpi.
-    makeGroup kit report "The log's line" "trackkat_log_line" ButtonFace window (10, 804, 700, 36) (lineProc kit logWindow mark)
+    makeGroup
+        kit
+        report
+        "The log's line"
+        "trackkat_log_line"
+        ButtonFace
+        window
+        (10, 804, 700, 36)
+        (lineProc kit logWindow mark)
 
 lineProc :: Kit -> HWND -> IORef Mark -> WindowClosure
 lineProc kit logWindow mark w msg wp lp

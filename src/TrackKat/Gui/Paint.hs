@@ -4,43 +4,44 @@
 -- | What the parts of trackkat's window drawn in Haskell share: the
 -- program's icons, drawing on a device context with the window's kit, and
 -- window procedures an exception can't escape.
-module TrackKat.Gui.Paint (
-    registerPart,
-    ownWindow,
-    Background (..),
-    guarded,
-    orReport,
-    subclass,
-    makeGroup,
-    isGroup,
-    Canvas (..),
-    painted,
-    measured,
-    onScreen,
-    redraw,
-    resourceIcon,
-    programIcon,
-    Font (..),
-    Colour (..),
-    solidBrush,
-    labelColours,
-    draw,
-    fillRect,
-    fillFace,
-    hatch,
-    textWidth,
-    textSize,
-    textAt,
-    Lines (..),
-    textHeight,
-    textIn,
-    Stroke (..),
-    polyline,
-    disc,
-    drawIcon,
-    buffered,
-    everyRefresh,
-) where
+module TrackKat.Gui.Paint
+    ( registerPart
+    , ownWindow
+    , Background (..)
+    , guarded
+    , orReport
+    , subclass
+    , makeGroup
+    , isGroup
+    , Canvas (..)
+    , painted
+    , measured
+    , onScreen
+    , redraw
+    , resourceIcon
+    , programIcon
+    , Font (..)
+    , Colour (..)
+    , solidBrush
+    , labelColours
+    , draw
+    , fillRect
+    , fillFace
+    , hatch
+    , textWidth
+    , textSize
+    , textAt
+    , Lines (..)
+    , textHeight
+    , textIn
+    , Stroke (..)
+    , polyline
+    , disc
+    , drawIcon
+    , buffered
+    , everyRefresh
+    )
+where
 
 import Control.Exception (SomeAsyncException, bracket, catch, displayException, fromException, throwIO)
 import Data.Bits ((.|.))
@@ -55,7 +56,18 @@ import Graphics.Win32.GDI.Types (HDC, HICON, HWND, LPRECT, RECT, allocaRECT, pee
 import Graphics.Win32.Message (wM_SETICON)
 import Graphics.Win32.Misc (iDC_ARROW, loadCursor)
 import Graphics.Win32.Resource (iMAGE_ICON, lR_SHARED)
-import Graphics.Win32.Window (LPPAINTSTRUCT, WindowClosure, adjustWindowRect, allocaPAINTSTRUCT, cW_USEDEFAULT, defWindowProc, wS_CHILD, wS_CLIPCHILDREN, wS_EX_CONTROLPARENT, wS_VISIBLE)
+import Graphics.Win32.Window
+    ( LPPAINTSTRUCT
+    , WindowClosure
+    , adjustWindowRect
+    , allocaPAINTSTRUCT
+    , cW_USEDEFAULT
+    , defWindowProc
+    , wS_CHILD
+    , wS_CLIPCHILDREN
+    , wS_EX_CONTROLPARENT
+    , wS_VISIBLE
+    )
 import System.Win32.DLL (getModuleHandle)
 import System.Win32.Info (cOLOR_BTNFACE, sM_CXICON, sM_CXSMICON)
 import System.Win32.Types (ATOM, BOOL, DWORD, HANDLE, HINSTANCE, INT, LPCTSTR, UINT, WPARAM, getLastError)
@@ -71,6 +83,7 @@ foreign import ccall unsafe "windows.h EndPaint" c_EndPaint :: HWND -> LPPAINTST
 
 foreign import ccall unsafe "windows.h LoadImageW"
     c_LoadImage :: HINSTANCE -> LPCTSTR -> UINT -> CInt -> CInt -> UINT -> IO HICON
+
 foreign import ccall unsafe "windows.h LoadIconW" c_LoadIcon :: HINSTANCE -> LPCTSTR -> IO HICON
 foreign import ccall unsafe "windows.h CreateSolidBrush" c_CreateSolidBrush :: DWORD -> IO HANDLE
 foreign import ccall unsafe "windows.h CreateHatchBrush" c_CreateHatchBrush :: INT -> DWORD -> IO HANDLE
@@ -82,13 +95,17 @@ foreign import ccall unsafe "windows.h SetTextColor" c_SetTextColor :: HDC -> DW
 foreign import ccall unsafe "windows.h SetBkMode" c_SetBkMode :: HDC -> INT -> IO INT
 foreign import ccall unsafe "windows.h DrawTextW" c_DrawText :: HDC -> Ptr () -> CInt -> LPRECT -> UINT -> IO CInt
 foreign import ccall unsafe "windows.h Polyline" c_Polyline :: HDC -> Ptr CInt -> CInt -> IO BOOL
+
 foreign import ccall unsafe "windows.h DrawIconEx"
     c_DrawIconEx :: HDC -> CInt -> CInt -> HICON -> CInt -> CInt -> UINT -> HANDLE -> UINT -> IO BOOL
+
 foreign import ccall unsafe "windows.h Ellipse" c_Ellipse :: HDC -> CInt -> CInt -> CInt -> CInt -> IO BOOL
 foreign import ccall unsafe "windows.h Rectangle" c_Rectangle :: HDC -> CInt -> CInt -> CInt -> CInt -> IO BOOL
 foreign import ccall unsafe "windows.h Polygon" c_Polygon :: HDC -> Ptr CInt -> CInt -> IO BOOL
+
 foreign import ccall unsafe "windows.h RoundRect"
     c_RoundRect :: HDC -> CInt -> CInt -> CInt -> CInt -> CInt -> CInt -> IO BOOL
+
 foreign import ccall unsafe "windows.h SetBkColor" c_SetBkColor :: HDC -> DWORD -> IO DWORD
 foreign import ccall unsafe "windows.h GetSysColor" c_GetSysColor :: CInt -> IO DWORD
 foreign import ccall unsafe "windows.h GetSysColorBrush" c_GetSysColorBrush :: CInt -> IO HANDLE
@@ -101,8 +118,10 @@ foreign import ccall unsafe "windows.h IntersectClipRect" c_IntersectClipRect ::
 foreign import ccall unsafe "windows.h CreateCompatibleDC" c_CreateCompatibleDC :: HDC -> IO HDC
 foreign import ccall unsafe "windows.h DeleteDC" c_DeleteDC :: HDC -> IO BOOL
 foreign import ccall unsafe "windows.h CreateCompatibleBitmap" c_CreateCompatibleBitmap :: HDC -> CInt -> CInt -> IO HANDLE
+
 foreign import ccall unsafe "windows.h BitBlt"
     c_BitBlt :: HDC -> CInt -> CInt -> CInt -> CInt -> HDC -> CInt -> CInt -> DWORD -> IO BOOL
+
 foreign import ccall unsafe "windows.h RegisterClassW" c_RegisterClass :: Ptr () -> IO ATOM
 foreign import ccall unsafe "windows.h SetPropW" c_SetProp :: HWND -> LPCTSTR -> HANDLE -> IO BOOL
 foreign import ccall unsafe "windows.h GetPropW" c_GetProp :: HWND -> LPCTSTR -> IO HANDLE
@@ -140,7 +159,8 @@ registerClass report part className background icon proc = do
 -- program's icon and a procedure 'guarded' as in 'registerPart'; with a
 -- title and style, and a client area of a width and height but no taller
 -- than the screen's work area. Left is a Windows error code.
-ownWindow :: (String -> IO ()) -> String -> String -> String -> DWORD -> (CInt, CInt) -> WindowClosure -> IO (Either Int HWND)
+ownWindow
+    :: (String -> IO ()) -> String -> String -> String -> DWORD -> (CInt, CInt) -> WindowClosure -> IO (Either Int HWND)
 ownWindow report part cls title style (w, h) proc = do
     icon <- c_GetSystemMetrics (fromIntegral sM_CXICON) >>= resourceIcon programIcon
     registered <- registerClass report part cls ButtonFace icon proc
@@ -150,7 +170,15 @@ ownWindow report part cls title style (w, h) proc = do
             (l, t, r, b) <- adjustWindowRect (0, 0, fromIntegral w, fromIntegral h) style False
             work <- workArea
             let height = maybe id (\(_, top, _, bottom) -> min (bottom - top)) work (b - t)
-            wnd <- createWindow wS_EX_CONTROLPARENT cls title style (anywhere, anywhere, fromIntegral (r - l), fromIntegral height) Nothing 0
+            wnd <-
+                createWindow
+                    wS_EX_CONTROLPARENT
+                    cls
+                    title
+                    style
+                    (anywhere, anywhere, fromIntegral (r - l), fromIntegral height)
+                    Nothing
+                    0
             if wnd == nullPtr
                 then Left . fromIntegral <$> getLastError
                 else do
@@ -159,8 +187,8 @@ ownWindow report part cls title style (w, h) proc = do
                     small <- c_GetSystemMetrics (fromIntegral sM_CXSMICON) >>= resourceIcon programIcon
                     _ <- send wnd wM_SETICON iconSmall (pointerParam small)
                     pure (Right wnd)
-  where
-    anywhere = fromIntegral cW_USEDEFAULT
+    where
+        anywhere = fromIntegral cW_USEDEFAULT
 
 -- | The screen's but for the taskbar, if Windows says.
 workArea :: IO (Maybe RECT)
@@ -210,24 +238,41 @@ orReport report what act instead =
 -- dpi, unscrolled, of a class registered for it as by 'registerPart'. Its
 -- controls' commands are its own: see 'isGroup'. Left is a Windows error
 -- code.
-makeGroup :: Kit -> (String -> IO ()) -> String -> String -> Background -> HWND -> (Int, Int, Int, Int) -> WindowClosure -> IO (Either Int HWND)
+makeGroup
+    :: Kit
+    -> (String -> IO ())
+    -> String
+    -> String
+    -> Background
+    -> HWND
+    -> (Int, Int, Int, Int)
+    -> WindowClosure
+    -> IO (Either Int HWND)
 makeGroup kit report part cls background window (x, y, w, h) proc = do
     registered <- registerPart report part cls background proc
     case registered of
         Left e -> pure (Left e)
         Right () -> do
-            g <- createWindow wS_EX_CONTROLPARENT cls "" (wS_CHILD .|. wS_VISIBLE .|. clipping) (s x, s y, s w, s h) (Just window) 0
+            g <-
+                createWindow
+                    wS_EX_CONTROLPARENT
+                    cls
+                    ""
+                    (wS_CHILD .|. wS_VISIBLE .|. clipping)
+                    (s x, s y, s w, s h)
+                    (Just window)
+                    0
             if g == nullPtr
                 then Left . fromIntegral <$> getLastError
                 else do
                     _ <- withCWString groupMark $ \mark -> c_SetProp g mark (wordPtrToPtr 1)
                     pure (Right g)
-  where
-    s = scaled kit . fromIntegral
-    -- Painting all of itself, it paints around its controls.
-    clipping = case background of
-        ButtonFace -> 0
-        Unfilled -> wS_CLIPCHILDREN
+    where
+        s = scaled kit . fromIntegral
+        -- Painting all of itself, it paints around its controls.
+        clipping = case background of
+            ButtonFace -> 0
+            Unfilled -> wS_CLIPCHILDREN
 
 -- | Whether a window is a group made by 'makeGroup'.
 isGroup :: HWND -> IO Bool
@@ -237,11 +282,12 @@ groupMark :: String
 groupMark = "trackkat.group"
 
 -- | A device context to draw on, and the kit to draw with.
-data Canvas = Canvas {canvasKit :: Kit, canvasDC :: HDC}
+data Canvas = Canvas{canvasKit :: Kit, canvasDC :: HDC}
 
 -- | Paint a window that asked to be, ending the paint whatever happens.
 painted :: Kit -> HWND -> (Canvas -> IO ()) -> IO ()
-painted kit w paint = allocaPAINTSTRUCT $ \ps -> bracket (c_BeginPaint w ps) (\_ -> c_EndPaint w ps) (paint . Canvas kit)
+painted kit w paint = allocaPAINTSTRUCT $ \ps ->
+    bracket (c_BeginPaint w ps) (\_ -> c_EndPaint w ps) (paint . Canvas kit)
 
 -- | Measure on a window's canvas, outside painting it.
 measured :: Kit -> HWND -> (Canvas -> IO a) -> IO a
@@ -264,11 +310,11 @@ resourceIcon number size = do
     inst <- getModuleHandle Nothing
     icon <- c_LoadImage inst (resource number) iMAGE_ICON size size lR_SHARED
     if icon /= nullPtr then pure icon else c_LoadIcon nullPtr (resource idiApplication)
-  where
-    resource :: Int -> LPCTSTR
-    resource = wordPtrToPtr . fromIntegral
-    -- IDI_APPLICATION, a resource number cast to a pointer.
-    idiApplication = 32512
+    where
+        resource :: Int -> LPCTSTR
+        resource = wordPtrToPtr . fromIntegral
+        -- IDI_APPLICATION, a resource number cast to a pointer.
+        idiApplication = 32512
 
 -- | The program's own icon, in icons/trackkat.rc.
 programIcon :: Int
@@ -327,7 +373,12 @@ textAt :: Canvas -> Font -> Colour -> (CInt, CInt, CInt, CInt) -> UINT -> String
 textAt cv font c (x, y, w, h) align s = do
     selectFont cv font
     inkFor (canvasDC cv) c
-    () <$ drawText (canvasDC cv) s (rect x y w h) (align .|. dtSingleLine .|. dtVCenter .|. dtNoPrefix .|. dtEndEllipsis)
+    ()
+        <$ drawText
+            (canvasDC cv)
+            s
+            (rect x y w h)
+            (align .|. dtSingleLine .|. dtVCenter .|. dtNoPrefix .|. dtEndEllipsis)
 
 -- | Text broken into lines at spaces, to fit a width.
 data Lines = Wrapped
@@ -336,7 +387,8 @@ data Lines = Wrapped
 textHeight :: Canvas -> Font -> Lines -> CInt -> String -> IO CInt
 textHeight cv font Wrapped w s = do
     selectFont cv font
-    (_, top, _, bottom) <- drawText (canvasDC cv) s (0, 0, fromIntegral w, 0) (dtWordBreak .|. dtNoPrefix .|. dtCalcRect)
+    (_, top, _, bottom) <-
+        drawText (canvasDC cv) s (0, 0, fromIntegral w, 0) (dtWordBreak .|. dtNoPrefix .|. dtCalcRect)
     pure (fromIntegral (bottom - top))
 
 -- | Draw text broken into lines in x, y, w, h, the last ended with an
@@ -357,7 +409,8 @@ polyline (Canvas _ dc) stroke width c points =
 -- | Draw a disc of a fill colour, outlined in a pen's width and colour,
 -- of a radius about x, y.
 disc :: Canvas -> Colour -> CInt -> Colour -> (CInt, CInt) -> CInt -> IO ()
-disc (Canvas _ dc) fill width line (x, y) r = withTools dc Solid width line (Just fill) (c_Ellipse dc (x - r) (y - r) (x + r + 1) (y + r + 1))
+disc (Canvas _ dc) fill width line (x, y) r =
+    withTools dc Solid width line (Just fill) (c_Ellipse dc (x - r) (y - r) (x + r + 1) (y + r + 1))
 
 -- | Draw a shape.
 draw :: Canvas -> Shape -> IO ()
@@ -392,15 +445,15 @@ draw cv = \case
         _ <- c_IntersectClipRect dc (n l) (n t) (n r) (n b)
         mapM_ (draw cv) shapes
         () <$ c_RestoreDC dc (-1)
-  where
-    dc = canvasDC cv
-    n :: Int -> CInt
-    n = fromIntegral
-    point (x, y) = (n x, n y)
-    rectOf (l, t, r, b) = (fromIntegral l, fromIntegral t, fromIntegral r, fromIntegral b)
-    alignment AlignLeft = dtLeft
-    alignment AlignCentre = dtCenter
-    alignment AlignRight = dtRight
+    where
+        dc = canvasDC cv
+        n :: Int -> CInt
+        n = fromIntegral
+        point (x, y) = (n x, n y)
+        rectOf (l, t, r, b) = (fromIntegral l, fromIntegral t, fromIntegral r, fromIntegral b)
+        alignment AlignLeft = dtLeft
+        alignment AlignCentre = dtCenter
+        alignment AlignRight = dtRight
 
 -- | Draw with a pen of a stroke, width and colour, and a brush of a colour
 -- or none; a dotted or dashed pen's gaps leave what is there.
@@ -408,17 +461,17 @@ withTools :: HDC -> Stroke -> CInt -> Colour -> Maybe Colour -> IO a -> IO ()
 withTools dc stroke width line fill act = do
     _ <- c_SetBkMode dc tRANSPARENT
     bracket acquire release (\_ -> () <$ act)
-  where
-    acquire = do
-        pen <- c_CreatePen (penStyle stroke) width (colourRef line)
-        brush <- maybe (c_GetStockObject nULL_BRUSH) solidBrush fill
-        oldPen <- c_SelectObject dc pen
-        oldBrush <- c_SelectObject dc brush
-        pure (pen, brush, oldPen, oldBrush)
-    release (pen, brush, oldPen, oldBrush) = do
-        mapM_ (c_SelectObject dc) [oldBrush, oldPen]
-        _ <- c_DeleteObject pen
-        mapM_ (\_ -> c_DeleteObject brush) fill
+    where
+        acquire = do
+            pen <- c_CreatePen (penStyle stroke) width (colourRef line)
+            brush <- maybe (c_GetStockObject nULL_BRUSH) solidBrush fill
+            oldPen <- c_SelectObject dc pen
+            oldBrush <- c_SelectObject dc brush
+            pure (pen, brush, oldPen, oldBrush)
+        release (pen, brush, oldPen, oldBrush) = do
+            mapM_ (c_SelectObject dc) [oldBrush, oldPen]
+            _ <- c_DeleteObject pen
+            mapM_ (\_ -> c_DeleteObject brush) fill
 
 penStyle :: Stroke -> PenStyle
 penStyle Solid = pS_SOLID

@@ -94,7 +94,10 @@ expected placing = expecting (taught placing) aFrameOn (placed placing)
 -- | Each reflector seen as a blob of its own, just where and as big as
 -- expected.
 asExpected :: Expect -> Three (Maybe Sight)
-asExpected expect = (\place size -> Just (Sight place (sizeAt (expectMetres expect) size) Whole)) <$> expectAt expect <*> expectSizes expect
+asExpected expect =
+    (\place size -> Just (Sight place (sizeAt (expectMetres expect) size) Whole))
+        <$> expectAt expect
+        <*> expectSizes expect
 
 -- | How each reflector is seen: anywhere in the picture, as a blob of its
 -- own or sharing one, of up to 500 pixels, or not at all. Simplest none
@@ -105,7 +108,11 @@ newtype Seeing = Seeing (Three (Maybe Sight))
 
 instance Arbitrary Seeing where
     arbitrary = Seeing <$> genThree (oneof [pure Nothing, Just <$> genSight 500 `suchThat` ((/= Rejoined) . sightKind)])
-    shrink (Seeing sights) = Seeing <$> shrinkThree (maybe [] (\s -> Nothing : map Just (filter ((/= Rejoined) . sightKind) (shrinkSight s)))) sights
+    shrink (Seeing sights) =
+        Seeing
+            <$> shrinkThree
+                (maybe [] (\s -> Nothing : map Just (filter ((/= Rejoined) . sightKind) (shrinkSight s))))
+                sights
 
 -- | A sight of up to 500 pixels.
 newtype Seen = Seen Sight

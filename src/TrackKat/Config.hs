@@ -1,47 +1,48 @@
 -- | trackkat's settings file, as @name = value@ lines: hotkey and joystick
 -- button bindings, smoothing, response curves, aiming, the clip's shape and
 -- which NPClient games load.
-module TrackKat.Config (
-    Config (..),
-    NPClient (..),
-    Updates (..),
-    Startup (..),
-    HeadView (..),
-    parseHeadView,
-    renderHeadView,
-    WhichTracker (..),
-    WhichWindow (..),
-    defaultConfig,
-    parseConfig,
-    readSettings,
-    renderConfig,
-    describeChanges,
-    retiredSettings,
-    settingNames,
-    settingValues,
-    editSettings,
-    parseCurve,
-    ClipShape,
-    clipShape,
-    clipDistances,
-    clipModel,
-    wornDistances,
-    Binding (..),
-    Gesture (..),
-    KeyOrButton (..),
-    Modifier (..),
-    Joystick (..),
-    maxButton,
-    parseBinding,
-    parseBindings,
-    renderBinding,
-    renderBindings,
-    renderKeyOrButton,
-    renderJoystick,
-    modifierMask,
-    virtualKey,
-    keyFromCodes,
-) where
+module TrackKat.Config
+    ( Config (..)
+    , NPClient (..)
+    , Updates (..)
+    , Startup (..)
+    , HeadView (..)
+    , parseHeadView
+    , renderHeadView
+    , WhichTracker (..)
+    , WhichWindow (..)
+    , defaultConfig
+    , parseConfig
+    , readSettings
+    , renderConfig
+    , describeChanges
+    , retiredSettings
+    , settingNames
+    , settingValues
+    , editSettings
+    , parseCurve
+    , ClipShape
+    , clipShape
+    , clipDistances
+    , clipModel
+    , wornDistances
+    , Binding (..)
+    , Gesture (..)
+    , KeyOrButton (..)
+    , Modifier (..)
+    , Joystick (..)
+    , maxButton
+    , parseBinding
+    , parseBindings
+    , renderBinding
+    , renderBindings
+    , renderKeyOrButton
+    , renderJoystick
+    , modifierMask
+    , virtualKey
+    , keyFromCodes
+    )
+where
 
 import Control.Exception (IOException, displayException, try)
 import Data.Bits ((.&.), (.|.))
@@ -129,8 +130,8 @@ clipShape :: Double -> Double -> Double -> Maybe ClipShape
 clipShape lr lt rt
     | all (> 0) [lr, lt, rt] = ClipShape (lr, lt, rt) . onTabs <$> triangle 45 lr rt lt
     | otherwise = Nothing
-  where
-    onTabs m = m{mTabs = Tabs{tabRadius = 10, tapeArc = 25, postBend = 37.5}}
+    where
+        onTabs m = m{mTabs = Tabs{tabRadius = 10, tapeArc = 25, postBend = 37.5}}
 
 -- | The distances the shape was made from, as 'clipShape' takes them.
 clipDistances :: ClipShape -> (Double, Double, Double)
@@ -186,11 +187,11 @@ defaultConfig =
         , chosenWindow = CWindow
         , headView = VirtualView
         }
-  where
-    gain g = Points [(1, g)]
-    defaultClip = case clipShape 70 110 110 of
-        Just c -> c
-        Nothing -> error "defaultClip"
+    where
+        gain g = Points [(1, g)]
+        defaultClip = case clipShape 70 110 110 of
+            Just c -> c
+            Nothing -> error "defaultClip"
 
 -- | A key or button, and the way of pressing it that does what it is
 -- bound to.
@@ -263,15 +264,15 @@ parseConfig str = do
     (c, Dials k a) <- foldl line (Right (defaultConfig, defaultDials)) (zip [1 :: Int ..] (lines str))
     let r = response c
     pure c{response = r{smoothing = knobSmoothing k, aim = (aim r){aimSmoothing = knobSmoothing a}}}
-  where
-    line acc (n, l) =
-        acc >>= \cd -> case break (== '=') (takeWhile (/= '#') l) of
-            (name, '=' : _) | trim name `elem` retired -> Right cd
-            (name, '=' : value) -> either (Left . (where_ n ++)) Right (setting cd (trim name) (trim value))
-            (blank, _)
-                | all isSpace blank -> Right cd
-                | otherwise -> Left (where_ n ++ "expected name = value")
-    where_ n = "line " ++ show n ++ ": "
+    where
+        line acc (n, l) =
+            acc >>= \cd -> case break (== '=') (takeWhile (/= '#') l) of
+                (name, '=' : _) | trim name `elem` retired -> Right cd
+                (name, '=' : value) -> either (Left . (where_ n ++)) Right (setting cd (trim name) (trim value))
+                (blank, _)
+                    | all isSpace blank -> Right cd
+                    | otherwise -> Left (where_ n ++ "expected name = value")
+        where_ n = "line " ++ show n ++ ": "
 
 -- | Apply one setting, by name and value as written.
 setting :: (Config, Dials) -> String -> String -> Either String (Config, Dials)
@@ -311,16 +312,16 @@ setting (c, d@(Dials k a)) name value =
             "window" -> (\w -> (c{chosenWindow = w}, d)) <$> parseWindow value
             "head view" -> (\v -> (c{headView = v}, d)) <$> parseHeadView value
             _ -> Left ("unknown setting " ++ show name)
-  where
-    -- One of a smoothing's three settings, the view's or aiming's, by the
-    -- last word of its name.
-    knob (Knobs on s r) = case last (words name) of
-        "smoothing" -> case value of
-            "on" -> Right (Knobs True s r)
-            "off" -> Right (Knobs False s r)
-            _ -> Left (name ++ " is on or off")
-        "steadiness" -> (\v -> Knobs on v r) <$> parseKnob name value
-        _ -> (\v -> Knobs on s v) <$> parseKnob name value
+    where
+        -- One of a smoothing's three settings, the view's or aiming's, by the
+        -- last word of its name.
+        knob (Knobs on s r) = case last (words name) of
+            "smoothing" -> case value of
+                "on" -> Right (Knobs True s r)
+                "off" -> Right (Knobs False s r)
+                _ -> Left (name ++ " is on or off")
+            "steadiness" -> (\v -> Knobs on v r) <$> parseKnob name value
+            _ -> (\v -> Knobs on s v) <$> parseKnob name value
 
 -- | Read and parse a settings file, whole so editors can replace it, giving
 -- its text too.
@@ -467,10 +468,10 @@ renderConfig c =
         , "# head view: what the window shows of your head: virtual, physical, or camera."
         , "head view = " ++ renderHeadView (headView c)
         ]
-  where
-    r = response c
-    Knobs on s rs = smoothingKnobs defaultKnobs (smoothing r)
-    Knobs aimOn aimS aimRs = smoothingKnobs defaultAimKnobs (aimSmoothing (aim r))
+    where
+        r = response c
+        Knobs on s rs = smoothingKnobs defaultKnobs (smoothing r)
+        Knobs aimOn aimS aimRs = smoothingKnobs defaultAimKnobs (aimSmoothing (aim r))
 
 -- | A line for the console saying which settings differ in the new config,
 -- leaving out the head view, which the window saves as it is clicked through.
@@ -478,37 +479,47 @@ describeChanges :: Config -> Config -> String
 describeChanges old new = case [n ++ " = " ++ v | (n, v) <- settings new, lookup n (settings old) /= Just v] of
     [] -> "Settings reloaded."
     changes -> "Settings reloaded: " ++ intercalate ", " changes
-  where
-    settings c =
-        let r = response c
-         in [ ("recenter", renderBindings (recenterBindings c))
-            , ("pause", renderBindings (pauseBindings c))
-            , ("trim", renderBindings (trimBindings c))
-            , ("aim", renderBindings (aimBindings c))
-            , ("mark", renderBindings (markBindings c))
+    where
+        settings c =
+            let r = response c
+             in [ ("recenter", renderBindings (recenterBindings c))
+                , ("pause", renderBindings (pauseBindings c))
+                , ("trim", renderBindings (trimBindings c))
+                , ("aim", renderBindings (aimBindings c))
+                , ("mark", renderBindings (markBindings c))
+                ]
+                    ++ knobs "" (smoothingKnobs defaultKnobs (smoothing r))
+                    ++ [ (name, renderCurve (f r))
+                       | (name, f) <-
+                            [ ("yaw", yawCurve)
+                            , ("pitch", pitchCurve)
+                            , ("roll", rollCurve)
+                            , ("x", xCurve)
+                            , ("y", yCurve)
+                            , ("z", zCurve)
+                            ]
+                       ]
+                    ++ [("lean", renderLean (lean r))]
+                    ++ [ (name, renderCurve (f (aim r)))
+                       | (name, f) <- [("aim yaw", aimYaw), ("aim pitch", aimPitch), ("aim roll", aimRoll)]
+                       ]
+                    ++ knobs "aim " (smoothingKnobs defaultAimKnobs (aimSmoothing (aim r)))
+                    ++ [ ("clip", renderClip (clip c))
+                       , ("npclient", renderNPClient (npclient c))
+                       , ("updates", renderUpdates (updates c))
+                       , ("startup", renderStartup (startup c))
+                       , ("ignore lights", renderMasking (lightMasking c))
+                       , ("tracker", renderWhich (chosenTracker c))
+                       , ("window", renderWindow (chosenWindow c))
+                       ]
+        -- A smoothing's settings, by what its names begin with; turned off, its
+        -- knobs do nothing, so they are no change.
+        knobs which (Knobs False _ _) = [(which ++ "smoothing", "off")]
+        knobs which (Knobs True s rs) =
+            [ (which ++ "smoothing", "on")
+            , (which ++ "steadiness", renderNumber s)
+            , (which ++ "responsiveness", renderNumber rs)
             ]
-                ++ knobs "" (smoothingKnobs defaultKnobs (smoothing r))
-                ++ [ (name, renderCurve (f r))
-                   | (name, f) <- [("yaw", yawCurve), ("pitch", pitchCurve), ("roll", rollCurve), ("x", xCurve), ("y", yCurve), ("z", zCurve)]
-                   ]
-                ++ [("lean", renderLean (lean r))]
-                ++ [ (name, renderCurve (f (aim r)))
-                   | (name, f) <- [("aim yaw", aimYaw), ("aim pitch", aimPitch), ("aim roll", aimRoll)]
-                   ]
-                ++ knobs "aim " (smoothingKnobs defaultAimKnobs (aimSmoothing (aim r)))
-                ++ [ ("clip", renderClip (clip c))
-                   , ("npclient", renderNPClient (npclient c))
-                   , ("updates", renderUpdates (updates c))
-                   , ("startup", renderStartup (startup c))
-                   , ("ignore lights", renderMasking (lightMasking c))
-                   , ("tracker", renderWhich (chosenTracker c))
-                   , ("window", renderWindow (chosenWindow c))
-                   ]
-    -- A smoothing's settings, by what its names begin with; turned off, its
-    -- knobs do nothing, so they are no change.
-    knobs which (Knobs False _ _) = [(which ++ "smoothing", "off")]
-    knobs which (Knobs True s rs) =
-        [(which ++ "smoothing", "on"), (which ++ "steadiness", renderNumber s), (which ++ "responsiveness", renderNumber rs)]
 
 parseLean :: String -> Either String Lean
 parseLean "view" = Right LeanWithView
@@ -588,7 +599,9 @@ renderHeadView CameraView = "camera"
 parseClip :: String -> Either String ClipShape
 parseClip value = case traverse parseNumber (words (map (\ch -> if ch == ',' then ' ' else ch) value)) of
     Just [lr, lt, rt] -> maybe (Left "the clip's three distances don't make a triangle") Right (clipShape lr lt rt)
-    _ -> Left "clip is three distances in mm, as you wear it: left to right, left to top, and right to top, like 70 110 110"
+    _ ->
+        Left
+            "clip is three distances in mm, as you wear it: left to right, left to top, and right to top, like 70 110 110"
 
 renderClip :: ClipShape -> String
 renderClip cl = let (lr, lt, rt) = clipDistances cl in unwords (map renderNumber [lr, lt, rt])
@@ -614,9 +627,9 @@ settingNames = map fst (settingLines (renderConfig defaultConfig))
 -- file does where this one doesn't set it.
 settingValues :: String -> [(String, String)]
 settingValues str = [(n, fromMaybe d (lookup n written)) | (n, d) <- settingLines (renderConfig defaultConfig)]
-  where
-    -- The last line setting a name is the one that counts.
-    written = reverse (settingLines str)
+    where
+        -- The last line setting a name is the one that counts.
+        written = reverse (settingLines str)
 
 -- | The settings a file's lines set, in order, as written.
 settingLines :: String -> [(String, String)]
@@ -641,20 +654,22 @@ editSettings :: [(String, String)] -> String -> Either String String
 editSettings new str
     | null changed = Right str
     | otherwise = do
-        traverse_ (\(n, v) -> either (Left . ((n ++ ": ") ++)) Right (setting (defaultConfig, defaultDials) n v)) changed
+        traverse_
+            (\(n, v) -> either (Left . ((n ++ ": ") ++)) Right (setting (defaultConfig, defaultDials) n v))
+            changed
         let edited = unlines (foldl replace (lines str) changed)
         edited <$ parseConfig edited
-  where
-    current = settingValues str
-    changed = [(n, v) | (n, v) <- new, lookup n current /= Just v]
-    replace ls (n, v) = case findIndices ((== Just n) . fmap fst . settingLine) ls of
-        [] -> ls ++ [settingText n v]
-        is -> [if i == last is then rewrite l else l | (i, l) <- zip [0 :: Int ..] ls]
-      where
-        rewrite l =
-            let (name, rest) = break (== '=') l
-                comment = dropWhile (/= '#') rest
-             in settingText (dropWhileEnd isSpace name) v ++ (if null comment then "" else " " ++ comment)
+    where
+        current = settingValues str
+        changed = [(n, v) | (n, v) <- new, lookup n current /= Just v]
+        replace ls (n, v) = case findIndices ((== Just n) . fmap fst . settingLine) ls of
+            [] -> ls ++ [settingText n v]
+            is -> [if i == last is then rewrite l else l | (i, l) <- zip [0 :: Int ..] ls]
+            where
+                rewrite l =
+                    let (name, rest) = break (== '=') l
+                        comment = dropWhile (/= '#') rest
+                     in settingText (dropWhileEnd isSpace name) v ++ (if null comment then "" else " " ++ comment)
 
 -- | Read a curve: points like @0.5:0 1.5:1@, inputs increasing from zero,
 -- or a multiplier with a curve like @1:6, curve 40@, given the end of the
@@ -683,10 +698,10 @@ parsePoints value = do
             if or (zipWith (>=) (0 : inputs) inputs) || any ((< 0) . fst) points
                 then Left "curve inputs must be positive and increasing"
                 else Right points
-  where
-    point w = case break (== ':') w of
-        (i, ':' : o) | Just a <- parseNumber i, Just b <- parseNumber o -> Right (a, b)
-        _ -> Left ("expected input:output, not " ++ show w)
+    where
+        point w = case break (== ':') w of
+            (i, ':' : o) | Just a <- parseNumber i, Just b <- parseNumber o -> Right (a, b)
+            _ -> Left ("expected input:output, not " ++ show w)
 
 renderCurve :: Curve -> String
 renderCurve (Points points) = unwords [renderNumber a ++ ":" ++ renderNumber b | (a, b) <- points]
@@ -717,9 +732,9 @@ parseBinding :: String -> Either String Binding
 parseBinding s = case lookup (map toLower (reverse final)) gestures of
     Just g | not (all isSpace before) -> (`Binding` g) <$> parseKeyOrButton (reverse before)
     _ -> (`Binding` Tap) <$> parseKeyOrButton s
-  where
-    (final, before) = break isSpace (dropWhile isSpace (reverse s))
-    gestures = [(renderGesture g, g) | g <- [minBound ..]]
+    where
+        (final, before) = break isSpace (dropWhile isSpace (reverse s))
+        gestures = [(renderGesture g, g) | g <- [minBound ..]]
 
 -- | A binding as 'parseBinding' reads it, such as @Ctrl+F12@ or
 -- @T.16000M button 3 hold@: a tap is left unsaid.
@@ -752,17 +767,17 @@ parseKeyOrButton s = case joystickButton (trim s) of
                     | map toLower k `elem` ["mouseleft", "mouseright", "mouse1", "mouse2"] ->
                         Left "the mouse buttons to bind are MouseMiddle, Mouse4, and Mouse5"
                     | otherwise -> Left ("unknown key " ++ show k)
-  where
-    splitPlus str = case break (== '+') str of
-        (a, []) -> [trim a | not (all isSpace a)]
-        (a, _ : rest) -> trim a : splitPlus rest
-    modifier m = case map toLower m of
-        "ctrl" -> Right Ctrl
-        "control" -> Right Ctrl
-        "alt" -> Right Alt
-        "shift" -> Right Shift
-        "win" -> Right Win
-        _ -> Left ("unknown modifier " ++ show m)
+    where
+        splitPlus str = case break (== '+') str of
+            (a, []) -> [trim a | not (all isSpace a)]
+            (a, _ : rest) -> trim a : splitPlus rest
+        modifier m = case map toLower m of
+            "ctrl" -> Right Ctrl
+            "control" -> Right Ctrl
+            "alt" -> Right Alt
+            "shift" -> Right Shift
+            "win" -> Right Win
+            _ -> Left ("unknown modifier " ++ show m)
 
 -- | A key or button as 'parseKeyOrButton' reads it, such as @Ctrl+F12@ or
 -- @T.16000M button 3@.
@@ -797,7 +812,8 @@ parseJoystick name = case reverse name of
 -- | A joystick's name, with its number in brackets if it isn't the first
 -- of that name.
 renderJoystick :: Joystick -> String
-renderJoystick (Joystick name index) = name ++ (if index > 1 then " (" ++ renderNatural (toInteger index) ++ ")" else "")
+renderJoystick (Joystick name index) =
+    name ++ (if index > 1 then " (" ++ renderNatural (toInteger index) ++ ")" else "")
 
 -- | The modifier flags Windows' RegisterHotKey takes.
 modifierMask :: [Modifier] -> Int
@@ -851,8 +867,8 @@ keys =
            , ("Down", 0x28)
            , ("Left", 0x25)
            , ("Right", 0x27)
-           , -- Mouse buttons, by their virtual-key codes.
-             ("MouseMiddle", 0x04)
+             -- Mouse buttons, by their virtual-key codes.
+           , ("MouseMiddle", 0x04)
            , ("Mouse4", 0x05)
            , ("Mouse5", 0x06)
            ]
@@ -866,12 +882,12 @@ trimReversed = dropWhile isSpace . reverse . dropWhile isSpace
 
 splitOn :: Char -> String -> [String]
 splitOn c = go []
-  where
-    -- The piece so far, backwards.
-    go piece [] = [reverse piece]
-    go piece (x : rest)
-        | x == c = reverse piece : go [] rest
-        | otherwise = go (x : piece) rest
+    where
+        -- The piece so far, backwards.
+        go piece [] = [reverse piece]
+        go piece (x : rest)
+            | x == c = reverse piece : go [] rest
+            | otherwise = go (x : piece) rest
 
 -- | The number a string of decimal digits spells.
 decimal :: String -> Integer

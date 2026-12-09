@@ -15,58 +15,59 @@
 -- and whether each shows, which pose is the head's
 -- ("TrackKat.Tracker.Mirror"), the lights, and what learns from poses
 -- ("TrackKat.Tracker.Learners"). 'step' puts them together.
-module TrackKat.Tracker (
-    Tracker,
-    newTracker,
-    Masking (..),
-    trackerCalibration,
-    trackerModel,
-    trackerShape,
-    trackerCentre,
-    trackerPose,
-    BlobRole (..),
-    trackerBlobs,
-    trackerLights,
-    trackerWindows,
-    Request (..),
-    request,
-    trackerPending,
-    takingOver,
-    setModel,
-    setMasking,
-    Event (..),
-    Outcome (..),
-    Seen (..),
-    Why (..),
-    Looking (..),
-    Reason (..),
-    Way (..),
-    Picking (..),
-    Guess (..),
-    Chosen (..),
-    Rival (..),
-    explainChosen,
-    explainRivals,
-    whyRejectedBy,
-    sameWhy,
-    describeWhy,
-    explainWhy,
-    Absence,
-    noAbsence,
-    absence,
-    Learning (..),
-    NotTheClip (..),
-    Moving (..),
-    Evidence (..),
-    describeEvidence,
-    describeSeen,
-    describeMasked,
-    describeLightIgnored,
-    describeLightForgotten,
-    describeLightMoved,
-    findBlobs,
-    step,
-) where
+module TrackKat.Tracker
+    ( Tracker
+    , newTracker
+    , Masking (..)
+    , trackerCalibration
+    , trackerModel
+    , trackerShape
+    , trackerCentre
+    , trackerPose
+    , BlobRole (..)
+    , trackerBlobs
+    , trackerLights
+    , trackerWindows
+    , Request (..)
+    , request
+    , trackerPending
+    , takingOver
+    , setModel
+    , setMasking
+    , Event (..)
+    , Outcome (..)
+    , Seen (..)
+    , Why (..)
+    , Looking (..)
+    , Reason (..)
+    , Way (..)
+    , Picking (..)
+    , Guess (..)
+    , Chosen (..)
+    , Rival (..)
+    , explainChosen
+    , explainRivals
+    , whyRejectedBy
+    , sameWhy
+    , describeWhy
+    , explainWhy
+    , Absence
+    , noAbsence
+    , absence
+    , Learning (..)
+    , NotTheClip (..)
+    , Moving (..)
+    , Evidence (..)
+    , describeEvidence
+    , describeSeen
+    , describeMasked
+    , describeLightIgnored
+    , describeLightForgotten
+    , describeLightMoved
+    , findBlobs
+    , step
+    )
+where
 
 import Data.Foldable (toList)
 import Data.List (mapAccumL)
@@ -107,30 +108,43 @@ data Tracker = Tracker
     , trClip :: !Model
     , trTrail :: !Trail
     , trSizes :: !(Three Size)
-    -- ^ what is learnt of each reflector's size, as of when the clip was
-    -- last made out
+      -- ^ what is learnt of each reflector's size, as of when the clip was
+      -- last made out
     , trShowed :: !(Maybe (Three Presence, Instant))
-    -- ^ whether each reflector showed when the clip was last made out,
-    -- and when that was
+      -- ^ whether each reflector showed when the clip was last made out,
+      -- and when that was
     , trMadeOut :: !(Maybe Instant)
-    -- ^ when the clip was last made out, if ever
+      -- ^ when the clip was last made out, if ever
     , trDoubt :: !Double
-    -- ^ the doubt of the pose followed (see Note [Doubt] in
-    -- "TrackKat.Tracker.Choose")
+      -- ^ the doubt of the pose followed (see Note [Doubt] in
+      -- "TrackKat.Tracker.Choose")
     , trCentre :: !Centre
     , trLearners :: !Learners
     , trStill :: !Still
     , trPending :: ![Request]
-    -- ^ oldest first
+      -- ^ oldest first
     , trBlobs :: ![(Blob, BlobRole)]
-    -- ^ the last frame's, all evaluated, so as not to hold on to the frames
-    -- before
+      -- ^ the last frame's, all evaluated, so as not to hold on to the frames
+      -- before
     }
 
 -- | A tracker that starts from the given calibration and recenters on the
 -- first frame it tracks.
 newTracker :: Intrinsics -> Model -> Masking -> Calibration -> Tracker
-newTracker k m masking c = Tracker k m noTrail (pure unlearnt) Nothing Nothing 0 (Centre Nothing (newBranch m)) (newLearners m c) (Still masking noLights) [Recenter] []
+newTracker k m masking c =
+    Tracker
+        k
+        m
+        noTrail
+        (pure unlearnt)
+        Nothing
+        Nothing
+        0
+        (Centre Nothing (newBranch m))
+        (newLearners m c)
+        (Still masking noLights)
+        [Recenter]
+        []
 
 -- | What the tracker has learnt so far.
 trackerCalibration :: Tracker -> Calibration
@@ -198,7 +212,16 @@ takingOver centre pending t = t{trCentre = (trCentre t){centrePose = centre}, tr
 -- | Track a differently shaped clip from the next frame, recentering then,
 -- since the model's axes move with its shape.
 setModel :: Model -> Tracker -> Tracker
-setModel m t = request Recenter t{trClip = m, trTrail = noTrail, trDoubt = 0, trLearners = changeClipOf m (trLearners t), trCentre = (trCentre t){centreBelief = newBranch m}}
+setModel m t =
+    request
+        Recenter
+        t
+            { trClip = m
+            , trTrail = noTrail
+            , trDoubt = 0
+            , trLearners = changeClipOf m (trLearners t)
+            , trCentre = (trCentre t){centreBelief = newBranch m}
+            }
 
 -- | A frame as it is looked at: what the stages that take it into what is
 -- kept are given of it.
@@ -221,25 +244,25 @@ step :: Instant -> [Stripe] -> Tracker -> (Tracker, Outcome, [Event])
 step now stripes t = case made of
     Left (why, rivals) -> unseenFrame look why rivals t{trDoubt = doubt}
     Right (chosen, sighting) -> seenFrame look chosen sighting t{trDoubt = doubt}
-  where
-    (doubt, made) = makeOut known now from shown
-    look = Look now blobs shown from known
-    blobs = findBlobs stripes
-    from = stillPredicting now (trTrail t)
-    -- Blobs in a still light's area are ignored, but for any where the
-    -- clip is predicted to be.
-    shown = sortBlobs (maskFor (trStill t) (maybe [] (reflectorsAt known . recentPose) (trailRecent from))) blobs
-    known =
-        Known
-            { knownCamera = trCamera t
-            , knownClip = trClip t
-            , knownReach = Reach (appliedPivot (learnersPivot (trLearners t))) (centrePose (trCentre t))
-            , knownSizes = trSizes t
-            , knownShowed = trShowed t
-            , knownMadeOut = trMadeOut t
-            , knownDoubt = trDoubt t
-            , knownLast = recentPose <$> trailRecent (trTrail t)
-            }
+    where
+        (doubt, made) = makeOut known now from shown
+        look = Look now blobs shown from known
+        blobs = findBlobs stripes
+        from = stillPredicting now (trTrail t)
+        -- Blobs in a still light's area are ignored, but for any where the
+        -- clip is predicted to be.
+        shown = sortBlobs (maskFor (trStill t) (maybe [] (reflectorsAt known . recentPose) (trailRecent from))) blobs
+        known =
+            Known
+                { knownCamera = trCamera t
+                , knownClip = trClip t
+                , knownReach = Reach (appliedPivot (learnersPivot (trLearners t))) (centrePose (trCentre t))
+                , knownSizes = trSizes t
+                , knownShowed = trShowed t
+                , knownMadeOut = trMadeOut t
+                , knownDoubt = trDoubt t
+                , knownLast = recentPose <$> trailRecent (trTrail t)
+                }
 
 -- | Where each reflector is, or would be, in the image at a pose.
 reflectorsAt :: Known -> Pose -> [(Double, Double)]
@@ -258,80 +281,114 @@ unseenFrame (Look now blobs shown from known) why rivals t =
     , Lost (length (shownVisible shown)) (length (shownMasked shown)) why rivals
     , news
     )
-  where
-    (lights, news) = learnUnseen now blobs clipIn (trStill t)
-    clipIn mask = map at (maskedClip known now (sortBlobs mask blobs))
-    -- Something tracked a moment ago in a light just learnt was the
-    -- light, and isn't followed.
-    untracked = case trailRecent (trTrail t) of
-        Just r | not (inNewLight news (reflectorsAt known (recentPose r)) lights) -> Just r{recentSince = now}
-        _ -> Nothing
+    where
+        (lights, news) = learnUnseen now blobs clipIn (trStill t)
+        clipIn mask = map at (maskedClip known now (sortBlobs mask blobs))
+        -- Something tracked a moment ago in a light just learnt was the
+        -- light, and isn't followed.
+        untracked = case trailRecent (trTrail t) of
+            Just r | not (inNewLight news (reflectorsAt known (recentPose r)) lights) -> Just r{recentSince = now}
+            _ -> Nothing
 
 -- | What is kept, and told, of a frame the clip was made out in, in the
 -- way and as the sighting given.
 seenFrame :: Look -> Chosen -> Sighting -> Tracker -> (Tracker, Outcome, [Event])
-seenFrame (Look now blobs shown from known) chosen@(Chosen way _ _ _) (Sighting seenPose fit sights unused hidden judged) t =
-    ( t
-        { trTrail = Trail (if wasLight then Nothing else Just recent) left
-        , trSizes = sizes
-        , trShowed = Just (presences sights, now)
-        , trMadeOut = Just now
-        , trCentre = asked
-        , trLearners = learners
-        , trStill = (trStill t){stillLights = lights}
-        , trPending = []
-        , trBlobs = roles (shownMask shown) [s | Just s <- toList sights] blobs
-        }
-    , Tracked (relativePose (appliedLevel applied) (appliedPivot applied) ref pose) (norm (poseT pose)) fit seen judged chosen
-    , [Corrected evidence | correcting]
-        ++ requested
-        ++ [Refined r (learnerCalibration (learnersPivot learnt)) | r <- refinements]
-        ++ [ShapeEstimated est | Just est <- [shapeNews]]
-        ++ calibrated
-        ++ news
-    )
-  where
-    k = knownCamera known
-    m = knownClip known
-    pivot = reachPivot (knownReach known)
-    Carried believed since leaving = carryOn way now (centreBelief (trCentre t)) from
-    -- If what was tracked for a moment was a light, and is learnt as
-    -- one, it is no longer followed.
-    confirmed = standing now since
-    (lights, news) = learnSeen now (clipView k m confirmed seenPose sights (biggestAt sizes (centrePose (trCentre t)))) blobs (trStill t)
-    wasLight = confirmed == Unconfirmed && inNewLight news (reflectorsAt known seenPose) lights
-    -- What was expected of the reflectors at the pose seen, and what was
-    -- learnt of their sizes, as of this frame, before it.
-    expected = expecting known now seenPose
-    before = expectSizes expected
-    clear = clarity before blobs seenPose sights
-    Told pose centre fix evidence = tellApart k m pivot now clear seenPose sights (Centre (centrePose (trCentre t)) believed)
-    correcting = fix /= MirrorNeither
-    recent = Recent pose now (if showing expected sights == AllShowing then now else maybe now recentAllSeen (poseContinued way from)) since
-    -- A reflector seen as a blob of its own teaches its size. One sharing
-    -- a blob has its share guessed, not seen, so teaches nothing, as one
-    -- unseen does.
-    sizes = (\size sight -> case sight of Just s | sightKind s /= Merged -> learntFrom (metres pose) (sightPixels s) size; _ -> size) <$> before <*> sights
-    ((asked, restarted), requested) = mapAccumL (carryOut now pose) (centre, if correcting then startOver (trLearners t) else trLearners t) (trPending t)
-    ref = fromMaybe pose (centrePose asked)
-    -- What was believed of a pose left behind was believed of the centre
-    -- too, so it isn't kept past a correction or a recentering.
-    left
-        | correcting || Recenter `elem` trPending t = Nothing
-        | otherwise = leaving
-    -- Only a pose surely the head's, its reflectors seen clearly, is
-    -- learnt from.
-    (learnt, refinements, shapeNews) = case clear of
-        Clear | settled (centreBelief asked) -> learnFrom k now pivot pose restarted
-        _ -> (lostSightOf restarted, [], Nothing)
-    (learners, calibrated) = sweepOn now pose ref learnt
-    applied = learnersPivot learners
-    seen =
-        Seen
-            [which | (which, Nothing) <- toList ((,) <$> reflectors <*> sights)]
-            (length [() | Just s <- toList sights, sightKind s == Merged])
-            unused
-            hidden
+seenFrame
+    (Look now blobs shown from known)
+    chosen@(Chosen way _ _ _)
+    (Sighting seenPose fit sights unused hidden judged)
+    t =
+        ( t
+            { trTrail = Trail (if wasLight then Nothing else Just recent) left
+            , trSizes = sizes
+            , trShowed = Just (presences sights, now)
+            , trMadeOut = Just now
+            , trCentre = asked
+            , trLearners = learners
+            , trStill = (trStill t){stillLights = lights}
+            , trPending = []
+            , trBlobs = roles (shownMask shown) [s | Just s <- toList sights] blobs
+            }
+        , Tracked
+            (relativePose (appliedLevel applied) (appliedPivot applied) ref pose)
+            (norm (poseT pose))
+            fit
+            seen
+            judged
+            chosen
+        , [Corrected evidence | correcting]
+            ++ requested
+            ++ [Refined r (learnerCalibration (learnersPivot learnt)) | r <- refinements]
+            ++ [ShapeEstimated est | Just est <- [shapeNews]]
+            ++ calibrated
+            ++ news
+        )
+        where
+            k = knownCamera known
+            m = knownClip known
+            pivot = reachPivot (knownReach known)
+            Carried believed since leaving = carryOn way now (centreBelief (trCentre t)) from
+            -- If what was tracked for a moment was a light, and is learnt as
+            -- one, it is no longer followed.
+            confirmed = standing now since
+            (lights, news) =
+                learnSeen
+                    now
+                    (clipView k m confirmed seenPose sights (biggestAt sizes (centrePose (trCentre t))))
+                    blobs
+                    (trStill t)
+            wasLight = confirmed == Unconfirmed && inNewLight news (reflectorsAt known seenPose) lights
+            -- What was expected of the reflectors at the pose seen, and what was
+            -- learnt of their sizes, as of this frame, before it.
+            expected = expecting known now seenPose
+            before = expectSizes expected
+            clear = clarity before blobs seenPose sights
+            Told pose centre fix evidence =
+                tellApart k m pivot now clear seenPose sights (Centre (centrePose (trCentre t)) believed)
+            correcting = fix /= MirrorNeither
+            recent =
+                Recent
+                    pose
+                    now
+                    ( if showing expected sights == AllShowing
+                        then now
+                        else maybe now recentAllSeen (poseContinued way from)
+                    )
+                    since
+            -- A reflector seen as a blob of its own teaches its size. One sharing
+            -- a blob has its share guessed, not seen, so teaches nothing, as one
+            -- unseen does.
+            sizes =
+                ( \size sight -> case sight of
+                    Just s | sightKind s /= Merged -> learntFrom (metres pose) (sightPixels s) size
+                    _ -> size
+                )
+                    <$> before
+                    <*> sights
+            ((asked, restarted), requested) =
+                mapAccumL
+                    (carryOut now pose)
+                    (centre, if correcting then startOver (trLearners t) else trLearners t)
+                    (trPending t)
+            ref = fromMaybe pose (centrePose asked)
+            -- What was believed of a pose left behind was believed of the centre
+            -- too, so it isn't kept past a correction or a recentering.
+            left
+                | correcting || Recenter `elem` trPending t = Nothing
+                | otherwise = leaving
+            -- Only a pose surely the head's, its reflectors seen clearly, is
+            -- learnt from.
+            (learnt, refinements, shapeNews) = case clear of
+                Clear | settled (centreBelief asked) -> learnFrom k now pivot pose restarted
+                _ -> (lostSightOf restarted, [], Nothing)
+            (learners, calibrated) = sweepOn now pose ref learnt
+            applied = learnersPivot learners
+            seen =
+                Seen
+                    [which | (which, Nothing) <- toList ((,) <$> reflectors <*> sights)]
+                    (length [() | Just s <- toList sights, sightKind s == Merged])
+                    unused
+                    hidden
 
 -- | Carry out a request at the given time, on a frame tracked at the
 -- given pose: what it changes, and the event that says so.

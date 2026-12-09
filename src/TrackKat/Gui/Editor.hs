@@ -15,6 +15,7 @@ import TrackKat.Gui.Win32 (cancelledResult, coinitApartmentThreaded, coinitDisab
 -- Calls that may hand the thread's windows messages while they wait: safe.
 foreign import ccall safe "shellapi.h ShellExecuteW"
     c_ShellExecute :: HWND -> LPCTSTR -> LPCTSTR -> LPCTSTR -> LPCTSTR -> INT -> IO HANDLE
+
 foreign import ccall safe "shlobj.h SHOpenWithDialog" c_SHOpenWithDialog :: HWND -> Ptr () -> IO CInt
 foreign import ccall unsafe "objbase.h CoInitializeEx" c_CoInitializeEx :: Ptr () -> DWORD -> IO CInt
 
@@ -36,5 +37,7 @@ openInEditor owner path = do
         unless answered $
             withCWString "notepad.exe" $ \notepad -> withCWString ("\"" ++ path ++ "\"") $ \quoted ->
                 void (execute nullPtr notepad quoted)
-  where
-    execute verb file params = fromIntegral . ptrToIntPtr <$> c_ShellExecute owner verb file params nullPtr (fromIntegral sW_SHOWNORMAL) :: IO Int
+    where
+        execute verb file params =
+            fromIntegral . ptrToIntPtr <$> c_ShellExecute owner verb file params nullPtr (fromIntegral sW_SHOWNORMAL)
+                :: IO Int

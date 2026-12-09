@@ -78,13 +78,13 @@ tests =
                     (OfferUpdate v, Just n) -> property (versionFolder v `isInfixOf` noticeText n) .&&. fmap (versionFolder v `isInfixOf`) (noticeTray n) === Just True
                     other -> counterexample (show other) False
         ]
-  where
-    isUpdate (OfferUpdate _) = True
-    isUpdate _ = False
-    failed (Left (Offline _)) = False
-    failed (Left _) = True
-    failed (Right _) = False
-    worked = either (const False) (const True) . lookFound
+    where
+        isUpdate (OfferUpdate _) = True
+        isUpdate _ = False
+        failed (Left (Offline _)) = False
+        failed (Left _) = True
+        failed (Right _) = False
+        worked = either (const False) (const True) . lookFound
 
 userLines :: [Effect] -> [String]
 userLines effects = [line | Log (ForUser line) <- effects]
@@ -127,21 +127,21 @@ data Look = Look
 -- remembered as it began, and the looks made in it.
 run :: [Round] -> (Updater, [(Double, Updates, Updater, [Look])])
 run rounds = (remembered, rows)
-  where
-    ((remembered, _), rows) = mapAccumL go (newUpdater, 0) rounds
-    go (u, clock) r =
-        let at = clock + roundAfter r
-            (u1, due) = case dueLook (roundUpdates r) (clockAt at) u of
-                Just why ->
-                    let (u', effects) = answered self why (clockAt at) (roundFound r) (roundWaiting r) u
-                     in (u', [Look at why (roundUpdates r) (roundFound r) effects])
-                Nothing -> (u, [])
-            (u2, asked, end) = case roundAsked r of
-                Just (after, found) ->
-                    let (u', effects) = answered self Asked (clockAt (at + after)) found (roundWaiting r) u1
-                     in (u', [Look (at + after) Asked (roundUpdates r) found effects], at + after)
-                Nothing -> (u1, [], at)
-         in ((u2, end), (at, roundUpdates r, u, due ++ asked))
+    where
+        ((remembered, _), rows) = mapAccumL go (newUpdater, 0) rounds
+        go (u, clock) r =
+            let at = clock + roundAfter r
+                (u1, due) = case dueLook (roundUpdates r) (clockAt at) u of
+                    Just why ->
+                        let (u', effects) = answered self why (clockAt at) (roundFound r) (roundWaiting r) u
+                         in (u', [Look at why (roundUpdates r) (roundFound r) effects])
+                    Nothing -> (u, [])
+                (u2, asked, end) = case roundAsked r of
+                    Just (after, found) ->
+                        let (u', effects) = answered self Asked (clockAt (at + after)) found (roundWaiting r) u1
+                         in (u', [Look (at + after) Asked (roundUpdates r) found effects], at + after)
+                    Nothing -> (u1, [], at)
+             in ((u2, end), (at, roundUpdates r, u, due ++ asked))
 
 -- | What is remembered after rounds.
 reached :: [Round] -> Updater
@@ -174,9 +174,9 @@ withEarlier xs = [(take i xs, x) | (i, x) <- zip [0 ..] xs]
 -- found no network.
 counted :: [Look] -> [Double]
 counted made = [lookAt l | l <- made, not (lookWhy l == Due && offline (lookFound l))]
-  where
-    offline (Left (Offline _)) = True
-    offline _ = False
+    where
+        offline (Left (Offline _)) = True
+        offline _ = False
 
 -- | Rounds ten minutes to some hours apart, with updates mostly on, looks
 -- finding anything, and the user asking now and then; simpler of fewer.
@@ -197,8 +197,8 @@ instance Arbitrary Round where
             <*> elements finds
             <*> elements offers
             <*> frequency [(3, pure Nothing), (1, Just <$> ((,) <$> choose (0, 600) <*> elements finds))]
-      where
-        every = inSeconds updateEvery
+        where
+            every = inSeconds updateEvery
     shrink =
         shrinkParts
             [ \r -> [r{roundAsked = Nothing} | isJust (roundAsked r)]

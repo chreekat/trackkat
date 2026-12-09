@@ -185,14 +185,21 @@ data Spell = InSight | OutOfSight Int Int
 
 outcome :: Spell -> Outcome
 outcome InSight = Tracked (HeadPose 0 0 0 0 0 0) 800 0 (Seen [] 0 0 0) [] (Chosen Followed Nothing)
-outcome (OutOfSight lights numbered) = Lost lights 0 (Why Following (Unfit [Finding (Name ("reason " ++ show numbered) "") impossible Nothing])) Nothing
+outcome (OutOfSight lights numbered) =
+    Lost lights 0 (Why Following (Unfit [Finding (Name ("reason " ++ show numbered) "") impossible Nothing])) Nothing
 
 -- | Spells of up to a minute each, in sight and out; simpler of fewer.
 newtype Spells = Spells [(Int, Spell)]
     deriving (Show)
 
 instance Arbitrary Spells where
-    arbitrary = Spells <$> listOf ((,) <$> chooseInt (1, 240) <*> oneof [pure InSight, OutOfSight <$> chooseInt (0, 5) <*> chooseInt (1, 2)])
+    arbitrary =
+        Spells
+            <$> listOf
+                ( (,)
+                    <$> chooseInt (1, 240)
+                    <*> oneof [pure InSight, OutOfSight <$> chooseInt (0, 5) <*> chooseInt (1, 2)]
+                )
     shrink (Spells spells) = Spells <$> shrinkList (const []) spells
 
 -- | Something that mustn't be looked at.
@@ -215,20 +222,21 @@ lampAt = (200, 150)
 -- 120 times a second, with the clip not in sight.
 lampLit :: Still
 lampLit = foldl' seen (Still MaskLights noLights) [0 .. 480 :: Int]
-  where
-    lamp = Blob (fst lampAt) (snd lampAt) 2000 200000 160 160 0
-    seen s i = s{stillLights = fst (learnUnseen (clockAt (fromIntegral i / 120)) [lamp] (const []) s)}
+    where
+        lamp = Blob (fst lampAt) (snd lampAt) 2000 200000 160 160 0
+        seen s i = s{stillLights = fst (learnUnseen (clockAt (fromIntegral i / 120)) [lamp] (const []) s)}
 
 -- | A place within so many pixels of the lamp, each way.
 genBy :: Double -> Gen (Double, Double)
-genBy most = (\du dv -> (fst lampAt + du, snd lampAt + dv)) <$> choose (negate most, most) <*> choose (negate most, most)
+genBy most =
+    (\du dv -> (fst lampAt + du, snd lampAt + dv)) <$> choose (negate most, most) <*> choose (negate most, most)
 
 -- | The lamp's own place, and the place a whole number of pixels from
 -- it, toward it.
 shrinkBy :: (Double, Double) -> [(Double, Double)]
 shrinkBy = shrinkTo lampAt (\(u, v) -> [(toward (fst lampAt) u, toward (snd lampAt) v)])
-  where
-    toward lamp x = lamp + fromIntegral (truncate (x - lamp) :: Int)
+    where
+        toward lamp x = lamp + fromIntegral (truncate (x - lamp) :: Int)
 
 -- | Where a blob is: within 25 pixels of the lamp, each way.
 newtype ByLamp = ByLamp (Double, Double)
@@ -259,7 +267,15 @@ newtype Blobs = Blobs [Blob]
 instance Arbitrary Blobs where
     arbitrary = do
         n <- chooseInt (0, 8)
-        Blobs <$> vectorOf n (oneof [genBlob 400, genBlob 5000, (\b -> b{blobX = fst lampAt + blobX b / 100, blobY = snd lampAt + blobY b / 100}) <$> genBlob 400])
+        Blobs
+            <$> vectorOf
+                n
+                ( oneof
+                    [ genBlob 400
+                    , genBlob 5000
+                    , (\b -> b{blobX = fst lampAt + blobX b / 100, blobY = snd lampAt + blobY b / 100}) <$> genBlob 400
+                    ]
+                )
     shrink (Blobs blobs) = Blobs <$> shrinkList shrinkBlob blobs
 
 -- | Seconds the clip has been tracked for, up to two.

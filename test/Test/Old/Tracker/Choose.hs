@@ -100,8 +100,8 @@ unwanted = error "a hypothesis was worked out that wasn't needed"
 -- reflectors out of sight.
 genScore :: Gen Score
 genScore = Score <$> oneof [elements limits, (+) <$> elements limits <*> choose (-1, 1), choose (-80, 0)]
-  where
-    limits = [0, nats weakScore, nats unseenScore, 2 * nats unseenScore, 3 * nats unseenScore]
+    where
+        limits = [0, nats weakScore, nats unseenScore, 2 * nats unseenScore, 3 * nats unseenScore]
 
 -- | A score at which following isn't weak, in nats: from the least such to
 -- nothing against it.
@@ -119,7 +119,12 @@ newtype Weak = Weak Score
 
 instance Arbitrary Weak where
     arbitrary = Weak <$> genScore `suchThat` (< weakScore)
-    shrink (Weak scored) = Weak <$> shrinkTo (Score (fromIntegral (ceiling (nats weakScore) - 1 :: Int))) (\(Score x) -> [Score (fromIntegral (floor x :: Int))]) scored
+    shrink (Weak scored) =
+        Weak
+            <$> shrinkTo
+                (Score (fromIntegral (ceiling (nats weakScore) - 1 :: Int)))
+                (\(Score x) -> [Score (fromIntegral (floor x :: Int))])
+                scored
 
 -- | Why a hypothesis came to nothing.
 newtype Because = Because Reason
@@ -130,7 +135,11 @@ instance Arbitrary Because where
     shrink (Because whyNot) = Because <$> earlier reasons whyNot
 
 reasons :: [Reason]
-reasons = [NoPoseFits, NothingMatches, Unfit [Finding (Name "turn" "the head would have turned faster than heads turn") impossible Nothing]]
+reasons =
+    [ NoPoseFits
+    , NothingMatches
+    , Unfit [Finding (Name "turn" "the head would have turned faster than heads turn") impossible Nothing]
+    ]
 
 -- | Why following came to nothing.
 newtype NotFollowed = NotFollowed Why
@@ -171,7 +180,9 @@ genLayout :: Gen (Layout Made)
 genLayout = do
     scored <- genScore
     way <- elements [Refound, Resumed, FoundAfresh]
-    jump <- elements [[], [Finding (Name "turn" "turned") possible Nothing], [Finding (Name "move" "moved") impossible Nothing]]
+    jump <-
+        elements
+            [[], [Finding (Name "turn" "turned") possible Nothing], [Finding (Name "move" "moved") impossible Nothing]]
     pure (Layout scored way jump ByLayout)
 
 shrinkLayout :: Layout Made -> [Layout Made]

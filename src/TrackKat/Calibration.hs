@@ -16,51 +16,52 @@
 --
 -- What the tracker applies follows the estimates slowly enough that the
 -- view doesn't visibly move when they change.
-module TrackKat.Calibration (
-    -- * What has been learnt
-    Calibration,
-    defaultCalibration,
-    estimatedLevel,
-    estimatedPivot,
-    pivotSpreadAlong,
-    levelTurning,
-    pivotTurns,
-    describeLevel,
-    describePivot,
-    describeLevelBriefly,
-    describePivotBriefly,
-    learntClip,
-    neckCanBeAt,
-    plausibleCalibration,
-    screenCalibration,
+module TrackKat.Calibration
+    ( -- * What has been learnt
+      Calibration
+    , defaultCalibration
+    , estimatedLevel
+    , estimatedPivot
+    , pivotSpreadAlong
+    , levelTurning
+    , pivotTurns
+    , describeLevel
+    , describePivot
+    , describeLevelBriefly
+    , describePivotBriefly
+    , learntClip
+    , neckCanBeAt
+    , plausibleCalibration
+    , screenCalibration
 
-    -- * Learning
-    Learner,
-    newLearner,
-    learnerCalibration,
-    learnerWindows,
-    appliedLevel,
-    appliedPivot,
-    Refinement (..),
-    learn,
-    lostSight,
-    changeClip,
-    calibrateLevel,
-    levelFromTurns,
+      -- * Learning
+    , Learner
+    , newLearner
+    , learnerCalibration
+    , learnerWindows
+    , appliedLevel
+    , appliedPivot
+    , Refinement (..)
+    , learn
+    , lostSight
+    , changeClip
+    , calibrateLevel
+    , levelFromTurns
 
-    -- * Windows of turning
-    TurnWindow,
-    windowSeconds,
-    startWindow,
-    addPose,
-    windowStart,
-    windowTurn,
-    turnFit,
+      -- * Windows of turning
+    , TurnWindow
+    , windowSeconds
+    , startWindow
+    , addPose
+    , windowStart
+    , windowTurn
+    , turnFit
 
-    -- * Saving
-    renderCalibration,
-    parseCalibration,
-) where
+      -- * Saving
+    , renderCalibration
+    , parseCalibration
+    )
+where
 
 import Data.Char (isSpace)
 import Data.List (maximumBy)
@@ -71,23 +72,51 @@ import Text.Printf (printf)
 import TrackKat.Linear
 import TrackKat.Number
 import TrackKat.Pose
-import TrackKat.Term (Bound (..), Finding, Measure (..), Name (..), Tally, Term, Verdict (..), about, accepts, atLeast, atMost, gate, noTally, possible, rejections, tally)
-import TrackKat.World (Instant, Seconds, World (..), inMillimetres, inPerSecond, inSeconds, seconds, times, world, (.-.))
+import TrackKat.Term
+    ( Bound (..)
+    , Finding
+    , Measure (..)
+    , Name (..)
+    , Tally
+    , Term
+    , Verdict (..)
+    , about
+    , accepts
+    , atLeast
+    , atMost
+    , gate
+    , noTally
+    , possible
+    , rejections
+    , tally
+    )
+import TrackKat.World
+    ( Instant
+    , Seconds
+    , World (..)
+    , inMillimetres
+    , inPerSecond
+    , inSeconds
+    , seconds
+    , times
+    , world
+    , (.-.)
+    )
 
 -- | Estimates of up and of the neck pivot, with the evidence for each.
 data Calibration = Calibration
     { upTurning :: !Turning
-    -- ^ the turns learnt from, for up
+      -- ^ the turns learnt from, for up
     , pivotInfo :: !M33
-    -- ^ information about the pivot from windows of turning, per mm
-    -- squared, faded as in Note [Learning the pivot]; the prior's isn't in it
+      -- ^ information about the pivot from windows of turning, per mm
+      -- squared, faded as in Note [Learning the pivot]; the prior's isn't in it
     , pivotMoment :: !V3
-    -- ^ the right-hand side to 'pivotInfo''s normal equations
+      -- ^ the right-hand side to 'pivotInfo''s normal equations
     , pivotWindows :: !Double
-    -- ^ windows of turning learnt from, older ones faded
+      -- ^ windows of turning learnt from, older ones faded
     , pivotPrior :: !V3
-    -- ^ where the pivot is on most heads, for the clip as it is mounted
-    -- (see 'mountPivot'), in the head's axes
+      -- ^ where the pivot is on most heads, for the clip as it is mounted
+      -- (see 'mountPivot'), in the head's axes
     }
     deriving (Eq, Show)
 
@@ -100,7 +129,8 @@ instance Eq Turning where
     Turning m w _ == Turning m' w' _ = (m, w) == (m', w')
 
 instance Show Turning where
-    showsPrec d (Turning m w _) = showParen (d > 10) (showString "turning " . showsPrec 11 m . showString " " . showsPrec 11 w)
+    showsPrec d (Turning m w _) =
+        showParen (d > 10) (showString "turning " . showsPrec 11 m . showString " " . showsPrec 11 w)
 
 -- | Turns' axes summed as a 'Turning' is, and the degrees in that.
 turning :: M33 -> Double -> Turning
@@ -129,8 +159,8 @@ defaultCalibration =
         , pivotWindows = 0
         , pivotPrior = prior
         }
-  where
-    prior = mountPivot standardMounting
+    where
+        prior = mountPivot standardMounting
 
 -- | A calibration for a clip mounted as given: what was learnt kept, the
 -- pivot held near where it is on most heads for that mounting along what
@@ -161,8 +191,8 @@ turningAxes :: M33 -> [(Double, V3)]
 turningAxes scatter = case filter ((>= turnDegrees) . fst) axes of
     [] -> [maximumBy (comparing fst) axes]
     enough -> enough
-  where
-    axes = eigenSymmetric scatter
+    where
+        axes = eigenSymmetric scatter
 
 -- | The camera's level as estimated: its axes turned so that the learnt up
 -- is up.
@@ -173,7 +203,8 @@ estimatedLevel = levelFromUp . estimatedUp
 -- left, y down, z back, from the middle of the clip's two lower
 -- reflectors; see Note [Mounting] in "TrackKat.Pose"), mm.
 estimatedPivot :: Calibration -> V3
-estimatedPivot c = fromMaybe (pivotPrior c) (solve3 (pivotPrecision c) (priorInfo `mulMV` pivotPrior c ^+^ pivotMoment c))
+estimatedPivot c =
+    fromMaybe (pivotPrior c) (solve3 (pivotPrecision c) (priorInfo `mulMV` pivotPrior c ^+^ pivotMoment c))
 
 -- | All that is known of the pivot: the prior's information and the
 -- windows', per mm squared.
@@ -236,8 +267,8 @@ describePivot (Just centre) c =
         sz
         sx
         (pivotTurns c)
-  where
-    (V3 x y z, V3 sx sy sz) = pivotInLevelAxes centre c
+    where
+        (V3 x y z, V3 sx sy sz) = pivotInLevelAxes centre c
 
 -- | The learnt level as the window shows it, shorter than 'describeLevel'.
 describeLevelBriefly :: Calibration -> String
@@ -245,7 +276,11 @@ describeLevelBriefly c
     | levelTurning c <= 0 = "Level: " ++ notLearnt
     | otherwise =
         let (down, right) = cameraTilt (estimatedLevel c)
-         in printf "Camera tipped %.1f° down and %.1f° to its right, from %.0f° of head turning." down right (levelTurning c)
+         in printf
+                "Camera tipped %.1f° down and %.1f° to its right, from %.0f° of head turning."
+                down
+                right
+                (levelTurning c)
 
 -- | The learnt pivot as the window shows it, shorter than 'describePivot'.
 describePivotBriefly :: Maybe Pose -> Calibration -> String
@@ -269,19 +304,23 @@ describePivotBriefly (Just centre) c =
         sx
         (if x >= 0 then "left" else "right" :: String)
         (pivotTurns c)
-  where
-    (V3 x y z, V3 sx sy sz) = pivotInLevelAxes centre c
+    where
+        (V3 x y z, V3 sx sy sz) = pivotInLevelAxes centre c
 
 -- | The learnt pivot along the level axes with the head at the given
 -- centre, and its standard error along each, mm.
 pivotInLevelAxes :: Pose -> Calibration -> (V3, V3)
-pivotInLevelAxes centre c = (inLevelAxes level centre (estimatedPivot c), V3 (along (V3 1 0 0)) (along (V3 0 1 0)) (along (V3 0 0 1)))
-  where
-    level = estimatedLevel c
-    -- The head's direction that is the given level direction at the
-    -- centre, the turn from one set of axes to the other being orthogonal.
-    along e = pivotSpreadAlong c (V3 (dot e (toLevel (V3 1 0 0))) (dot e (toLevel (V3 0 1 0))) (dot e (toLevel (V3 0 0 1))))
-    toLevel = inLevelAxes level centre
+pivotInLevelAxes centre c =
+    (inLevelAxes level centre (estimatedPivot c), V3 (along (V3 1 0 0)) (along (V3 0 1 0)) (along (V3 0 0 1)))
+    where
+        level = estimatedLevel c
+        -- The head's direction that is the given level direction at the
+        -- centre, the turn from one set of axes to the other being orthogonal.
+        along e =
+            pivotSpreadAlong
+                c
+                (V3 (dot e (toLevel (V3 1 0 0))) (dot e (toLevel (V3 0 1 0))) (dot e (toLevel (V3 0 0 1))))
+        toLevel = inLevelAxes level centre
 
 -- | Where the clip's reflectors (left, right, top) sit on the head once
 -- both the level and the pivot have been learnt, given the head's pose at
@@ -290,8 +329,8 @@ pivotInLevelAxes centre c = (inLevelAxes level centre (estimatedPivot c), V3 (al
 learntClip :: Model -> Maybe Pose -> Calibration -> Maybe (V3, V3, V3)
 learntClip m (Just centre) c
     | levelTurning c > 0 && pivotTurns c > 0 = Just (onHead (mLeft m), onHead (mRight m), onHead (mTop m))
-  where
-    onHead p = inHeadAxes (estimatedLevel c) centre (p ^-^ estimatedPivot c)
+    where
+        onHead p = inHeadAxes (estimatedLevel c) centre (p ^-^ estimatedPivot c)
 learntClip _ _ _ = Nothing
 
 -- * Up
@@ -364,12 +403,17 @@ addTurn rot c
     | otherwise =
         let fade = if upWeight c + degrees > upMemory then (upMemory - degrees) / upWeight c else 1
          in Just
-                c{upTurning = turning (scaleM fade (upScatter c) `addM` scaleM degrees (outer axis axis)) (fade * upWeight c + degrees)}
-  where
-    v = rotationVector rot
-    turned = norm v * 180 / pi
-    degrees = min turnMost turned
-    axis = normalize v
+                c
+                    { upTurning =
+                        turning
+                            (scaleM fade (upScatter c) `addM` scaleM degrees (outer axis axis))
+                            (fade * upWeight c + degrees)
+                    }
+    where
+        v = rotationVector rot
+        turned = norm v * 180 / pi
+        degrees = min turnMost turned
+        axis = normalize v
 
 -- | Take an explicitly calibrated level as half of what is remembered, so
 -- that everyday turning goes on refining it.
@@ -383,18 +427,18 @@ withLevel l = turnedAbout (upMemory / 2) (levelUp l)
 -- Nothing if they come to less turning than learning uses an up after.
 levelFromTurns :: [M33] -> Maybe Level
 levelFromTurns rots = levelFromUp (pointingUp (snd (maximumBy (comparing fst) (upAxes swept)))) <$ usableUp swept
-  where
-    swept = fst (foldl' turn (defaultCalibration, Nothing) rots)
-    -- A turn ends once it shows an axis.
-    turn (c, Nothing) r = (c, Just r)
-    turn (c, Just r0) r = maybe (c, Just r0) (\c' -> (c', Just r)) (addTurn (r `mulMM` transpose r0) c)
+    where
+        swept = fst (foldl' turn (defaultCalibration, Nothing) rots)
+        -- A turn ends once it shows an axis.
+        turn (c, Nothing) r = (c, Just r)
+        turn (c, Just r0) r = maybe (c, Just r0) (\c' -> (c', Just r)) (addTurn (r `mulMM` transpose r0) c)
 
 -- | A calibration whose turning, so many degrees of it, was all about the
 -- given up.
 turnedAbout :: Double -> V3 -> Calibration -> Calibration
 turnedAbout weight up c = c{upTurning = turning (scaleM weight (outer u u)) weight}
-  where
-    u = normalize up
+    where
+        u = normalize up
 
 -- * Pivot
 
@@ -412,8 +456,16 @@ plausiblePivot m = accepts (neckCanBeAt "pivot" m)
 -- behind the reflectors, and within its 'neckWithin' of the clip.
 neckCanBeAt :: String -> Model -> Term V3
 neckCanBeAt what m =
-    atLeast (Name (what ++ " behind") ("the " ++ what ++ " would be in front of the clip, where no neck is")) "mm" (inMillimetres (neckBehindClip world)) (\p -> dot p (towardHead m))
-        <> atMost (Name (what ++ " away") ("the " ++ what ++ " would be further from the clip than a neck is")) "mm" (inMillimetres (neckWithin world)) norm
+    atLeast
+        (Name (what ++ " behind") ("the " ++ what ++ " would be in front of the clip, where no neck is"))
+        "mm"
+        (inMillimetres (neckBehindClip world))
+        (\p -> dot p (towardHead m))
+        <> atMost
+            (Name (what ++ " away") ("the " ++ what ++ " would be further from the clip than a neck is"))
+            "mm"
+            (inMillimetres (neckWithin world))
+            norm
 
 -- | Whether what was learnt of the pivot is plausible for the given clip.
 -- A calibration whose pivot isn't came from mirror-image poses, and its
@@ -531,20 +583,20 @@ windowFit = inMillimetres (times 2 (neckWander world))
 -- | Sums over a window's poses, enough to fit the point that stays still.
 data TurnWindow = TurnWindow
     { windowStart :: !Instant
-    -- ^ time of the first pose
+      -- ^ time of the first pose
     , wFirst :: !M33
-    -- ^ rotation of the first pose
+      -- ^ rotation of the first pose
     , wCount :: !Int
     , wRot :: !M33
-    -- ^ sum of rotations
+      -- ^ sum of rotations
     , wRotT :: !V3
-    -- ^ sum of transposed rotations times translations
+      -- ^ sum of transposed rotations times translations
     , wTrans :: !V3
-    -- ^ sum of translations
+      -- ^ sum of translations
     , wSquares :: !Double
-    -- ^ sum of squared translations
+      -- ^ sum of squared translations
     , wSpan :: !Double
-    -- ^ furthest the head turned from the first pose, radians
+      -- ^ furthest the head turned from the first pose, radians
     }
 
 -- | A window of turning that starts at the time given, with the pose
@@ -579,19 +631,19 @@ addWindow :: Model -> TurnWindow -> Calibration -> Either [Finding] Calibration
 addWindow m w c
     | accepts (usable m) fitted = Right added
     | otherwise = Left (rejections (usable m) fitted)
-  where
-    fitted = Fitted w own fit (estimatedPivot added)
-    (a, b) = normalEquations w
-    (own, fit) = fixedPoint holdStrength (estimatedPivot c) w
-    weight = windowPoses / (fromIntegral (wCount w) * (fit * fit + windowNoise * windowNoise))
-    info = scaleM weight a
-    (remembered, rememberedMoment) = forgetBeyondMemory (pivotInfo c `addM` info, pivotMoment c ^+^ weight *^ b)
-    added =
-        c
-            { pivotInfo = remembered
-            , pivotMoment = rememberedMoment
-            , pivotWindows = pivotWindows c * (1 - 1 / countMemory) + 1
-            }
+    where
+        fitted = Fitted w own fit (estimatedPivot added)
+        (a, b) = normalEquations w
+        (own, fit) = fixedPoint holdStrength (estimatedPivot c) w
+        weight = windowPoses / (fromIntegral (wCount w) * (fit * fit + windowNoise * windowNoise))
+        info = scaleM weight a
+        (remembered, rememberedMoment) = forgetBeyondMemory (pivotInfo c `addM` info, pivotMoment c ^+^ weight *^ b)
+        added =
+            c
+                { pivotInfo = remembered
+                , pivotMoment = rememberedMoment
+                , pivotWindows = pivotWindows c * (1 - 1 / countMemory) + 1
+                }
 
 -- | A window of turning as fitted: the window, the point that moved least
 -- during it and the RMS distance, mm, it moved, and what the pivot would
@@ -623,31 +675,31 @@ usable m =
 -- estimate.
 forgetBeyondMemory :: (M33, V3) -> (M33, V3)
 forgetBeyondMemory (info0, moment0) = foldl' forget (info0, moment0) (eigenSymmetric info0)
-  where
-    most = 1 / (pivotMemorySpread * pivotMemorySpread)
-    forget (info, moment) (e, u)
-        | e <= most = (info, moment)
-        | otherwise = (info `addM` scaleM (most - e) (outer u u), moment ^-^ ((1 - most / e) * dot u moment) *^ u)
+    where
+        most = 1 / (pivotMemorySpread * pivotMemorySpread)
+        forget (info, moment) (e, u)
+            | e <= most = (info, moment)
+            | otherwise = (info `addM` scaleM (most - e) (outer u u), moment ^-^ ((1 - most / e) * dot u moment) *^ u)
 
 -- | The normal equations A p = b of a window's fit of a fixed point.
 normalEquations :: TurnWindow -> (M33, V3)
 normalEquations w = (a, b)
-  where
-    n = fromIntegral (wCount w)
-    s = wRot w
-    a = scaleM n identity `addM` scaleM (-1 / n) (transpose s `mulMM` s)
-    b = (1 / n) *^ mulMV (transpose s) (wTrans w) ^-^ wRotT w
+    where
+        n = fromIntegral (wCount w)
+        s = wRot w
+        a = scaleM n identity `addM` scaleM (-1 / n) (transpose s `mulMM` s)
+        b = (1 / n) *^ mulMV (transpose s) (wTrans w) ^-^ wRotT w
 
 -- | The point, in the model's axes, that moved least during a window, held
 -- toward the given point with the given strength (against 1 for each pose
 -- and squared mm moved); and the RMS distance, mm, it moved.
 fixedPoint :: Double -> V3 -> TurnWindow -> (V3, Double)
 fixedPoint strength near w = (p, sqrt (max 0 (dot p (mulMV a p) - 2 * dot b p + squares) / n))
-  where
-    (a, b) = normalEquations w
-    n = fromIntegral (wCount w)
-    squares = wSquares w - dot (wTrans w) (wTrans w) / n
-    p = fromMaybe near (solve3 (a `addM` scaleM strength identity) (b ^+^ strength *^ near))
+    where
+        (a, b) = normalEquations w
+        n = fromIntegral (wCount w)
+        squares = wSquares w - dot (wTrans w) (wTrans w) / n
+        p = fromMaybe near (solve3 (a `addM` scaleM strength identity) (b ^+^ strength *^ near))
 
 -- | The furthest, in degrees, the head turned during a window from where
 -- it was at its start.
@@ -660,9 +712,9 @@ windowTurn w = wSpan w * 180 / pi
 -- the given point.
 turnFit :: Double -> V3 -> TurnWindow -> Double
 turnFit weight near w = moved * moved + weight * dot off off
-  where
-    (p, moved) = fixedPoint (weight * fromIntegral (wCount w)) near w
-    off = p ^-^ near
+    where
+        (p, moved) = fixedPoint (weight * fromIntegral (wCount w)) near w
+        off = p ^-^ near
 
 solve3 :: M33 -> V3 -> Maybe V3
 solve3 (M33 (V3 a b d) (V3 e f g) (V3 h i j)) (V3 x y z) =
@@ -686,32 +738,32 @@ outer (V3 a b d) v = M33 (a *^ v) (b *^ v) (d *^ v)
 -- rotations.
 eigenSymmetric :: M33 -> [(Double, V3)]
 eigenSymmetric m0 = [(at diagonal i i, column vectors i) | i <- [0, 1, 2]]
-  where
-    rows (M33 (V3 a b c) (V3 d e f) (V3 g h i)) = [[a, b, c], [d, e, f], [g, h, i]]
-    at x i j = x !! i !! j
-    column x j = V3 (at x 0 j) (at x 1 j) (at x 2 j)
-    (diagonal, vectors) = iterate sweep (rows m0, rows identity) !! 8
-    sweep acc = foldl' rotate acc [(0, 1), (0, 2), (1, 2)]
-    -- Zero the (p, q) element with a rotation J: A to J^T A J, V to V J.
-    rotate (am, vm) (p, q)
-        | abs apq < 1e-300 = (am, vm)
-        | otherwise = (mul (transposeL j) (mul am j), mul vm j)
-      where
-        apq = at am p q
-        theta = (at am q q - at am p p) / (2 * apq)
-        t = signum theta / (abs theta + sqrt (theta * theta + 1)) + (if theta == 0 then 1 else 0)
-        cs = 1 / sqrt (t * t + 1)
-        sn = t * cs
-        j = [[entry r k | k <- [0, 1, 2]] | r <- [0, 1, 2]]
-        entry r k
-            | (r, k) == (p, p) || (r, k) == (q, q) = cs
-            | (r, k) == (p, q) = sn
-            | (r, k) == (q, p) = negate sn
-            | r == k = 1
-            | otherwise = 0
-    mul x y = [[sum (zipWith (*) row col) | col <- transposeL y] | row <- x]
-    transposeL [r0, r1, r2] = zipWith3 (\x y z -> [x, y, z]) r0 r1 r2
-    transposeL _ = []
+    where
+        rows (M33 (V3 a b c) (V3 d e f) (V3 g h i)) = [[a, b, c], [d, e, f], [g, h, i]]
+        at x i j = x !! i !! j
+        column x j = V3 (at x 0 j) (at x 1 j) (at x 2 j)
+        (diagonal, vectors) = iterate sweep (rows m0, rows identity) !! 8
+        sweep acc = foldl' rotate acc [(0, 1), (0, 2), (1, 2)]
+        -- Zero the (p, q) element with a rotation J: A to J^T A J, V to V J.
+        rotate (am, vm) (p, q)
+            | abs apq < 1e-300 = (am, vm)
+            | otherwise = (mul (transposeL j) (mul am j), mul vm j)
+            where
+                apq = at am p q
+                theta = (at am q q - at am p p) / (2 * apq)
+                t = signum theta / (abs theta + sqrt (theta * theta + 1)) + (if theta == 0 then 1 else 0)
+                cs = 1 / sqrt (t * t + 1)
+                sn = t * cs
+                j = [[entry r k | k <- [0, 1, 2]] | r <- [0, 1, 2]]
+                entry r k
+                    | (r, k) == (p, p) || (r, k) == (q, q) = cs
+                    | (r, k) == (p, q) = sn
+                    | (r, k) == (q, p) = negate sn
+                    | r == k = 1
+                    | otherwise = 0
+        mul x y = [[sum (zipWith (*) row col) | col <- transposeL y] | row <- x]
+        transposeL [r0, r1, r2] = zipWith3 (\x y z -> [x, y, z]) r0 r1 r2
+        transposeL _ = []
 
 -- * Learning
 
@@ -719,34 +771,34 @@ eigenSymmetric m0 = [(at diagonal i i, column vectors i) | i <- [0, 1, 2]]
 -- follows the estimates slowly.
 data Learner = Learner
     { lModel :: !Model
-    -- ^ the clip, which says where a neck can be
+      -- ^ the clip, which says where a neck can be
     , lCalibration :: !Calibration
     , lTurn :: !(Maybe (Instant, M33))
-    -- ^ time and rotation at the start of the turn being watched
+      -- ^ time and rotation at the start of the turn being watched
     , lWindow :: !(Maybe TurnWindow)
     , lLast :: !(Maybe Instant)
-    -- ^ time of the last pose seen
+      -- ^ time of the last pose seen
     , lUp :: !V3
-    -- ^ up as applied
+      -- ^ up as applied
     , lPivot :: !V3
-    -- ^ pivot as applied
+      -- ^ pivot as applied
     , lToldUp :: !V3
-    -- ^ up as last reported
+      -- ^ up as last reported
     , lToldPivot :: !V3
-    -- ^ pivot as last reported
+      -- ^ pivot as last reported
     , lWindows :: !Tally
-    -- ^ windows of turning taken for the pivot, and those not, by what
-    -- rejected them
+      -- ^ windows of turning taken for the pivot, and those not, by what
+      -- rejected them
     }
 
 -- | Start learning about a head wearing the given clip from a calibration,
 -- applying it at once.
 newLearner :: Model -> Calibration -> Learner
 newLearner m c = Learner m mc Nothing Nothing Nothing up pivot up pivot noTally
-  where
-    mc = mountedCalibration (mMount m) c
-    up = fromMaybe cameraUp (usableUp mc)
-    pivot = estimatedPivot mc
+    where
+        mc = mountedCalibration (mMount m) c
+        up = fromMaybe cameraUp (usableUp mc)
+        pivot = estimatedPivot mc
 
 -- | What has been learnt, as it would be saved.
 learnerCalibration :: Learner -> Calibration
@@ -807,29 +859,29 @@ learn now pose l =
         }
     , [LevelRefined | levelNews] ++ [PivotRefined | pivotNewsNow]
     )
-  where
-    r = poseR pose
-    dt = maybe 0 (\t -> inSeconds (max (seconds 0) (min longestStep (now .-. t)))) (lLast l)
-    -- A turn ends when it has turned far enough, or taken too long.
-    (c1, turn') = case lTurn l of
-        Just (t0, r0)
-            | now .-. t0 > turnSeconds -> (lCalibration l, Just (now, r))
-            | norm (rotationVector turned) >= turnDegrees * pi / 180 ->
-                (fromMaybe (lCalibration l) (addTurn turned (lCalibration l)), Just (now, r))
-            | otherwise -> (lCalibration l, lTurn l)
-          where
-            turned = r `mulMM` transpose r0
-        Nothing -> (lCalibration l, Just (now, r))
-    (c2, window', windows') = case maybe (startWindow now pose) (addPose pose) (lWindow l) of
-        w
-            | now .-. windowStart w >= windowSeconds -> case addWindow (lModel l) w c1 of
-                Right added -> (added, Nothing, tally (Accepted possible) (lWindows l))
-                Left failed -> (c1, Nothing, tally (Rejected failed) (lWindows l))
-            | otherwise -> (c1, Just w, lWindows l)
-    upEst = estimatedUp c2
-    pivotEst = estimatedPivot c2
-    levelNews = any (\up -> angleBetween up (lToldUp l) >= upNews * pi / 180) (usableUp c2)
-    pivotNewsNow = pivotWindows c2 >= pivotConfident && norm (pivotEst ^-^ lToldPivot l) >= pivotNews
+    where
+        r = poseR pose
+        dt = maybe 0 (\t -> inSeconds (max (seconds 0) (min longestStep (now .-. t)))) (lLast l)
+        -- A turn ends when it has turned far enough, or taken too long.
+        (c1, turn') = case lTurn l of
+            Just (t0, r0)
+                | now .-. t0 > turnSeconds -> (lCalibration l, Just (now, r))
+                | norm (rotationVector turned) >= turnDegrees * pi / 180 ->
+                    (fromMaybe (lCalibration l) (addTurn turned (lCalibration l)), Just (now, r))
+                | otherwise -> (lCalibration l, lTurn l)
+                where
+                    turned = r `mulMM` transpose r0
+            Nothing -> (lCalibration l, Just (now, r))
+        (c2, window', windows') = case maybe (startWindow now pose) (addPose pose) (lWindow l) of
+            w
+                | now .-. windowStart w >= windowSeconds -> case addWindow (lModel l) w c1 of
+                    Right added -> (added, Nothing, tally (Accepted possible) (lWindows l))
+                    Left failed -> (c1, Nothing, tally (Rejected failed) (lWindows l))
+                | otherwise -> (c1, Just w, lWindows l)
+        upEst = estimatedUp c2
+        pivotEst = estimatedPivot c2
+        levelNews = any (\up -> angleBetween up (lToldUp l) >= upNews * pi / 180) (usableUp c2)
+        pivotNewsNow = pivotWindows c2 >= pivotConfident && norm (pivotEst ^-^ lToldPivot l) >= pivotNews
 
 -- | The estimated up, once it is from enough turning to apply.
 usableUp :: Calibration -> Maybe V3
@@ -842,8 +894,8 @@ towards :: Double -> V3 -> V3 -> V3
 towards limit from to
     | d <= limit = to
     | otherwise = from ^+^ (limit / d) *^ (to ^-^ from)
-  where
-    d = norm (to ^-^ from)
+    where
+        d = norm (to ^-^ from)
 
 -- | The clip went out of sight, or its pose is in doubt: turns and windows
 -- in progress end.
@@ -888,10 +940,10 @@ renderCalibration c =
         , "pivot windows = " ++ renderNumber (pivotWindows c)
         , "pivot information = " ++ unwords (map renderNumber [a, b, d, f, g, j])
         ]
-  where
-    vector (V3 x y z) = unwords (map renderNumber [x, y, z])
-    pivot = estimatedPivot c
-    M33 (V3 a b d) (V3 _ f g) (V3 _ _ j) = scaleM perSquareCm (pivotPrecision c)
+    where
+        vector (V3 x y z) = unwords (map renderNumber [x, y, z])
+        pivot = estimatedPivot c
+        M33 (V3 a b d) (V3 _ f g) (V3 _ _ j) = scaleM perSquareCm (pivotPrecision c)
 
 -- | Information per square mm in square cm.
 perSquareCm :: Double
@@ -908,14 +960,19 @@ perSquareCm = 100
 -- soon outweighs them.
 windowInfo :: M33 -> M33
 windowInfo saved = foldr add zeroM [(min limit (max 0 e), u) | (e, u) <- eigenSymmetric fromWindows]
-  where
-    most = 1 / (pivotMemorySpread * pivotMemorySpread)
-    precision = scaleM (1 / perSquareCm) saved
-    olderBuild = maximum (map fst (eigenSymmetric precision)) > 1.01 * (most + 1 / (priorSpread * priorSpread))
-    (fromWindows, limit)
-        | olderBuild = (scaleM (windowPoses / (fromIntegral olderWindowPoses * (1 + windowNoise * windowNoise))) (saved `addM` scaleM (-1) identity), most / 10)
-        | otherwise = (precision `addM` scaleM (-1) priorInfo, most)
-    add (e, u) acc = acc `addM` scaleM e (outer u u)
+    where
+        most = 1 / (pivotMemorySpread * pivotMemorySpread)
+        precision = scaleM (1 / perSquareCm) saved
+        olderBuild = maximum (map fst (eigenSymmetric precision)) > 1.01 * (most + 1 / (priorSpread * priorSpread))
+        (fromWindows, limit)
+            | olderBuild =
+                ( scaleM
+                    (windowPoses / (fromIntegral olderWindowPoses * (1 + windowNoise * windowNoise)))
+                    (saved `addM` scaleM (-1) identity)
+                , most / 10
+                )
+            | otherwise = (precision `addM` scaleM (-1) priorInfo, most)
+        add (e, u) acc = acc `addM` scaleM e (outer u u)
 
 -- | Poses in a window of earlier builds: a window's at the world's
 -- 'frameRate', 60.
@@ -945,28 +1002,28 @@ parseCalibration mount str = do
                 , pivotPrior = prior
                 }
         )
-  where
-    line acc (n, l) =
-        acc >>= \s -> case break (== '=') (takeWhile (/= '#') l) of
-            (name, '=' : value) -> either (Left . (where_ n ++)) Right (setting s (trim name) (words value))
-            (blank, _)
-                | all isSpace blank -> Right s
-                | otherwise -> Left (where_ n ++ "expected name = value")
-    where_ n = "line " ++ show n ++ ": "
-    setting s name value = case (name, traverse parseNumber value) of
-        ("up", Just [x, y, z]) | norm (V3 x y z) > 0 -> Right s{fUp = Just (V3 x y z)}
-        ("up", _) -> Left "up is three numbers, not all zero"
-        ("turning", Just [w]) | w >= 0 -> Right s{fTurning = Just w}
-        ("turning", _) -> Left "turning is a number of degrees, at least 0"
-        ("pivot", Just [x, y, z]) -> Right s{fPivot = Just (V3 x y z)}
-        ("pivot", _) -> Left "pivot is three numbers"
-        ("pivot windows", Just [w]) | w >= 0 -> Right s{fWindows = Just w}
-        ("pivot windows", _) -> Left "pivot windows is a number, at least 0"
-        ("pivot information", Just [a, b, d, f, g, j])
-            | a > 0, f > 0, j > 0 -> Right s{fInfo = Just (M33 (V3 a b d) (V3 b f g) (V3 d g j))}
-        ("pivot information", _) -> Left "pivot information is six numbers, the first, fourth, and sixth positive"
-        _ -> Left ("unknown setting " ++ show name)
-    trim = f . f where f = reverse . dropWhile isSpace
+    where
+        line acc (n, l) =
+            acc >>= \s -> case break (== '=') (takeWhile (/= '#') l) of
+                (name, '=' : value) -> either (Left . (where_ n ++)) Right (setting s (trim name) (words value))
+                (blank, _)
+                    | all isSpace blank -> Right s
+                    | otherwise -> Left (where_ n ++ "expected name = value")
+        where_ n = "line " ++ show n ++ ": "
+        setting s name value = case (name, traverse parseNumber value) of
+            ("up", Just [x, y, z]) | norm (V3 x y z) > 0 -> Right s{fUp = Just (V3 x y z)}
+            ("up", _) -> Left "up is three numbers, not all zero"
+            ("turning", Just [w]) | w >= 0 -> Right s{fTurning = Just w}
+            ("turning", _) -> Left "turning is a number of degrees, at least 0"
+            ("pivot", Just [x, y, z]) -> Right s{fPivot = Just (V3 x y z)}
+            ("pivot", _) -> Left "pivot is three numbers"
+            ("pivot windows", Just [w]) | w >= 0 -> Right s{fWindows = Just w}
+            ("pivot windows", _) -> Left "pivot windows is a number, at least 0"
+            ("pivot information", Just [a, b, d, f, g, j])
+                | a > 0, f > 0, j > 0 -> Right s{fInfo = Just (M33 (V3 a b d) (V3 b f g) (V3 d g j))}
+            ("pivot information", _) -> Left "pivot information is six numbers, the first, fourth, and sixth positive"
+            _ -> Left ("unknown setting " ++ show name)
+        trim = f . f where f = reverse . dropWhile isSpace
 
 -- | A calibration file's settings as read so far.
 data File = File

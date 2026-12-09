@@ -19,9 +19,12 @@ tests = group "Settings" $ do
             (taken, rest) = takeSaved ["startup", "updates"] desk
          in taken == [("startup", "on")] && fst (takeSaved ["startup", "lean"] rest) == [("lean", "view")]
     check "a switch reads its own words, and anything else as its default" $
-        map (toggleChecked (Toggle "trackir" "trackkat" Unchecked)) ["trackir", "trackkat", ""] == [Checked, Unchecked, Unchecked]
-            && map (toggleChecked (Toggle "view" "screen" Checked)) ["view", "screen", "?"] == [Checked, Unchecked, Checked]
+        map (toggleChecked (Toggle "trackir" "trackkat" Unchecked)) ["trackir", "trackkat", ""]
+                == [Checked, Unchecked, Unchecked]
+            && map (toggleChecked (Toggle "view" "screen" Checked)) ["view", "screen", "?"]
+                == [Checked, Unchecked, Checked]
     check "a switch writes its own words" $
         map (toggleValue (Toggle "on" "off" Unchecked)) [Checked, Unchecked] == ["on", "off"]
     check "a slider shows a number as the nearest position in its range, and nothing else" $
-        map sliderPosition ["45", "45.6", "150", "-3", "x", ""] == [Just 45, Just 46, Just 100, Just 0, Nothing, Nothing]
+        map sliderPosition ["45", "45.6", "150", "-3", "x", ""]
+            == [Just 45, Just 46, Just 100, Just 0, Nothing, Nothing]

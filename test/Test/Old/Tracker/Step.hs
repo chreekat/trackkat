@@ -52,8 +52,8 @@ tests =
                     (_, Tracked{outSeen = seen, outChosen = chosen}, _) -> seen === Seen [] 0 0 0 .&&. chosen === Chosen FoundAfresh Nothing
                     (_, Lost{outWhy = why}, _) -> counterexample (explainWhy why) False
         ]
-  where
-    fresh = newTracker defaultIntrinsics headset MaskLights defaultCalibration
+    where
+        fresh = newTracker defaultIntrinsics headset MaskLights defaultCalibration
 
 -- | What the camera sees: the clip, if it is there, and other lights.
 data Scene = Scene (Maybe Placing) [Disc]
@@ -67,10 +67,18 @@ discs (Scene clip others) = maybe [] (pointDiscs defaultIntrinsics headset allLi
 -- lights, without the clip, and with it turned less.
 instance Arbitrary Scene where
     arbitrary = Scene <$> oneof [pure Nothing, Just <$> genClipApart 30 (400, 1500) headset] <*> others
-      where
-        others = do
-            n <- chooseInt (0, 4)
-            vectorOf n ((,) <$> ((,) <$> choose (20, fromIntegral frameWidth - 20) <*> choose (20, fromIntegral frameHeight - 20)) <*> choose (2, 14))
+        where
+            others = do
+                n <- chooseInt (0, 4)
+                vectorOf
+                    n
+                    ( (,)
+                        <$> ( (,)
+                                <$> choose (20, fromIntegral frameWidth - 20)
+                                <*> choose (20, fromIntegral frameHeight - 20)
+                            )
+                        <*> choose (2, 14)
+                    )
     shrink =
         shrinkParts
             [ \(Scene clip others) -> [Scene clip fewer | fewer <- shrinkList (const []) others]

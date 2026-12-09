@@ -40,7 +40,14 @@ simulations =
                 -- Reported about the level learnt, which fifteen seconds of
                 -- glancing leave off by a degree or so, and after recentering on
                 -- the head facing the camera.
-                angleOff = maximum (0 : [maximum (map abs [yaw hp - y, pitch hp - p, roll hp - r]) | ((t, _, Tracked{outPose = hp}, _), _) <- rows, let (y, p, r) = turned t])
+                angleOff =
+                    maximum
+                        ( 0
+                            : [ maximum (map abs [yaw hp - y, pitch hp - p, roll hp - r])
+                              | ((t, _, Tracked{outPose = hp}, _), _) <- rows
+                              , let (y, p, r) = turned t
+                              ]
+                        )
                 cal = trackerCalibration tracker
                 pivotOff = norm (estimatedPivot cal ^-^ neck)
                 drawn = learntClip m (trackerCentre tracker) cal
@@ -48,7 +55,8 @@ simulations =
                 -- axes mirrored: x to the wearer's right, y up, z forward.
                 expected = (neck ^-^ mLeft m, neck ^-^ mRight m, neck ^-^ mTop m)
                 drawnOff = case drawn of
-                    Just (l, r, t) -> let (l', r', t') = expected in maximum [norm (l ^-^ l'), norm (r ^-^ r'), norm (t ^-^ t')]
+                    Just (l, r, t) ->
+                        let (l', r', t') = expected in maximum [norm (l ^-^ l'), norm (r ^-^ r'), norm (t ^-^ t')]
                     Nothing -> 1 / 0
                 name = "a clip " ++ how ++ (if look == AsTape then ", on tabs" else ", points")
             checkShowing (name ++ ": followed") ("its pose off by at most " ++ show poseOff ++ " degrees (reflectors apart, and all), its turning reported off by " ++ show angleOff) $

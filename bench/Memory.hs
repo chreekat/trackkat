@@ -8,4 +8,6 @@ import qualified Test.Memory
 import qualified Test.Old.Memory
 
 main :: IO ()
-main = defaultMain (testGroup "memory" [Test.Memory.simulations, testGroup "the old tracker" [Test.Old.Memory.simulations]])
+main =
+    defaultMain
+        (testGroup "memory" [Test.Memory.simulations, testGroup "the old tracker" [Test.Old.Memory.simulations]])

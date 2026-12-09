@@ -41,18 +41,26 @@ simulations = group "Lights" $ do
         cold = map fst coldRows
         coldStart = firstTracked 0 cold
         coldUnmasked = firstTracked 0 (map fst (snd (coldWith NoMasking)))
-    checkShowing "the clip where the user's camera saw it" (show (map (project defaultIntrinsics (fidgeting 0)) [mLeft clipBent, mRight clipBent, mTop clipBent])) True
+    checkShowing
+        "the clip where the user's camera saw it"
+        (show (map (project defaultIntrinsics (fidgeting 0)) [mLeft clipBent, mRight clipBent, mTop clipBent]))
+        True
     checkShowing "with the fire lit, the clip found" (show coldStart ++ " s after a cold start, ignoring " ++ show (ignored coldRows)) $
         maybe False (< 3.5) coldStart && all nearFire (ignored coldRows) && length (ignored coldRows) == 1
-    checkShowing "then followed" (show (summed (after 3.5 cold))) $ lostCount (after 3.5 cold) == 0 && fst (worstError cold) < 1.5
-    checkShowing "the masked fire reported" (show (take 1 (seens (after 3.5 cold)))) $ all ((> 0) . seenMasked) (seens (after 3.5 cold))
+    checkShowing "then followed" (show (summed (after 3.5 cold))) $
+        lostCount (after 3.5 cold) == 0 && fst (worstError cold) < 1.5
+    checkShowing "the masked fire reported" (show (take 1 (seens (after 3.5 cold)))) $
+        all ((> 0) . seenMasked) (seens (after 3.5 cold))
     checkShowing "without the mask, never found" (show coldUnmasked) $ isNothing coldUnmasked
     let roles = [(role, distance (blobX b, blobY b) fireAt < 30) | (b, role) <- trackerBlobs coldTracker]
     checkShowing "the last frame's blobs: the reflectors, and the fire masked" (show roles) $
-        length [() | (ReflectorBlob, _) <- roles] == 3 && and [role == MaskedBlob | (role, True) <- roles] && all (\(role, byFire) -> byFire || role == ReflectorBlob) roles
+        length [() | (ReflectorBlob, _) <- roles] == 3
+            && and [role == MaskedBlob | (role, True) <- roles]
+            && all (\(role, byFire) -> byFire || role == ReflectorBlob) roles
 
     -- Lost for a second and a half with the fire lit, and found again.
-    let refinding = trackFramesEvents clipBent (withFire fireAt [(t, fidgeting t, lit (t < 5 || t > 6.5), True) | t <- at120 8])
+    let refinding =
+            trackFramesEvents clipBent (withFire fireAt [(t, fidgeting t, lit (t < 5 || t > 6.5), True) | t <- at120 8])
         refound = fmap (subtract 6.5) (firstTracked 6.5 (map fst (snd refinding)))
     checkShowing "found again with the fire lit after" (show refound ++ " s") $ maybe False (< 0.05) refound
 
@@ -67,8 +75,11 @@ simulations = group "Lights" $ do
     checkShowing "the fire at" (show passFire ++ " learnt before the head passes " ++ show passIgnored) $
         length passIgnored == 1 && all (\p -> distance p passFire < 10) passIgnored
     checkShowing "the head passing in front of the fire" (show (summed (after 4 passed), maximum (0 : map (length . seenMissing) (seens (after 4 passed))))) $
-        lostCount (after 4 passed) == 0 && all (null . seenMissing) (seens (after 4 passed)) && fst (worstError (after 4 passed)) < 1.5
-    checkShowing "the fire not taken to have moved with the head" (show (moved passRows, forgotten passRows)) $ null (moved passRows) && null (forgotten passRows)
+        lostCount (after 4 passed) == 0
+            && all (null . seenMissing) (seens (after 4 passed))
+            && fst (worstError (after 4 passed)) < 1.5
+    checkShowing "the fire not taken to have moved with the head" (show (moved passRows, forgotten passRows)) $
+        null (moved passRows) && null (forgotten passRows)
 
     -- The fire goes out: it is forgotten after a while.
     let (_, outRows) = trackFramesEvents clipBent (withFire fireAt [(t, fidgeting t, (0, 0, 0), t < 5) | t <- at30 60])
@@ -78,8 +89,13 @@ simulations = group "Lights" $ do
             _ -> False
     -- Before it was learnt, the fire and its flames were at times taken
     -- for the clip, as three big blobs; masked, never.
-    checkShowing "the fire masked isn't taken for the clip" (show [(t, s) | ((t, _, Tracked{outSeen = s}, _), _) <- outRows, t > 3]) $ all isLost [o | ((t, _, o, _), _) <- outRows, t > 3.5]
-    let (_, unmaskedRows) = trackFramesEventsWith NoMasking clipBent (withFire fireAt [(t, fidgeting t, (0, 0, 0), True) | t <- at30 10])
+    checkShowing "the fire masked isn't taken for the clip" (show [(t, s) | ((t, _, Tracked{outSeen = s}, _), _) <- outRows, t > 3]) $
+        all isLost [o | ((t, _, o, _), _) <- outRows, t > 3.5]
+    let (_, unmaskedRows) =
+            trackFramesEventsWith
+                NoMasking
+                clipBent
+                (withFire fireAt [(t, fidgeting t, (0, 0, 0), True) | t <- at30 10])
     check "without the mask, nothing learnt or masked" $
         null (ignored unmaskedRows) && and [m == 0 | ((_, _, Lost{outMasked = m}, _), _) <- unmaskedRows]
 
@@ -87,7 +103,10 @@ simulations = group "Lights" $ do
     -- reflectors, still with the fire for as long as it takes to learn it,
     -- are learnt with it but found in it at once, and not announced; then,
     -- being matched, they are never masked.
-    let (_, stillRows) = trackFramesEvents clipBent (withFire fireAt [(t, raised (headSeen bentWorn 0 0 0), allLit, True) | t <- at30 60])
+    let (_, stillRows) =
+            trackFramesEvents
+                clipBent
+                (withFire fireAt [(t, raised (headSeen bentWorn 0 0 0), allLit, True) | t <- at30 60])
         stilled = map fst stillRows
     checkShowing "a still head isn't masked" (show (summed stilled, ignored stillRows)) $
         lostCount stilled <= 93 && lostCount (after 3.5 stilled) == 0 && map nearFire (ignored stillRows) == [True]
@@ -122,7 +141,8 @@ simulations = group "Lights" $ do
             back = after (held + 3) (map fst heldRows)
         checkShowing ("held still for " ++ show (round held :: Int) ++ " s with " ++ name ++ ", no light learnt") (show (ignored heldRows, forgotten heldRows)) $
             null (ignored heldRows)
-        checkShowing ("held still with " ++ name ++ ", and afterwards followed") (show (summed back)) $ lostCount back == 0 && fst (worstError back) < 1.5
+        checkShowing ("held still with " ++ name ++ ", and afterwards followed") (show (summed back)) $
+            lostCount back == 0 && fst (worstError back) < 1.5
     let (_, mirrorRows) = trackNoisy clipBent 1 [(t, headSeen 60 0 0 0, allLit) | t <- at30 60]
     checkShowing "held still on the mirror image" (show (length (filter isMirrored (map fst mirrorRows))) ++ ", no light learnt " ++ show (ignored mirrorRows)) $
         null (ignored mirrorRows)
@@ -133,13 +153,20 @@ simulations = group "Lights" $ do
     let (_, pairRows) = trackNoisy clipBent 1 (heldScene 20 (const (lookingDown, (1, 1, 0))) True)
         pairTracked = [t | (t, _, Tracked{}, _) <- after 5 (map fst pairRows), t < 22]
         pairBack = after 23 (map fst pairRows)
-    checkShowing "with the lower pair in view, lost after a while, not tracked for" (show (length pairTracked) ++ " frames") $ null pairTracked
-    checkShowing "and followed when all three are back" (show (summed pairBack)) $ lostCount pairBack == 0 && fst (worstError pairBack) < 1.5
+    checkShowing "with the lower pair in view, lost after a while, not tracked for" (show (length pairTracked) ++ " frames") $
+        null pairTracked
+    checkShowing "and followed when all three are back" (show (summed pairBack)) $
+        lostCount pairBack == 0 && fst (worstError pairBack) < 1.5
 
     -- A lamp the size of a reflector is learnt as quickly as a fire while
     -- the clip is tracked elsewhere with all three reflectors in view.
     let lamp = ((156, 297), 10)
-        (_, lampRows) = trackFramesEvents clipBent [(t, fidgeting t, renderDiscs (lamp : pointDiscs defaultIntrinsics clipBent allLit (fidgeting t))) | t <- at30 8]
+        (_, lampRows) =
+            trackFramesEvents
+                clipBent
+                [ (t, fidgeting t, renderDiscs (lamp : pointDiscs defaultIntrinsics clipBent allLit (fidgeting t)))
+                | t <- at30 8
+                ]
     checkShowing "a lamp the size of a reflector learnt beside the tracked clip" (show [(t, p) | ((t, _, _, _), evs) <- lampRows, LightIgnored p _ <- evs]) $
         case [(t, p) | ((t, _, _, _), evs) <- lampRows, LightIgnored p _ <- evs] of
             [(t, p)] -> t < 3.5 && nearFire p
@@ -162,7 +189,10 @@ simulations = group "Lights" $ do
             wandering $
                 [(t, fidgeting t, clipLit allLit (fidgeting t)) | t <- between 0 10 30]
                     ++ [(t, fidgeting 0, []) | t <- between 10 (10 + gone) 5]
-                    ++ [(t, pose, discs) | t <- between (10 + gone) (20 + gone) 30, let (pose, discs) = back (t - 10 - gone)]
+                    ++ [ (t, pose, discs)
+                       | t <- between (10 + gone) (20 + gone) 30
+                       , let (pose, discs) = back (t - 10 - gone)
+                       ]
         nearer = let Pose r p = fidgeting 0 in Pose r (p ^+^ V3 0 0 (-300))
         glint t = ((300 + 120 * cos (2 * pi * t / 2), 250 + 40 * sin (2 * pi * t / 2)), 9)
         -- (how it is put back, the head and discs since it was, when all
@@ -175,9 +205,11 @@ simulations = group "Lights" $ do
     forM_ returns $ \(name, back, showing) -> do
         let (_, backRows) = trackFramesEvents clipBent (putBack back)
             shown = 10 + gone + showing
-        checkShowing ("put back on after 15 minutes, held still with " ++ name ++ ", no light learnt") (show (ignored backRows)) $ null (ignored backRows)
+        checkShowing ("put back on after 15 minutes, held still with " ++ name ++ ", no light learnt") (show (ignored backRows)) $
+            null (ignored backRows)
         checkShowing ("put back on with " ++ name ++ ", and tracked") (show (fmap (subtract shown) (firstTracked shown (map fst backRows))) ++ " s after all three show, then followed " ++ show (summed (after (shown + 1) (map fst backRows)))) $
-            maybe False (< 1) (fmap (subtract shown) (firstTracked shown (map fst backRows))) && lostCount (after (shown + 1) (map fst backRows)) == 0
+            maybe False (< 1) (fmap (subtract shown) (firstTracked shown (map fst backRows)))
+                && lostCount (after (shown + 1) (map fst backRows)) == 0
 
     -- The clip lying still in view for 10 minutes, as on the desk, beside
     -- a fire, then picked up and worn. Lying with two reflectors run
@@ -188,10 +220,20 @@ simulations = group "Lights" $ do
     let lyingFor = 600
         lyingDown place =
             wandering $
-                [(t, fidgeting t, heads ++ occluded heads (fireDiscs fireAt i)) | (i, t) <- zip [0 ..] (between 0 10 30), let heads = clipLit allLit (fidgeting t)]
-                    ++ [(t, place, clipLit allLit place ++ fireDiscs fireAt i) | (i, t) <- zip [0 ..] (between 10 (10 + lyingFor) 10)]
-                    ++ [(t, fidgeting 0, fireDiscs fireAt i) | (i, t) <- zip [0 ..] (between (10 + lyingFor) (11 + lyingFor) 30)]
-                    ++ [(t, pose, heads ++ occluded heads (fireDiscs fireAt i)) | (i, t) <- zip [0 ..] (between (11 + lyingFor) (16 + lyingFor) 30), let pose = glancingAt (t - 11 - lyingFor); heads = clipLit allLit pose]
+                [ (t, fidgeting t, heads ++ occluded heads (fireDiscs fireAt i))
+                | (i, t) <- zip [0 ..] (between 0 10 30)
+                , let heads = clipLit allLit (fidgeting t)
+                ]
+                    ++ [ (t, place, clipLit allLit place ++ fireDiscs fireAt i)
+                       | (i, t) <- zip [0 ..] (between 10 (10 + lyingFor) 10)
+                       ]
+                    ++ [ (t, fidgeting 0, fireDiscs fireAt i)
+                       | (i, t) <- zip [0 ..] (between (10 + lyingFor) (11 + lyingFor) 30)
+                       ]
+                    ++ [ (t, pose, heads ++ occluded heads (fireDiscs fireAt i))
+                       | (i, t) <- zip [0 ..] (between (11 + lyingFor) (16 + lyingFor) 30)
+                       , let pose = glancingAt (t - 11 - lyingFor); heads = clipLit allLit pose
+                       ]
         wornAt = 11 + lyingFor
         runTogether = Pose (rotYXZ 30 (-70) 10) (V3 120 200 650)
         (_, desked) = trackFramesEvents clipBent (lyingDown runTogether)
@@ -202,7 +244,8 @@ simulations = group "Lights" $ do
             && map snd (moved desked) == deskLights
             && all (\(t, _) -> t > wornAt && t < wornAt + 1) (moved desked)
             && null (forgotten desked)
-    checkShowing "and the clip worn followed" (show (summed (after (wornAt + 1) (map fst desked)))) $ lostCount (after (wornAt + 1) (map fst desked)) == 0
+    checkShowing "and the clip worn followed" (show (summed (after (wornAt + 1) (map fst desked)))) $
+        lostCount (after (wornAt + 1) (map fst desked)) == 0
     let (_, flat) = trackFramesEvents clipBent (lyingDown (Pose (rotYXZ 10 (-40) 0) (V3 120 200 650)))
         onDesk = after 10.5 (filter (\(t, _, _, _) -> t < 10 + lyingFor) (map fst flat))
     checkShowing "lying on the desk at a pose a head can be at, mostly tracked there" (show (lostCount onDesk, length onDesk)) $
@@ -214,10 +257,19 @@ simulations = group "Lights" $ do
     -- pair held still in view is learnt. Then the top reflector shows, the
     -- clip is found in what was learnt, and as the head turns, the lights
     -- are seen to move with it and are forgotten at once.
-    let coldPair = [(t, pose, l) | t <- at30 40, let (pose, l) = if t < 30 then (fidgeting 0, (1, 1, 0)) else if t < 32 then (fidgeting 0, allLit) else (glancingAt (t - 32), allLit)]
+    let coldPair =
+            [ (t, pose, l)
+            | t <- at30 40
+            , let (pose, l) =
+                    if t < 30
+                        then (fidgeting 0, (1, 1, 0))
+                        else if t < 32 then (fidgeting 0, allLit) else (glancingAt (t - 32), allLit)
+            ]
         (_, coldPairRows) = trackNoisy clipBent 1 coldPair
         coldPairTracked = map fst coldPairRows
     checkShowing "the lower pair learnt from a cold start" (show (ignored coldPairRows) ++ ", forgotten as it moves " ++ show (moved coldPairRows)) $
-        length (ignored coldPairRows) == 2 && length (moved coldPairRows) == 2 && all (\(t, _) -> t > 32 && t < 33) (moved coldPairRows)
+        length (ignored coldPairRows) == 2
+            && length (moved coldPairRows) == 2
+            && all (\(t, _) -> t > 32 && t < 33) (moved coldPairRows)
     checkShowing "the clip found in them and followed" (show (summed (after 30.5 coldPairTracked))) $
         lostCount (after 30.5 coldPairTracked) == 0 && fst (worstError (after 30.5 coldPairTracked)) < 1.5

@@ -5,20 +5,21 @@
 -- Command sequences ported from linuxtrack's @tir_hw.c@ (MIT licence,
 -- Copyright (c) 2009 Tulthix, uglyDwarf). Most opcodes are undocumented; the
 -- names below are linuxtrack's best guesses.
-module TrackKat.Camera (
-    Camera,
-    Settings (..),
-    defaultSettings,
-    OpenError (..),
-    CameraSilent (..),
-    vendorId,
-    withCamera,
-    withPackets,
-    Light (..),
-    withLights,
-    Log,
-    hex,
-) where
+module TrackKat.Camera
+    ( Camera
+    , Settings (..)
+    , defaultSettings
+    , OpenError (..)
+    , CameraSilent (..)
+    , vendorId
+    , withCamera
+    , withPackets
+    , Light (..)
+    , withLights
+    , Log
+    , hex
+    )
+where
 
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (link, withAsync)
@@ -53,11 +54,11 @@ inEp = 0x82
 -- | How the camera is set up when it is opened.
 data Settings = Settings
     { threshold :: Int
-    -- ^ pixel brightness cut-off, 30..253
+      -- ^ pixel brightness cut-off, 30..253
     , irBrightness :: Int
-    -- ^ IR illuminator level, 5..7
+      -- ^ IR illuminator level, 5..7
     , statusLights :: Bool
-    -- ^ use the two green lights (see 'withLights')
+      -- ^ use the two green lights (see 'withLights')
     }
     deriving (Show)
 
@@ -105,31 +106,31 @@ withCamera ctx logger settings act = do
         explainClaim (USB.claim h)
         bracket_ (initialise cam) (shutdown cam) (act cam)
             `finally` USB.release h
-  where
-    openOrExplain = do
-        r <- try (USB.openFirst ctx vendorId [productIdV3])
-        case r of
-            Right x -> pure x
-            Left e -> do
-                -- libusb's open can fail with NOT_FOUND even when the device is
-                -- attached (on Windows, depending on the state of the vendor
-                -- driver), so check whether it is really there.
-                attached <- any isCamera <$> USB.listDevices ctx
-                throwIO $ case () of
-                    _
-                        | not attached -> NoCamera
-                        | USB.usbCode e `elem` [USB.errNotFound, USB.errNotSupported] -> WrongDriver (USB.usbName e)
-                        | USB.usbCode e == USB.errAccess -> InUse
-                        | otherwise -> OpenFailed e
-    isCamera d = USB.devVendor d == vendorId && USB.devProduct d == productIdV3
-    explainClaim io = do
-        r <- try io
-        case r of
-            Right () -> pure ()
-            Left e
-                | USB.usbCode e `elem` [USB.errBusy, USB.errAccess] -> throwIO InUse
-                | USB.usbCode e == USB.errNotSupported -> throwIO (WrongDriver (USB.usbName e))
-                | otherwise -> throwIO (OpenFailed e)
+    where
+        openOrExplain = do
+            r <- try (USB.openFirst ctx vendorId [productIdV3])
+            case r of
+                Right x -> pure x
+                Left e -> do
+                    -- libusb's open can fail with NOT_FOUND even when the device is
+                    -- attached (on Windows, depending on the state of the vendor
+                    -- driver), so check whether it is really there.
+                    attached <- any isCamera <$> USB.listDevices ctx
+                    throwIO $ case () of
+                        _
+                            | not attached -> NoCamera
+                            | USB.usbCode e `elem` [USB.errNotFound, USB.errNotSupported] -> WrongDriver (USB.usbName e)
+                            | USB.usbCode e == USB.errAccess -> InUse
+                            | otherwise -> OpenFailed e
+        isCamera d = USB.devVendor d == vendorId && USB.devProduct d == productIdV3
+        explainClaim io = do
+            r <- try io
+            case r of
+                Right () -> pure ()
+                Left e
+                    | USB.usbCode e `elem` [USB.errBusy, USB.errAccess] -> throwIO InUse
+                    | USB.usbCode e == USB.errNotSupported -> throwIO (WrongDriver (USB.usbName e))
+                    | otherwise -> throwIO (OpenFailed e)
 
 -- | Start video and run the action with a source of the camera's packets.
 -- The source blocks until a USB transfer arrives (or a second passes) and
@@ -215,9 +216,9 @@ setLights :: Camera -> Light -> Light -> IO ()
 setLights cam first second
     | statusLights (camSettings cam) = send cam (Cmd4 0x19 0x04 0x00 (bit 0x20 first .|. bit 0x02 second))
     | otherwise = pure ()
-  where
-    bit b On = b
-    bit _ Off = 0
+    where
+        bit b On = b
+        bit _ Off = 0
 
 -- | Run the action with a way to say which lights you want, as often as you
 -- like. A thread of its own changes them once a choice has held for a
@@ -247,20 +248,20 @@ drain cam = do
 -- | Send a request and wait up to ~2 s for a reply matching the predicate.
 request :: Camera -> Command -> (B.ByteString -> Maybe a) -> IO (Maybe a)
 request cam cmd match = go (20 :: Int)
-  where
-    go 0 = pure Nothing
-    go n = do
-        send cam cmd
-        deadline <- (+ 0.1) <$> getMonotonicTime
-        r <- waitUntil deadline
-        maybe (go (n - 1)) (pure . Just) r
-    waitUntil deadline = do
-        b <- USB.bulkRead (camHandle cam) inEp 16384 500
-        case match b of
-            Just x -> pure (Just x)
-            Nothing -> do
-                now <- getMonotonicTime
-                if now > deadline then pure Nothing else waitUntil deadline
+    where
+        go 0 = pure Nothing
+        go n = do
+            send cam cmd
+            deadline <- (+ 0.1) <$> getMonotonicTime
+            r <- waitUntil deadline
+            maybe (go (n - 1)) (pure . Just) r
+        waitUntil deadline = do
+            b <- USB.bulkRead (camHandle cam) inEp 16384 500
+            case match b of
+                Just x -> pure (Just x)
+                Nothing -> do
+                    now <- getMonotonicTime
+                    if now > deadline then pure Nothing else waitUntil deadline
 
 readStatus :: Camera -> IO (Maybe Status)
 readStatus cam = do
@@ -329,6 +330,6 @@ shutdown cam = do
 -- | Bytes as two hex digits each, spaced, for diagnostics.
 hex :: B.ByteString -> String
 hex = unwords . map byte . B.unpack
-  where
-    byte w = [digits !! fromIntegral (w `shiftR` 4), digits !! fromIntegral (w .&. 0xF)]
-    digits = "0123456789ABCDEF"
+    where
+        byte w = [digits !! fromIntegral (w `shiftR` 4), digits !! fromIntegral (w .&. 0xF)]
+        digits = "0123456789ABCDEF"

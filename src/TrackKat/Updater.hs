@@ -2,17 +2,18 @@
 -- of what it finds. "TrackKat.Install" does the looking, on Windows.
 --
 -- See Note [What looking for updates promises].
-module TrackKat.Updater (
-    Updater,
-    newUpdater,
-    Looking (..),
-    updateEvery,
-    dueLook,
-    Effect (..),
-    begun,
-    answered,
-    offerNotice,
-) where
+module TrackKat.Updater
+    ( Updater
+    , newUpdater
+    , Looking (..)
+    , updateEvery
+    , dueLook
+    , Effect (..)
+    , begun
+    , answered
+    , offerNotice
+    )
+where
 
 import TrackKat.Config (Updates (..))
 import TrackKat.Display (Notice (..), UpdateStatus (..))
@@ -40,8 +41,8 @@ import TrackKat.World (Instant, Seconds, seconds, (.-.))
 -- | What trackkat remembers of its looks for a newer version.
 data Updater = Updater
     { uLooked :: Maybe Instant
-    -- ^ when it last looked, counting only looks that put off the next:
-    -- see 'answered'
+      -- ^ when it last looked, counting only looks that put off the next:
+      -- see 'answered'
     , uFailure :: FailureLogged
     }
     deriving (Eq, Show)
@@ -94,7 +95,8 @@ begun Due = []
 --
 -- A look puts off the next unless it was unasked and found no network, as
 -- just after waking from sleep.
-answered :: Version -> Looking -> Instant -> Either LookFailure (Maybe Version) -> Offer -> Updater -> (Updater, [Effect])
+answered
+    :: Version -> Looking -> Instant -> Either LookFailure (Maybe Version) -> Offer -> Updater -> (Updater, [Effect])
 answered self why now found waiting (Updater _ logged) = case (found, waiting) of
     -- Offline, or behind a proxy that won't let it through: the log
     -- says so when asked, and otherwise once until a look works, so
@@ -105,10 +107,14 @@ answered self why now found waiting (Updater _ logged) = case (found, waiting) o
         let line = "Can't reach GitHub to look for a newer trackkat; is the network up? (" ++ err ++ ")"
          in case why of
                 Due -> (Updater Nothing logged, [Log (ForDeveloper line)])
-                Asked -> (Updater (Just now) logged, [Log (ForUser line), ShowStatus (UpdateNote "No network; try later.")])
+                Asked ->
+                    (Updater (Just now) logged, [Log (ForUser line), ShowStatus (UpdateNote "No network; try later.")])
     (Left (Unavailable err), _) ->
         failed
-            ("No update information on GitHub just now (a new build may be being published); try again in a few minutes. (" ++ err ++ ")")
+            ( "No update information on GitHub just now (a new build may be being published); try again in a few minutes. ("
+                ++ err
+                ++ ")"
+            )
             "Nothing on GitHub now; try later."
     (Left (LookFailed err), _) -> failed ("Can't look for a newer trackkat: " ++ err) "Can't check now: see the log."
     (Right (Just v), _) ->
@@ -121,19 +127,18 @@ answered self why now found waiting (Updater _ logged) = case (found, waiting) o
         , [Log (ForUser ("trackkat is up to date (" ++ versionFolder self ++ ").")) | why == Asked]
             ++ [ShowStatus (UpToDate ("Up to date (" ++ versionFolder self ++ ")."))]
         )
-  where
-    worked = Updater (Just now) NoFailureLogged
-    failed line short =
-        ( Updater (Just now) FailureLogged
-        ,
-            [ Log $ case (why, logged) of
-                (Due, FailureLogged) -> ForDeveloper line
-                _ -> ForUser line
-            , ShowStatus (UpdateNote short)
-            ]
-        )
-    ready v = "trackkat " ++ describeVersion v ++ " is ready: restart to update, or it starts next time."
-    readyShort v = versionFolder v ++ " is ready."
+    where
+        worked = Updater (Just now) NoFailureLogged
+        failed line short =
+            ( Updater (Just now) FailureLogged
+            , [ Log $ case (why, logged) of
+                    (Due, FailureLogged) -> ForDeveloper line
+                    _ -> ForUser line
+              , ShowStatus (UpdateNote short)
+              ]
+            )
+        ready v = "trackkat " ++ describeVersion v ++ " is ready: restart to update, or it starts next time."
+        readyShort v = versionFolder v ++ " is ready."
 
 -- | What the strip across the top of the window says of an offer, given
 -- the folder this copy runs from.

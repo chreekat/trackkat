@@ -45,12 +45,12 @@ data Options = Options
     , optList :: Bool
     , optBlobs :: Bool
     , optClip :: Maybe ClipShape
-    -- ^ from @--clip@, or else trackkat.conf's
+      -- ^ from @--clip@, or else trackkat.conf's
     , optFocal :: Double
     , optMasking :: Maybe Masking
-    -- ^ from @--no-mask@, or else trackkat.conf's
+      -- ^ from @--no-mask@, or else trackkat.conf's
     , optTracker :: Maybe WhichTracker
-    -- ^ from @--tracker@, or else trackkat.conf's
+      -- ^ from @--tracker@, or else trackkat.conf's
     , optRecord :: Maybe FilePath
     , optReplay :: Maybe FilePath
     , optEveryFrame :: Bool
@@ -134,7 +134,8 @@ parseArgs ("--tracker" : "old" : r) o = parseArgs r o{optTracker = Just OldTrack
 parseArgs ("--tracker" : "new" : r) o = parseArgs r o{optTracker = Just NewTracker}
 parseArgs ("--tracker" : _) _ = Left "--tracker wants old or new"
 parseArgs ("--no-status-led" : r) o = parseArgs r o{optSettings = (optSettings o){statusLights = False}}
-parseArgs ("--threshold" : n : r) o | Just v <- parseCount n = parseArgs r o{optSettings = (optSettings o){threshold = v}}
+parseArgs ("--threshold" : n : r) o
+    | Just v <- parseCount n = parseArgs r o{optSettings = (optSettings o){threshold = v}}
 parseArgs ("--ir" : n : r) o | Just v <- parseCount n = parseArgs r o{optSettings = (optSettings o){irBrightness = v}}
 parseArgs (a : _) _ = Left ("unrecognized argument: " ++ a)
 
@@ -142,7 +143,22 @@ main :: IO ()
 main = do
     hSetBuffering stdout LineBuffering
     args <- getArgs
-    opts <- case parseArgs args (Options defaultSettings False False False Nothing (focal defaultIntrinsics) Nothing Nothing Nothing Nothing False False) of
+    opts <- case parseArgs
+        args
+        ( Options
+            defaultSettings
+            False
+            False
+            False
+            Nothing
+            (focal defaultIntrinsics)
+            Nothing
+            Nothing
+            Nothing
+            Nothing
+            False
+            False
+        ) of
         Right o -> pure o
         Left err -> hPutStrLn stderr (err ++ "\n\n" ++ usage) >> exitFailure
     let logger = putStrLn . ("# " ++)
@@ -171,7 +187,8 @@ main = do
                 (Nothing, FromFile path) -> " from " ++ path
                 (Nothing, NoFile why) -> " (default; " ++ why ++ ")"
     case (optMasking opts, source) of
-        (Nothing, FromFile path) | masking == NoMasking -> logger ("not ignoring still lights: ignore lights = off in " ++ path)
+        (Nothing, FromFile path)
+            | masking == NoMasking -> logger ("not ignoring still lights: ignore lights = off in " ++ path)
         _ -> pure ()
     let used = config{clip = clipUsed, lightMasking = masking, chosenTracker = which}
     (USB.withContext $ \ctx -> withCamera ctx logger (optSettings opts) (run opts args used))
@@ -216,7 +233,11 @@ userConfig :: IO (Config, Source)
 #if defined(mingw32_HOST_OS)
 userConfig =
     try (configFile <$> findPaths) >>= \case
-        Left e -> pure (defaultConfig, NoFile ("can't find trackkat's settings folder: " ++ displayException (e :: IOException)))
+        Left e ->
+            pure
+                ( defaultConfig
+                , NoFile ("can't find trackkat's settings folder: " ++ displayException (e :: IOException))
+                )
         Right path -> do
             exists <- doesFileExist path
             if not exists
@@ -303,7 +324,8 @@ track opts cam rec tracking0 = do
             writeIORef tracking $! tracking'
             let t' = trackingTracker tracking'
             mapM_ (putStrLn . describeEvent (trackerCentre t')) events
-            mapM_ putStrLn =<< atomicModifyIORef' told (\was -> let (now', said) = tell opts t' outcome was in (now', said))
+            mapM_ putStrLn
+                =<< atomicModifyIORef' told (\was -> let (now', said) = tell opts t' outcome was in (now', said))
             pure (outcome, trackerBlobs t')
     let loop lights next = do
             (_, pkts) <- next
@@ -353,7 +375,11 @@ replayFile opts path = do
         given =
             [ named
             | named@(name, _) <- settingValues (renderConfig used)
-            , name `elem` (["clip" | Just _ <- [optClip opts]] ++ ["ignore lights" | Just _ <- [optMasking opts]] ++ ["tracker" | Just _ <- [optTracker opts]])
+            , name
+                `elem` ( ["clip" | Just _ <- [optClip opts]]
+                            ++ ["ignore lights" | Just _ <- [optMasking opts]]
+                            ++ ["tracker" | Just _ <- [optTracker opts]]
+                       )
             ]
         start =
             recorded
@@ -402,10 +428,12 @@ replayFile opts path = do
             (InputEntry t (Press Calibrate), _) -> putStrLn (at t "# c Enter pressed") >> go printed was latest rest
             (InputEntry t (Mark m), _) -> putStrLn (at t ("# mark " ++ show m)) >> go printed was latest rest
             (InputEntry t ClearCalibration, _) -> putStrLn (at t "# calibration cleared") >> go printed was latest rest
-            (InputEntry t (Setting name value), _) -> putStrLn (at t ("# setting " ++ name ++ " = " ++ value)) >> go printed was latest rest
+            (InputEntry t (Setting name value), _) ->
+                putStrLn (at t ("# setting " ++ name ++ " = " ++ value)) >> go printed was latest rest
             (CorruptEntry t why, _) -> putStrLn (at t ("# corrupt packet: " ++ why)) >> go printed was latest rest
             (NoteEntry t text, _) -> putStrLn (at t ("# " ++ text)) >> go printed was latest rest
-            (Unreadable n why, _) -> hPutStrLn stderr (path ++ ": line " ++ show n ++ ": " ++ why ++ "; stopping there") >> pure latest
+            (Unreadable n why, _) ->
+                hPutStrLn stderr (path ++ ": line " ++ show n ++ ": " ++ why ++ "; stopping there") >> pure latest
     final <- go (-1 / 0, 0 :: Int) (either (const (Told Nothing [])) nothingTold (startTracker start)) Nothing replayed
     -- What the recording says of the clip's shape, sure or not, and what
     -- became of its windows of head turning.
@@ -428,25 +456,25 @@ nothingTold = Told Nothing . trackerWindows
 -- not learnt from, with what ruled it out.
 tell :: Options -> Tracker -> Outcome -> Told -> (Told, [String])
 tell opts tracker outcome (Told was windows) = (Told why windows', lost ++ found ++ ruledOut)
-  where
-    why = case outcome of
-        Lost{outWhy = w} -> Just w
-        Tracked{} -> Nothing
-    lost = case (was, outcome) of
-        (before, Lost{outBlobs = n, outWhy = w})
-            | maybe True (not . sameWhy w) before ->
-                ["# lost, with " ++ show n ++ " blob" ++ (if n == 1 then "" else "s") ++ ": " ++ explainWhy w]
-        _ -> []
-    found = case outcome of
-        Tracked{outHow = how} -> maybe [] (\said -> ["# " ++ said]) (explainUnusual how)
-        Lost{} -> []
-    windows' = trackerWindows tracker
-    ruledOut =
-        [ "# a window of turning not used for the " ++ what ++ ": " ++ renderFindings (tallyLast now')
-        | optExplain opts
-        , ((what, now'), (_, before)) <- zip windows' windows
-        , tallyRejected now' > tallyRejected before
-        ]
+    where
+        why = case outcome of
+            Lost{outWhy = w} -> Just w
+            Tracked{} -> Nothing
+        lost = case (was, outcome) of
+            (before, Lost{outBlobs = n, outWhy = w})
+                | maybe True (not . sameWhy w) before ->
+                    ["# lost, with " ++ show n ++ " blob" ++ (if n == 1 then "" else "s") ++ ": " ++ explainWhy w]
+            _ -> []
+        found = case outcome of
+            Tracked{outHow = how} -> maybe [] (\said -> ["# " ++ said]) (explainUnusual how)
+            Lost{} -> []
+        windows' = trackerWindows tracker
+        ruledOut =
+            [ "# a window of turning not used for the " ++ what ++ ": " ++ renderFindings (tallyLast now')
+            | optExplain opts
+            , ((what, now'), (_, before)) <- zip windows' windows
+            , tallyRejected now' > tallyRejected before
+            ]
 
 isTracked :: Outcome -> Bool
 isTracked Tracked{} = True
@@ -471,7 +499,13 @@ describeEvent _ (LightMoved p how) = "# " ++ describeLightMoved p how
 -- | A frame's line; if explaining, with what tracking judged it by.
 showOutcome :: Options -> Outcome -> String
 showOutcome opts (Lost n masked why) =
-    "lost: " ++ show n ++ " blob" ++ (if n == 1 then "" else "s") ++ ", need 3" ++ (if masked > 0 then ", " ++ describeMasked masked else "") ++ (if optExplain opts then "   " ++ explainWhy why else "")
+    "lost: "
+        ++ show n
+        ++ " blob"
+        ++ (if n == 1 then "" else "s")
+        ++ ", need 3"
+        ++ (if masked > 0 then ", " ++ describeMasked masked else "")
+        ++ (if optExplain opts then "   " ++ explainWhy why else "")
 showOutcome opts (Tracked hp dist err seen how) =
     printf
         "yaw %+6.1f  pitch %+6.1f  roll %+6.1f   x %+5.0f  y %+5.0f  z %+5.0f mm   distance %4.0f mm  fit %.2f px"
@@ -487,7 +521,7 @@ showOutcome opts (Tracked hp dist err seen how) =
         ++ (if optExplain opts then "   " ++ explainHow how else "")
 
 -- | A frame's blobs, those masked as part of a still light marked.
-summary :: (Integral a) => a -> Double -> [(Blob, BlobRole)] -> String
+summary :: Integral a => a -> Double -> [(Blob, BlobRole)] -> String
 summary n fps blobs =
     printf
         "frame %3d  %5.1f fps  %d blob%s "
@@ -496,10 +530,17 @@ summary n fps blobs =
         (length blobs)
         (if length blobs == 1 then "" else "s")
         ++ concatMap showBlob blobs
-  where
-    -- Elongation, length to width: about 1 for one reflector, more for two
-    -- run together.
-    showBlob (b, role) = printf " (%6.1f, %6.1f) %4dpx %3.1f:1%s" (blobX b) (blobY b) (blobPoints b) (blobElongation b) (if role == MaskedBlob then " masked" else "")
+    where
+        -- Elongation, length to width: about 1 for one reflector, more for two
+        -- run together.
+        showBlob (b, role) =
+            printf
+                " (%6.1f, %6.1f) %4dpx %3.1f:1%s"
+                (blobX b)
+                (blobY b)
+                (blobPoints b)
+                (blobElongation b)
+                (if role == MaskedBlob then " masked" else "")
 
 describeRaw :: Packet -> String
 describeRaw (Frame n ss) = "frame " ++ show n ++ " " ++ show ss

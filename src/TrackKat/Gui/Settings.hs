@@ -3,19 +3,20 @@
 -- | The settings the parts of the window made in Haskell show and save,
 -- with window = haskell: what passes between them and the settings file,
 -- from any thread, and the fields showing them, on the window's.
-module TrackKat.Gui.Settings (
-    pushSetting,
-    takeSaved,
-    Settings,
-    newSettings,
-    Field (..),
-    addField,
-    showPushes,
-    changed,
-    noteChanged,
-    saveSoon,
-    saveNow,
-) where
+module TrackKat.Gui.Settings
+    ( pushSetting
+    , takeSaved
+    , Settings
+    , newSettings
+    , Field (..)
+    , addField
+    , showPushes
+    , changed
+    , noteChanged
+    , saveSoon
+    , saveNow
+    )
+where
 
 import Control.Monad (forM_, unless, void, when)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
@@ -52,18 +53,18 @@ data Field = Field
     { fieldName :: String
     , showValue :: String -> IO ()
     , valueShown :: IO String
-    -- ^ as trackkat.conf writes it
+      -- ^ as trackkat.conf writes it
     }
 
 -- | The window's settings, on the window's thread.
 data Settings = Settings
     { fields :: IORef [Field]
     , changedNames :: IORef [String]
-    -- ^ the names of those the user changed and hasn't saved
+      -- ^ the names of those the user changed and hasn't saved
     , announce :: IO ()
-    -- ^ say there are saved changes to take
+      -- ^ say there are saved changes to take
     , autosave :: IORef WPARAM
-    -- ^ the thread's timer to save them, or 0
+      -- ^ the thread's timer to save them, or 0
     , autosaveProc :: FunPtr TimerProc
     }
 

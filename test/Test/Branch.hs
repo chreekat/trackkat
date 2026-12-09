@@ -28,7 +28,9 @@ import TrackKat.World (clockAt, inSeconds)
 -- mounting's pivot, as before any is learnt, and by the neck's.
 tests :: TestTree
 tests = group "Branch" $ do
-    let glancings = [Glancing 20 30 pivot | pivot <- [Standard, Neck]] ++ [Glancing 0 worn pivot | worn <- [60, bentWorn], pivot <- [Standard, Neck]]
+    let glancings =
+            [Glancing 20 30 pivot | pivot <- [Standard, Neck]]
+                ++ [Glancing 0 worn pivot | worn <- [60, bentWorn], pivot <- [Standard, Neck]]
         glancingFor sway g seconds = [(t, sway t (glancing g t)) | t <- framesAt 30 seconds]
     forM_ glancings $ \g -> do
         let (fixes, _) = tellingApart Clear OnMirror (glancePivot g) (glancingFor (const id) g 6)
@@ -36,7 +38,8 @@ tests = group "Branch" $ do
             [t] -> t >= 2 * inSeconds windowSeconds && t < 2.5
             _ -> False
         let (swayFixes, _) = tellingApart Clear OnHead (glancePivot g) (glancingFor swayed g 6)
-        checkShowing (describeGlancing g ++ ", the body swaying, the head's pose never corrected") (show swayFixes) $ null swayFixes
+        checkShowing (describeGlancing g ++ ", the body swaying, the head's pose never corrected") (show swayFixes) $
+            null swayFixes
         let (doubtfulFixes, evidence) = tellingApart Doubtful OnMirror (glancePivot g) (glancingFor (const id) g 3)
         checkShowing (describeGlancing g ++ ": frames that show the reflectors doubtfully say nothing of which pose is the head's") (show (doubtfulFixes, evidence)) $
             null doubtfulFixes && evTrackedMirrored evidence == evTrackedMirrored (branchEvidence (newBranch clipBent))
@@ -60,16 +63,25 @@ data On = OnHead | OnMirror
 -- times of the corrections, and what is believed after the last frame.
 tellingApart :: Clarity -> On -> V3 -> [(Double, Pose)] -> ([Double], Evidence)
 tellingApart clear start pivot frames = (catMaybes fixes, branchEvidence (centreBelief end))
-  where
-    ((_, end), fixes) = mapAccumL frame (start, Centre Nothing (newBranch clipBent)) frames
-    frame (on, centre) (t, truth) =
-        let told = tellApart defaultIntrinsics clipBent pivot (clockAt t) clear (tracked on truth) (pure (Just (Sight (0, 0) 100 Whole))) centre
-            on' = if toldCorrection told `elem` [MirrorTracked, MirrorBoth] then switched on else on
-         in ((on', toldCentre told), if toldCorrection told == MirrorNeither then Nothing else Just t)
-    tracked OnHead truth = truth
-    tracked OnMirror truth = maybe (error "no mirror image") id (mirrorPose defaultIntrinsics clipBent truth)
-    switched OnHead = OnMirror
-    switched OnMirror = OnHead
+    where
+        ((_, end), fixes) = mapAccumL frame (start, Centre Nothing (newBranch clipBent)) frames
+        frame (on, centre) (t, truth) =
+            let told =
+                    tellApart
+                        defaultIntrinsics
+                        clipBent
+                        pivot
+                        (clockAt t)
+                        clear
+                        (tracked on truth)
+                        (pure (Just (Sight (0, 0) 100 Whole)))
+                        centre
+                on' = if toldCorrection told `elem` [MirrorTracked, MirrorBoth] then switched on else on
+             in ((on', toldCentre told), if toldCorrection told == MirrorNeither then Nothing else Just t)
+        tracked OnHead truth = truth
+        tracked OnMirror truth = maybe (error "no mirror image") id (mirrorPose defaultIntrinsics clipBent truth)
+        switched OnHead = OnMirror
+        switched OnMirror = OnHead
 
 -- | The pivot the tracker goes by: the standard mounting's, or the neck's.
 data PivotGoneBy = Standard | Neck
@@ -94,7 +106,8 @@ glancing :: Glancing -> Double -> Pose
 glancing (Glancing held worn _) t = headSeen worn (glance 0 t) held 0
 
 describeGlancing :: Glancing -> String
-describeGlancing (Glancing held worn pivot) = printf "glancing, nodded %.0f, the clip worn pitched %.0f, %s" held worn (sayPivot pivot)
+describeGlancing (Glancing held worn pivot) =
+    printf "glancing, nodded %.0f, the clip worn pitched %.0f, %s" held worn (sayPivot pivot)
 
 glancePivot :: Glancing -> V3
 glancePivot (Glancing _ worn pivot) = goneBy pivot (wornPitched worn)
@@ -102,7 +115,10 @@ glancePivot (Glancing _ worn pivot) = goneBy pivot (wornPitched worn)
 -- | A pose moved as a body sways at a time: by tens of mm, across the
 -- camera and toward it, faster than the world's 'bodySway'.
 swayed :: Double -> Pose -> Pose
-swayed t (Pose r at) = Pose r (at ^+^ mulMV (rodrigues (V3 (deg 12) 0 0)) (V3 (30 * sin (2 * pi * t / 3.7)) 0 (20 * sin (2 * pi * t / 5.3))))
+swayed t (Pose r at) =
+    Pose
+        r
+        (at ^+^ mulMV (rodrigues (V3 (deg 12) 0 0)) (V3 (30 * sin (2 * pi * t / 3.7)) 0 (20 * sin (2 * pi * t / 5.3))))
 
 -- | A head facing 10 degrees to the side, fidgeting 5 degrees each way
 -- and nodding 3, the clip worn pitched by so many degrees, and the pivot
@@ -130,12 +146,16 @@ simulations = group "Branch" $ do
     -- Glancing about shows the mistake, and it is corrected, once; then
     -- the head's turning is reported as it turns, to within the level not
     -- yet learnt.
-    let slipPath = [(t, uncurry (headSeen 30) (slipTurn t) 0, if t > 1.5 && t < 2.2 then (0, 0, 0) else allLit) | t <- framesAt 60 7]
+    let slipPath =
+            [ (t, uncurry (headSeen 30) (slipTurn t) 0, if t > 1.5 && t < 2.2 then (0, 0, 0) else allLit)
+            | t <- framesAt 60 7
+            ]
         (_, slipRows) = trackNoisy clipBent 0.2 slipPath
         slipped = map fst slipRows
         slipFixed = lastMirrored slipped
         followed = after (slipFixed + 0.1) slipped
-    checkShowing "found again on the mirror image" (show (length (filter isMirrored slipped))) $ any isMirrored (after 2.2 slipped)
+    checkShowing "found again on the mirror image" (show (length (filter isMirrored slipped))) $
+        any isMirrored (after 2.2 slipped)
     checkShowing "mirror image corrected after" (show (slipFixed - 3) ++ " s of glancing") $ slipFixed < 3 + 2.5
     checkShowing "corrected once" (show (corrections slipRows)) $ length (corrections slipRows) == 1
     checkShowing "then followed" (show (summed followed, outputError slipTurn followed)) $
@@ -152,14 +172,20 @@ simulations = group "Branch" $ do
         userClip = subjectClip userTabs
         eased t = let x = max 0 (min 1 (t / 1.5)) in x * x * (3 - 2 * x)
         phoneDown t = eased (t - 2) - eased (t - 8)
-        fidget phase t = 0.5 * sin (2 * pi * t / 1.3 + phase) + 0.3 * sin (2 * pi * t / 0.7 + 2 * phase) + 0.2 * sin (2 * pi * t / 3.1 + 3 * phase)
+        fidget phase t =
+            0.5 * sin (2 * pi * t / 1.3 + phase)
+                + 0.3 * sin (2 * pi * t / 0.7 + 2 * phase)
+                + 0.2 * sin (2 * pi * t / 3.1 + 3 * phase)
         phoneTurn t
             | t < 2 = (glance 0 t + 2 * fidget 0 t, 8 * sin (2 * pi * t / 7) + 2 * fidget 1 t, 0)
             | t < 10 = (4 * fidget 2 t, 70 * phoneDown t + 3 * fidget 3 t, 2 * fidget 4 t * phoneDown t)
             | otherwise = (glance 10 t, 0, 0)
         sway t = V3 (6 * sin (2 * pi * t / 9.3)) (3 * sin (2 * pi * t / 7.1)) (8 * sin (2 * pi * t / 11.7))
         phoneFrames =
-            [ (t, pose, renderDiscs (concat (zipWith (inPieces i p) [0 ..] (clipDiscs defaultIntrinsics userClip allLit pose))))
+            [ ( t
+              , pose
+              , renderDiscs (concat (zipWith (inPieces i p) [0 ..] (clipDiscs defaultIntrinsics userClip allLit pose)))
+              )
             | (i, t) <- zip [0 ..] (framesAt 30 13)
             , let (y, p, r) = phoneTurn t
                   Pose headTurned placed = headPose userCamera (clipWear userClip) y p r
@@ -167,5 +193,7 @@ simulations = group "Branch" $ do
             ]
         (_, phoneRows) = trackFramesEvents user phoneFrames
         faced = after 12 (map fst phoneRows)
-    checkShowing "looking down with reflectors in pieces isn't corrected" (show (corrections phoneRows)) $ all (>= 8) (corrections phoneRows)
-    checkShowing "and facing the screen again followed" (show (summed faced)) $ lostCount faced == 0 && fst (worstError faced) < 3
+    checkShowing "looking down with reflectors in pieces isn't corrected" (show (corrections phoneRows)) $
+        all (>= 8) (corrections phoneRows)
+    checkShowing "and facing the screen again followed" (show (summed faced)) $
+        lostCount faced == 0 && fst (worstError faced) < 3

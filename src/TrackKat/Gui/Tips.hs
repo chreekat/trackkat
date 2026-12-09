@@ -1,12 +1,13 @@
 -- | Help shown when the mouse rests on a control, in the windows made in
 -- Haskell.
-module TrackKat.Gui.Tips (
-    Tips,
-    makeTips,
-    tip,
-    retip,
-    tipArea,
-) where
+module TrackKat.Gui.Tips
+    ( Tips
+    , makeTips
+    , tip
+    , retip
+    , tipArea
+    )
+where
 
 import Control.Monad (void)
 import Data.Bits ((.|.))
@@ -16,7 +17,17 @@ import Graphics.Win32.Window (cW_USEDEFAULT, wS_EX_TOPMOST, wS_POPUP)
 
 import TrackKat.Gui.Calls (createWindow, pointerParam, send)
 import TrackKat.Gui.Kit (Kit, scaled)
-import TrackKat.Gui.Win32 (Tool (..), ttdtAutoPop, ttmAddTool, ttmSetDelayTime, ttmSetMaxTipWidth, ttmUpdateTipText, ttsAlwaysTip, ttsNoPrefix, withToolInfo)
+import TrackKat.Gui.Win32
+    ( Tool (..)
+    , ttdtAutoPop
+    , ttmAddTool
+    , ttmSetDelayTime
+    , ttmSetMaxTipWidth
+    , ttmUpdateTipText
+    , ttsAlwaysTip
+    , ttsNoPrefix
+    , withToolInfo
+    )
 
 -- | The tooltips over a window.
 data Tips = Tips HWND HWND
@@ -25,12 +36,20 @@ data Tips = Tips HWND HWND
 -- minute.
 makeTips :: Kit -> HWND -> IO Tips
 makeTips kit owner = do
-    t <- createWindow wS_EX_TOPMOST "tooltips_class32" "" (wS_POPUP .|. ttsAlwaysTip .|. ttsNoPrefix) (d, d, d, d) (Just owner) 0
+    t <-
+        createWindow
+            wS_EX_TOPMOST
+            "tooltips_class32"
+            ""
+            (wS_POPUP .|. ttsAlwaysTip .|. ttsNoPrefix)
+            (d, d, d, d)
+            (Just owner)
+            0
     _ <- send t ttmSetMaxTipWidth 0 (fromIntegral (scaled kit 360))
     _ <- send t ttmSetDelayTime (fromIntegral ttdtAutoPop) 30000
     pure (Tips t owner)
-  where
-    d = fromIntegral cW_USEDEFAULT
+    where
+        d = fromIntegral cW_USEDEFAULT
 
 -- | Show help when the mouse rests on a control; a label needs SS_NOTIFY to
 -- notice the mouse.
@@ -40,7 +59,8 @@ tip (Tips t owner) control = addTool t owner (ToolControl control)
 -- | Change a control's help.
 retip :: Tips -> HWND -> String -> IO ()
 retip (Tips t owner) control text =
-    withCWString text $ \s -> withToolInfo owner (ToolControl control) s $ \info -> void (send t ttmUpdateTipText 0 (pointerParam info))
+    withCWString text $ \s -> withToolInfo owner (ToolControl control) s $ \info ->
+        void (send t ttmUpdateTipText 0 (pointerParam info))
 
 -- | Show help when the mouse rests on part of a window drawn in Haskell:
 -- its left, top, right and bottom in pixels, with an ID of its own among

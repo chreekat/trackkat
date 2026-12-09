@@ -4,26 +4,27 @@
 -- reads the camera, the hotkeys and its window, and does what is asked.
 --
 -- See Note [What a session promises].
-module TrackKat.Session (
-    -- * The session
-    Session (..),
-    Sending (..),
-    newSession,
-    startingCalibration,
-    centred,
+module TrackKat.Session
+    ( -- * The session
+      Session (..)
+    , Sending (..)
+    , newSession
+    , startingCalibration
+    , centred
 
-    -- * What happens to it
-    Event (..),
-    Effect (..),
-    step,
-    steps,
-    controlsLooked,
+      -- * What happens to it
+    , Event (..)
+    , Effect (..)
+    , step
+    , steps
+    , controlsLooked
 
-    -- * In words
-    status,
-    noCalibration,
-    describeTracker,
-) where
+      -- * In words
+    , status
+    , noCalibration
+    , describeTracker
+    )
+where
 
 import Text.Printf (printf)
 
@@ -40,30 +41,30 @@ import TrackKat.Pose
 import TrackKat.Recording (Did (..), resettled, trackerFor)
 import TrackKat.Response
 import TrackKat.Shape
-import TrackKat.Trackers (
-    Absence,
-    BlobRole,
-    Outcome (..),
-    Request (..),
-    Seen (..),
-    Tracker,
-    absence,
-    describeLightForgotten,
-    describeLightIgnored,
-    describeLightMoved,
-    describeMasked,
-    describeSeen,
-    describeWhy,
-    noAbsence,
-    request,
-    trackerBlobs,
-    trackerCalibration,
-    trackerCentre,
-    trackerLights,
-    trackerModel,
-    trackerShape,
-    whichTracker,
- )
+import TrackKat.Trackers
+    ( Absence
+    , BlobRole
+    , Outcome (..)
+    , Request (..)
+    , Seen (..)
+    , Tracker
+    , absence
+    , describeLightForgotten
+    , describeLightIgnored
+    , describeLightMoved
+    , describeMasked
+    , describeSeen
+    , describeWhy
+    , noAbsence
+    , request
+    , trackerBlobs
+    , trackerCalibration
+    , trackerCentre
+    , trackerLights
+    , trackerModel
+    , trackerShape
+    , whichTracker
+    )
 import qualified TrackKat.Trackers as Tracker
 import TrackKat.World (Instant, Seconds, inSeconds, seconds, (.-.))
 
@@ -119,32 +120,32 @@ import TrackKat.World (Instant, Seconds, inSeconds, seconds, (.-.))
 data Session = Session
     { sTracker :: !Tracker
     , sSettings :: !Config
-    -- ^ as the settings file last said
+      -- ^ as the settings file last said
     , sShaper :: !Shaper
     , sOutcome :: !(Maybe Outcome)
-    -- ^ what the last frame showed, if there has been one
+      -- ^ what the last frame showed, if there has been one
     , sSending :: !Sending
     , sTrim :: !Trim
-    -- ^ where forward is for the view, until the next recenter
+      -- ^ where forward is for the view, until the next recenter
     , sAim :: !Aiming
-    -- ^ whether aiming is asked for
+      -- ^ whether aiming is asked for
     , sGestures :: !(Recognizer KeyOrButton Hotkey)
-    -- ^ the bound keys' and buttons' presses not yet settled
+      -- ^ the bound keys' and buttons' presses not yet settled
     , sLatest :: !HeadPose
-    -- ^ the view as last shaped: what games are sent unless paused
+      -- ^ the view as last shaped: what games are sent unless paused
     , sHead :: !HeadPose
-    -- ^ the head as last tracked, centred since a recenter or once
-    -- forgotten
+      -- ^ the head as last tracked, centred since a recenter or once
+      -- forgotten
     , sTrackedAt :: !(Maybe Instant)
-    -- ^ when the clip was last tracked, unless the head has been forgotten
-    -- since
+      -- ^ when the clip was last tracked, unless the head has been forgotten
+      -- since
     , sAbsence :: !Absence
-    -- ^ how long the clip has been out of sight, on this connection to
-    -- the camera
+      -- ^ how long the clip has been out of sight, on this connection to
+      -- the camera
     , sRecenters :: !Int
-    -- ^ how many times games had asked to recenter when last looked at
+      -- ^ how many times games had asked to recenter when last looked at
     , sMarks :: !Int
-    -- ^ how many times the user has asked to mark the moment
+      -- ^ how many times the user has asked to mark the moment
     }
 
 -- | What games are sent.
@@ -180,11 +181,16 @@ newSession config c =
 startingCalibration :: FilePath -> Maybe (Either String Calibration) -> (Calibration, [Effect])
 startingCalibration path found = case found of
     Just (Right c) ->
-        (c, [say (describeLevel c), say (describePivot Nothing c), ShowCalibration (describeCalibration Nothing c Nothing)])
+        ( c
+        , [ say (describeLevel c)
+          , say (describePivot Nothing c)
+          , ShowCalibration (describeCalibration Nothing c Nothing)
+          ]
+        )
     Just (Left err) -> (defaultCalibration, say (path ++ ": " ++ err ++ "; starting afresh.") : none)
     Nothing -> (defaultCalibration, none)
-  where
-    none = [say noCalibration, ShowCalibration noCalibration]
+    where
+        none = [say noCalibration, ShowCalibration noCalibration]
 
 -- | The head at its centre.
 centred :: HeadPose
@@ -266,16 +272,27 @@ step :: Event -> Session -> (Session, [Effect])
 step event s = case event of
     CameraSought -> (s, [ShowCamera Searching])
     CameraConnected recenters ->
-        (s{sRecenters = recenters, sAbsence = noAbsence}, [say "Tracking.", ShowCamera Tracking, Record (Noted "camera connected")])
+        ( s{sRecenters = recenters, sAbsence = noAbsence}
+        , [say "Tracking.", ShowCamera Tracking, Record (Noted "camera connected")]
+        )
     CameraStopped problem ->
-        (s, [say problem, ShowCamera (CameraDown problem), say "Trying the camera again in 3 seconds.", Record (Noted ("camera stopped: " ++ problem))])
+        ( s
+        , [ say problem
+          , ShowCamera (CameraDown problem)
+          , say "Trying the camera again in 3 seconds."
+          , Record (Noted ("camera stopped: " ++ problem))
+          ]
+        )
     ControlsPolled now edges recenters -> uncurry (flip steps) (controlsLooked now edges recenters s)
     FrameArrived now stripes -> frame now stripes s
     PacketCorrupt why -> (s, [say ("# dropped a corrupt packet: " ++ why), Record (DroppedCorrupt why)])
     RecenterAsked -> recenter s
     PauseAsked -> case sSending s of
         Holding _ -> (s{sSending = Following}, [ShowOutput Live, say "Resumed."])
-        Following -> (s{sSending = Holding (sLatest s)}, [ShowOutput (Paused (sLatest s)), say "Paused: games see your head held still."])
+        Following ->
+            ( s{sSending = Holding (sLatest s)}
+            , [ShowOutput (Paused (sLatest s)), say "Paused: games see your head held still."]
+            )
     TrimAsked ->
         let t = trimTo (sent s)
          in (s{sTrim = t}, [ShowTrim t, say ("Trimmed: forward is now " ++ describeTrim t ++ ".")])
@@ -285,13 +302,12 @@ step event s = case event of
     CalibrateAsked -> (s{sTracker = request Calibrate (sTracker s)}, [Record (Requested Calibrate)])
     ClearCalibrationAsked ->
         ( s{sTracker = trackerFor defaultIntrinsics (sSettings s) defaultCalibration, sShaper = newShaper}
-        ,
-            [ Record ClearedCalibration
-            , SaveCalibration defaultCalibration
-            , say "Calibration cleared: trackkat learns it afresh as you turn your head."
-            , ShowCalibration noCalibration
-            , ShowClip Nothing
-            ]
+        , [ Record ClearedCalibration
+          , SaveCalibration defaultCalibration
+          , say "Calibration cleared: trackkat learns it afresh as you turn your head."
+          , ShowCalibration noCalibration
+          , ShowClip Nothing
+          ]
         )
     MarkAsked -> let n = sMarks s + 1 in (s{sMarks = n}, [Record (Marked n)])
     SettingsSaved text new -> settingsSaved text new s
@@ -315,11 +331,14 @@ controlsLooked now edges recenters s =
     ( s{sRecenters = recenters, sGestures = settled}
     , [RecenterAsked | recenters /= sRecenters s] ++ concatMap asked (made ++ due)
     )
-  where
-    bindings = boundTo (sSettings s)
-    (pressed, made) =
-        foldl' (\(r, done) e -> (done ++) <$> edge bindings (edgeAt e) (edgeWay e) (edgeKey e) r) (sGestures s, []) edges
-    (settled, due) = tick bindings now pressed
+    where
+        bindings = boundTo (sSettings s)
+        (pressed, made) =
+            foldl'
+                (\(r, done) e -> (done ++) <$> edge bindings (edgeAt e) (edgeWay e) (edgeKey e) r)
+                (sGestures s, [])
+                edges
+        (settled, due) = tick bindings now pressed
 
 -- | What a bound key or button asks for by how it was pressed. A hold
 -- aims for as long as it lasts, where a tap or a double begins aiming or
@@ -331,35 +350,37 @@ asked signal = case signal of
     HoldBegan k -> [once k]
     HoldEnded AimKey -> [AimLetGo]
     HoldEnded _ -> []
-  where
-    once RecenterKey = RecenterAsked
-    once PauseKey = PauseAsked
-    once TrimKey = TrimAsked
-    once AimKey = AimAsked
-    once MarkKey = MarkAsked
+    where
+        once RecenterKey = RecenterAsked
+        once PauseKey = PauseAsked
+        once TrimKey = TrimAsked
+        once AimKey = AimAsked
+        once MarkKey = MarkAsked
 
 -- | Begin aiming, or end it, if that is a change.
 aimTo :: Aiming -> Session -> (Session, [Effect])
 aimTo wanted s
     | wanted == sAim s = (s, [])
     | otherwise = (s{sAim = wanted}, [ShowAim wanted, say line])
-  where
-    line = case wanted of
-        Aiming -> "Aiming: sensitivity reduced for finer control."
-        NotAiming -> "Aiming ended."
+    where
+        line = case wanted of
+            Aiming -> "Aiming: sensitivity reduced for finer control."
+            NotAiming -> "Aiming ended."
 
 -- | Recenter on the next frame that shows the clip, undoing any trim and
 -- ending aiming. If the clip is out of sight, games see the view centred
 -- straight away.
 recenter :: Session -> (Session, [Effect])
-recenter s = ((Record (Requested Recenter) : cleared) ++) <$> aimTo NotAiming (lost s{sTracker = request Recenter (sTracker s), sTrim = NoTrim, sHead = centred})
-  where
-    cleared = case sTrim s of
-        NoTrim -> []
-        Trim _ -> [ShowTrim NoTrim, say "Trim cleared."]
-    lost s' = case sOutcome s of
-        Just Tracked{} -> s'
-        _ -> s'{sShaper = newShaper, sLatest = centred}
+recenter s =
+    ((Record (Requested Recenter) : cleared) ++)
+        <$> aimTo NotAiming (lost s{sTracker = request Recenter (sTracker s), sTrim = NoTrim, sHead = centred})
+    where
+        cleared = case sTrim s of
+            NoTrim -> []
+            Trim _ -> [ShowTrim NoTrim, say "Trim cleared."]
+        lost s' = case sOutcome s of
+            Just Tracked{} -> s'
+            _ -> s'{sShaper = newShaper, sLatest = centred}
 
 -- | Track a frame, shape the view it gives, and send games the view, or
 -- the pose held.
@@ -376,37 +397,46 @@ frame now stripes s =
            , ShowBlobs (trackerBlobs tracker) (trackerLights tracker)
            ]
     )
-  where
-    (tracker, outcome, events) = Tracker.step now stripes (sTracker s)
-    centre = trackerCentre tracker
-    calibration = trackerCalibration tracker
-    told =
-        concat
-            [ say (describeEvent centre e)
-                : concat
-                    [ [ShowCalibration news, ShowClip (learntClip (trackerModel tracker) centre calibration)]
-                    | Just news <- [calibrationNews centre calibration (sureEstimate (trackerShape tracker)) e]
-                    ]
-            | e <- events
-            ]
-    -- A new centre or level is a jump the shaper must not smooth.
-    shaper
-        | any resetsShaping events = newShaper
-        | otherwise = sShaper s
-    forgetting = case (outcome, sTrackedAt s) of
-        (Lost{}, Just at) | now .-. at >= forgottenAfter -> Forgotten
-        _ -> Remembered
-    shapeHead hp = shape (response (sSettings s)) (sTrim s) (sAim s) now hp
-    (latest, shaper') = case (outcome, forgetting) of
-        (Tracked{outPose = hp}, _) -> shapeHead hp shaper
-        (Lost{}, Forgotten) -> shapeHead centred newShaper
-        (Lost{}, Remembered) -> (sLatest s, shaper)
-    (absent, outOfSight) = absence now outcome (sAbsence s)
-    s' = s{sTracker = tracker, sShaper = shaper', sOutcome = Just outcome, sLatest = latest, sHead = lastHead, sTrackedAt = trackedAt, sAbsence = absent}
-    (sighting, lastHead, trackedAt) = case (outcome, forgetting) of
-        (Tracked{outPose = hp, outSeen = seen}, _) -> (InSight hp (seenMissing seen), hp, Just now)
-        (Lost{outBlobs = n}, Forgotten) -> (OutOfSight n centred, centred, Nothing)
-        (Lost{outBlobs = n}, Remembered) -> (OutOfSight n (sHead s), sHead s, sTrackedAt s)
+    where
+        (tracker, outcome, events) = Tracker.step now stripes (sTracker s)
+        centre = trackerCentre tracker
+        calibration = trackerCalibration tracker
+        told =
+            concat
+                [ say (describeEvent centre e)
+                    : concat
+                        [ [ShowCalibration news, ShowClip (learntClip (trackerModel tracker) centre calibration)]
+                        | Just news <- [calibrationNews centre calibration (sureEstimate (trackerShape tracker)) e]
+                        ]
+                | e <- events
+                ]
+        -- A new centre or level is a jump the shaper must not smooth.
+        shaper
+            | any resetsShaping events = newShaper
+            | otherwise = sShaper s
+        forgetting = case (outcome, sTrackedAt s) of
+            (Lost{}, Just at) | now .-. at >= forgottenAfter -> Forgotten
+            _ -> Remembered
+        shapeHead hp = shape (response (sSettings s)) (sTrim s) (sAim s) now hp
+        (latest, shaper') = case (outcome, forgetting) of
+            (Tracked{outPose = hp}, _) -> shapeHead hp shaper
+            (Lost{}, Forgotten) -> shapeHead centred newShaper
+            (Lost{}, Remembered) -> (sLatest s, shaper)
+        (absent, outOfSight) = absence now outcome (sAbsence s)
+        s' =
+            s
+                { sTracker = tracker
+                , sShaper = shaper'
+                , sOutcome = Just outcome
+                , sLatest = latest
+                , sHead = lastHead
+                , sTrackedAt = trackedAt
+                , sAbsence = absent
+                }
+        (sighting, lastHead, trackedAt) = case (outcome, forgetting) of
+            (Tracked{outPose = hp, outSeen = seen}, _) -> (InSight hp (seenMissing seen), hp, Just now)
+            (Lost{outBlobs = n}, Forgotten) -> (OutOfSight n centred, centred, Nothing)
+            (Lost{outBlobs = n}, Remembered) -> (OutOfSight n (sHead s), sHead s, sTrackedAt s)
 
 -- | Whether a frame forgets the head as last tracked.
 data Forgetting = Forgotten | Remembered
@@ -418,29 +448,34 @@ forgottenAfter = seconds 30
 
 -- | What the log says of the head being forgotten.
 forgottenLine :: String
-forgottenLine = printf "The clip has been out of sight for %.0f seconds: the head and the view are centred." (inSeconds forgottenAfter)
+forgottenLine =
+    printf
+        "The clip has been out of sight for %.0f seconds: the head and the view are centred."
+        (inSeconds forgottenAfter)
 
 -- | Apply the settings file as saved. A key or button bound otherwise than
 -- it was starts afresh: what its being held down began ends, and nothing
 -- more comes of a press of it under way.
 settingsSaved :: String -> Config -> Session -> (Session, [Effect])
-settingsSaved text new s = (applied ++) <$> steps (concatMap asked ended) s{sSettings = new, sTracker = taken, sShaper = shaper, sGestures = watched}
-  where
-    taken = resettled defaultIntrinsics old new (sTracker s)
-    switched = whichTracker taken /= whichTracker (sTracker s)
-    -- Another tracker's poses are a jump the shaper must not smooth.
-    shaper = if switched then newShaper else sShaper s
-    applied =
-        [Record (TookSettings text), BindHotkeys new]
-            ++ [PointGames (npclient new) | npclient new /= npclient old]
-            ++ [SetStartup (startup new) | startup new /= startup old]
-            -- Clicking through the head view saves it; that is no news.
-            ++ [say (describeChanges old new) | new /= old{headView = headView new}]
-            ++ [say "Tracking the clip's new shape; recentering." | clip new /= clip old]
-            ++ [say (describeTracker (whichTracker taken)) | switched]
-            ++ [ShowSettings text]
-    old = sSettings s
-    (watched, ended) = forget (\k -> boundTo new k /= boundTo old k) (sGestures s)
+settingsSaved text new s =
+    (applied ++)
+        <$> steps (concatMap asked ended) s{sSettings = new, sTracker = taken, sShaper = shaper, sGestures = watched}
+    where
+        taken = resettled defaultIntrinsics old new (sTracker s)
+        switched = whichTracker taken /= whichTracker (sTracker s)
+        -- Another tracker's poses are a jump the shaper must not smooth.
+        shaper = if switched then newShaper else sShaper s
+        applied =
+            [Record (TookSettings text), BindHotkeys new]
+                ++ [PointGames (npclient new) | npclient new /= npclient old]
+                ++ [SetStartup (startup new) | startup new /= startup old]
+                -- Clicking through the head view saves it; that is no news.
+                ++ [say (describeChanges old new) | new /= old{headView = headView new}]
+                ++ [say "Tracking the clip's new shape; recentering." | clip new /= clip old]
+                ++ [say (describeTracker (whichTracker taken)) | switched]
+                ++ [ShowSettings text]
+        old = sSettings s
+        (watched, ended) = forget (\k -> boundTo new k /= boundTo old k) (sGestures s)
 
 -- | Which tracker is tracking, for the log.
 describeTracker :: WhichTracker -> String
@@ -451,7 +486,14 @@ describeTracker NewTracker = "Tracking with the new tracker."
 describeTrim :: Trim -> String
 describeTrim NoTrim = "straight ahead"
 describeTrim (Trim t) =
-    printf "yaw %+.0f pitch %+.0f roll %+.0f, x %+.0f y %+.0f z %+.0f mm" (yaw t) (pitch t) (roll t) (tx t) (ty t) (tz t)
+    printf
+        "yaw %+.0f pitch %+.0f roll %+.0f, x %+.0f y %+.0f z %+.0f mm"
+        (yaw t)
+        (pitch t)
+        (roll t)
+        (tx t)
+        (ty t)
+        (tz t)
 
 -- | What the window says where the calibration would be, before any is
 -- learnt.
@@ -495,7 +537,12 @@ calibrationNews :: Maybe Pose -> Calibration -> Maybe ShapeEstimate -> Tracker.E
 calibrationNews centre c estimate Tracker.Recentered = Just (describeCalibration centre c estimate)
 calibrationNews centre _ estimate (Tracker.Calibrated c) =
     let (down, right) = cameraTilt (estimatedLevel c)
-     in Just (printf "Calibrated: camera tipped %.1f° down and %.1f° to its right." down right ++ "\n" ++ describePivotBriefly centre c ++ maybe "" (("\n" ++) . describeShapeBriefly) estimate)
+     in Just
+            ( printf "Calibrated: camera tipped %.1f° down and %.1f° to its right." down right
+                ++ "\n"
+                ++ describePivotBriefly centre c
+                ++ maybe "" (("\n" ++) . describeShapeBriefly) estimate
+            )
 calibrationNews centre _ estimate (Tracker.Refined _ c) = Just (describeCalibration centre c estimate)
 calibrationNews centre c estimate (Tracker.ShapeEstimated _) = Just (describeCalibration centre c estimate)
 calibrationNews _ _ _ Tracker.Corrected{} = Nothing
@@ -507,7 +554,11 @@ calibrationNews centre _ _ e = Just (describeEvent centre e)
 -- | The window's account of a calibration, on two lines, and a third for
 -- a sure estimate of the clip's shape.
 describeCalibration :: Maybe Pose -> Calibration -> Maybe ShapeEstimate -> String
-describeCalibration centre c estimate = describeLevelBriefly c ++ "\n" ++ describePivotBriefly centre c ++ maybe "" (("\n" ++) . describeShapeBriefly) estimate
+describeCalibration centre c estimate =
+    describeLevelBriefly c
+        ++ "\n"
+        ++ describePivotBriefly centre c
+        ++ maybe "" (("\n" ++) . describeShapeBriefly) estimate
 
 -- | The status line for a frame's outcome, what games are being sent, and
 -- how many games are tracking.

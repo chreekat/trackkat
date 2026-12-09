@@ -60,9 +60,9 @@ data Script = Script
     { sPaused :: Bool
     , sAiming :: Aiming
     , sChecking :: Int
-    -- ^ frames left of a look for a newer version, or 0
+      -- ^ frames left of a look for a newer version, or 0
     , sChecks :: Int
-    -- ^ looks so far
+      -- ^ looks so far
     }
 
 main :: IO ()
@@ -86,7 +86,8 @@ script :: Int -> Maybe Double -> IO ()
 script seconds at = do
     forM_ settings (uncurry showSetting)
     guiLog "Games will load NPClient from C:\\Games\\trackkat"
-    guiLog "Recenter: F12, Throttle - HOTAS Warthog button 4 double   Pause: Ctrl+F9   Trim: Throttle - HOTAS Warthog button 4   Aim: Throttle - HOTAS Warthog button 4 hold"
+    guiLog
+        "Recenter: F12, Throttle - HOTAS Warthog button 4 double   Pause: Ctrl+F9   Trim: Throttle - HOTAS Warthog button 4   Aim: Throttle - HOTAS Warthog button 4 hold"
     showUpdateStatus (UpToDate "Up to date (0.1.151).")
     guiLog "Tracking."
     showCalibration
@@ -103,8 +104,22 @@ run frames at i s
     | i >= frames = pure ()
     | otherwise = do
         let t = fromMaybe (fromIntegral i / 60) at
-            headPose = HeadPose (14 * sin (t * 0.9)) (-6 + 5 * sin (t * 1.3)) (3 * sin (t * 0.7)) (10 * sin (t * 0.5)) (-4 * sin (t * 0.8)) (15 * sin (t * 0.4))
-            view = HeadPose (yaw headPose * 6) (pitch headPose * 7) (roll headPose * 4) (tx headPose * 3) (ty headPose * 4) (tz headPose * 2.5)
+            headPose =
+                HeadPose
+                    (14 * sin (t * 0.9))
+                    (-6 + 5 * sin (t * 1.3))
+                    (3 * sin (t * 0.7))
+                    (10 * sin (t * 0.5))
+                    (-4 * sin (t * 0.8))
+                    (15 * sin (t * 0.4))
+            view =
+                HeadPose
+                    (yaw headPose * 6)
+                    (pitch headPose * 7)
+                    (roll headPose * 4)
+                    (tx headPose * 3)
+                    (ty headPose * 4)
+                    (tz headPose * 2.5)
             lost = t `mod'` 12 > 10
             topHidden = t `mod'` 12 > 8
         when (i `mod` 60 == 0) $ showGames (if t `mod'` 20 > 15 then 2 else 1) (Just "DCS")
@@ -112,7 +127,11 @@ run frames at i s
         showBlobs (blobs t headPose lost topHidden) [((155, 292), 30)]
         when (i `mod` 60 == 0) $ showStats "latency 0.11 ms (max 0.42)  gap 9 ms  stripes 31  GC 3 (max 0.21 ms)"
         when (i `mod` 600 == 300) $
-            guiLog (if i `mod` 1200 == 300 then "Recentered." else "Joystick button pressed: Throttle - HOTAS Warthog button 23")
+            guiLog
+                ( if i `mod` 1200 == 300
+                    then "Recentered."
+                    else "Joystick button pressed: Throttle - HOTAS Warthog button 23"
+                )
         acts <- takeActions
         open <- windowOpen
         when (not (null acts)) $ do
@@ -130,7 +149,14 @@ run frames at i s
                         then showUpdateStatus (UpToDate "Up to date (0.1.151).")
                         else do
                             showUpdateStatus (UpdateNote "0.1.152 is ready.")
-                            showOffer (Just (Notice "0.1.152 is ready. It starts next time trackkat does." "Restart to update" (Just "Restart to update to 0.1.152")))
+                            showOffer
+                                ( Just
+                                    ( Notice
+                                        "0.1.152 is ready. It starts next time trackkat does."
+                                        "Restart to update"
+                                        (Just "Restart to update to 0.1.152")
+                                    )
+                                )
                     pure n
                 else pure (sChecks s')
         showUpdateCheck (if left > 0 then CheckRunning else CheckIdle)
@@ -183,8 +209,8 @@ blobs t p lost topHidden =
            , spot 150 279 64 MaskedBlob 5 6 0
            ]
         ++ [spot 548 64 18 StrayBlob 1.5 1.5 0 | t `mod'` 5 < 3]
-  where
-    bx = 296 - yaw p * 5 + tx p
-    by = 110 + pitch p * 5 - ty p
-    role = if lost then StrayBlob else ReflectorBlob
-    spot x y pixels r vx vy cxy = (Blob x y pixels pixels vx vy cxy, r)
+    where
+        bx = 296 - yaw p * 5 + tx p
+        by = 110 + pitch p * 5 - ty p
+        role = if lost then StrayBlob else ReflectorBlob
+        spot x y pixels r vx vy cxy = (Blob x y pixels pixels vx vy cxy, r)

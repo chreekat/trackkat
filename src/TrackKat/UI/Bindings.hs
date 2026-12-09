@@ -24,9 +24,9 @@ withBinding b list
 
 bindings :: String -> [String]
 bindings = filter (not . null) . map trim . splitOn (`elem` ",\r\n")
-  where
-    trim = dropWhileEnd blank . dropWhile blank
-    blank c = c == ' ' || c == '\t'
-    splitOn sep s = case break sep s of
-        (a, _ : rest) -> a : splitOn sep rest
-        (a, []) -> [a]
+    where
+        trim = dropWhileEnd blank . dropWhile blank
+        blank c = c == ' ' || c == '\t'
+        splitOn sep s = case break sep s of
+            (a, _ : rest) -> a : splitOn sep rest
+            (a, []) -> [a]

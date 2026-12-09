@@ -23,7 +23,19 @@ import TrackKat.Gui.Paint
 import TrackKat.Gui.Settings (Field (..), Settings, addField, changed)
 import TrackKat.Gui.Shown (snapshot)
 import TrackKat.Gui.Tips (Tips, retip, tip, tipArea)
-import TrackKat.Gui.Win32 (bnClicked, bnDoubleClicked, bsOwnerDraw, drawItemDC, drawItemRect, drawItemState, drawItemWindow, idcHand, odsFocus, odsNoFocusRect, odsSelected)
+import TrackKat.Gui.Win32
+    ( bnClicked
+    , bnDoubleClicked
+    , bsOwnerDraw
+    , drawItemDC
+    , drawItemRect
+    , drawItemState
+    , drawItemWindow
+    , idcHand
+    , odsFocus
+    , odsNoFocusRect
+    , odsSelected
+    )
 import TrackKat.UI.Draw (Shape (..), scaledAt)
 import TrackKat.UI.HeadView
 import TrackKat.UI.Live
@@ -40,7 +52,7 @@ data Live = Live
     , press :: Switch -> IO ()
     , viewShown :: IORef HeadView
     , switchesNamed :: IORef [String]
-    -- ^ the switches' names as last set, in the order of 'Switch'
+      -- ^ the switches' names as last set, in the order of 'Switch'
     }
 
 -- | The live view, in a window, reporting what fails in it; a switch asks
@@ -50,7 +62,15 @@ makeLive :: Kit -> (String -> IO ()) -> Tips -> Settings -> (Switch -> IO ()) ->
 makeLive kit report tips settings act window = do
     l <- Live kit tips settings act <$> newIORef VirtualView <*> newIORef []
     -- Under the masthead, at 96 dpi.
-    makeGroup kit report "The live view" "trackkat_live" Unfilled window (10, 50, fst paneSize, snd paneSize) (liveProc l)
+    makeGroup
+        kit
+        report
+        "The live view"
+        "trackkat_live"
+        Unfilled
+        window
+        (10, 50, fst paneSize, snd paneSize)
+        (liveProc l)
 
 liveProc :: Live -> WindowClosure
 liveProc l w msg wp lp
@@ -103,8 +123,8 @@ liveProc l w msg wp lp
             | otherwise -> mapM_ (press l) (switchOf ident)
         pure 0
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    kit = liveKit l
+    where
+        kit = liveKit l
 
 headViewId :: Int
 headViewId = 501

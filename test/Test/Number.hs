@@ -32,8 +32,8 @@ tests =
             \(AnyNumber x) -> renderNumber x === shortestToFour x
         , testProperty "a number written exactly is read back as the very same number" $ \x ->
             parseExact (renderExact x) === Just x
-        , -- Earlier recordings' cameras were written so.
-          testProperty "a number written as show writes one is read as that number" $ \x ->
+          -- Earlier recordings' cameras were written so.
+        , testProperty "a number written as show writes one is read as that number" $ \x ->
             parseExact (show (x :: Double)) === Just x
         , testProperty "a number of an everyday size is written exactly as show writes it" $
             \(Everyday x) ->
@@ -77,14 +77,14 @@ instance Arbitrary AnyNumber where
                 , (1, (\sign tens -> sign * 10 ** tens) <$> elements [1, -1] <*> choose (-20, 20))
                 , (5, nearHalfway)
                 ]
-      where
-        nearHalfway = do
-            sign <- elements [1, -1]
-            digits <- chooseInt (0, 20)
-            halfway <- (+ 0.5) . fromInteger <$> chooseInteger (0, 10 ^ digits)
-            steps <- chooseInteger (-3, 3)
-            let (m, e) = decodeFloat (halfway / 10000 :: Double)
-            pure (sign * encodeFloat (m + steps) e)
+        where
+            nearHalfway = do
+                sign <- elements [1, -1]
+                digits <- chooseInt (0, 20)
+                halfway <- (+ 0.5) . fromInteger <$> chooseInteger (0, 10 ^ digits)
+                steps <- chooseInteger (-3, 3)
+                let (m, e) = decodeFloat (halfway / 10000 :: Double)
+                pure (sign * encodeFloat (m + steps) e)
     shrink (AnyNumber x) = [AnyNumber 0 | not (x == 0 && not (isNegativeZero x))]
 
 -- | A number as trackkat's text files give one, of up to four decimals and

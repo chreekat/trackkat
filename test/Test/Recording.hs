@@ -35,7 +35,6 @@ import Test.Simulation (clipBent, headSeen)
 import TrackKat.Calibration
 import TrackKat.Config
 import TrackKat.Frame hiding (Packet (..))
-
 import TrackKat.Pose
 import TrackKat.Recorder
 import TrackKat.Recording
@@ -69,8 +68,8 @@ simulations =
                 , testCase "the events before a mark" $ replaying session $ \_ rs ->
                     let beforeMark = eventsBeforeMark 1 7.5 rs
                      in assertBool (show beforeMark) $ not (null [() | (_, Recentered) <- beforeMark])
-                , -- Its last line is cut at its newline, the hardest to tell.
-                  testCase "a recording cut short, as when the console is closed, replays up to its last whole line" $ do
+                  -- Its last line is cut at its newline, the hardest to tell.
+                , testCase "a recording cut short, as when the console is closed, replays up to its last whole line" $ do
                     Taken{takenBytes = whole} <- session
                     assertBool "" $ case replay =<< parseRecording (BL.take (BL.length whole - 1) whole) of
                         Right rs -> case reverse [e | Replayed e _ <- rs] of
@@ -109,25 +108,30 @@ simulations =
             | (name, file, ok) <- recordingRegressions
             ]
         ]
-  where
-    steppedOf (Replayed _ s) = (\(t, o, evs) -> stepped t o evs) <$> s
-    -- Take a session through an event, recording it; what a frame came to.
-    taken recorder sessionAt (i, (at, event)) = do
-        s <-
-            recordStep recorder at i $
-                atomicModifyIORef' sessionAt (\before -> let (after, effects) = Session.step event before in (after, (after, [did | Record did <- effects])))
-        pure [cameTo (sTracker s) outcome | Session.FrameArrived{} <- [event], Just outcome <- [sOutcome s]]
+    where
+        steppedOf (Replayed _ s) = (\(t, o, evs) -> stepped t o evs) <$> s
+        -- Take a session through an event, recording it; what a frame came to.
+        taken recorder sessionAt (i, (at, event)) = do
+            s <-
+                recordStep recorder at i $
+                    atomicModifyIORef'
+                        sessionAt
+                        ( \before ->
+                            let (after, effects) = Session.step event before
+                             in (after, (after, [did | Record did <- effects]))
+                        )
+            pure [cameTo (sTracker s) outcome | Session.FrameArrived{} <- [event], Just outcome <- [sOutcome s]]
 
 -- | 'recordedSession' tracked live and recorded as tirprobe records it.
 data Taken = Taken
     { takenLive :: [String]
-    -- ^ what each frame stepped to
+      -- ^ what each frame stepped to
     , takenBytes :: BL.ByteString
-    -- ^ the file's bytes
+      -- ^ the file's bytes
     , takenRead :: Either String Recording
-    -- ^ the file read back
+      -- ^ the file read back
     , takenReplayed :: Either String [Replayed]
-    -- ^ the file read back and replayed
+      -- ^ the file read back and replayed
     }
 
 -- | Check something of the session as tracked live and of its recording
@@ -162,8 +166,8 @@ recordSession = withSystemTempDirectory "trackkat-test-recording" $ \tmp -> do
     whole <- BL.fromStrict <$> B.readFile path
     let r = parseRecording whole
     pure (Taken live whole r (replay =<< r))
-  where
-    orFail what = either (\err -> ioError (userError (what ++ err))) pure
+    where
+        orFail what = either (\err -> ioError (userError (what ++ err))) pure
 
 -- | What the synthetic session's tracker is made from.
 sessionStart :: Start
@@ -191,7 +195,13 @@ recordingRegressions = []
 -- their times on the monotonic clock in nanoseconds.
 eventsBeforeMark :: Int -> Double -> [Replayed] -> [(Word64, Event)]
 eventsBeforeMark m seconds rs = case [at | Replayed (InputEntry at (Mark k)) _ <- rs, k == m] of
-    marked : _ -> [(at, ev) | Replayed (FrameEntry at _ _) (Just (_, _, evs)) <- rs, at <= marked, fromIntegral (marked - at) <= seconds * 1e9, ev <- evs]
+    marked : _ ->
+        [ (at, ev)
+        | Replayed (FrameEntry at _ _) (Just (_, _, evs)) <- rs
+        , at <= marked
+        , fromIntegral (marked - at) <= seconds * 1e9
+        , ev <- evs
+        ]
     [] -> []
 
 -- | What a frame stepped to, comparably: outcome, events, the pose tracked
@@ -201,7 +211,14 @@ stepped t o evs = show (o, evs, trackerPose t, trackerCentre t, renderCalibratio
 
 -- | The kinds of outcome and event in a session's steps.
 sessionKinds :: [String] -> [String]
-sessionKinds = nub . concatMap (\s -> filter (`isInfixOf` s) ["Recentered", "CalibrationStarted", "Calibrated", "LightIgnored", "Tracked", "Lost"])
+sessionKinds =
+    nub
+        . concatMap
+            ( \s ->
+                filter
+                    (`isInfixOf` s)
+                    ["Recentered", "CalibrationStarted", "Calibrated", "LightIgnored", "Tracked", "Lost"]
+            )
 
 -- | The monotonic clock, in nanoseconds, at the synthetic session's start.
 sessionClock :: Word64
@@ -214,25 +231,32 @@ sessionClock = 81723349120417
 -- user did before it, and any corrupt packet before it.
 recordedSession :: [(Word64, Word8, [Stripe], [(Word64, Input)], Maybe String)]
 recordedSession =
-    [ (at, fromIntegral i, renderDiscs (heads ++ occluded heads (fireDiscs (156, 297) i)), inputs i (at - 1000), corrupt i)
+    [ ( at
+      , fromIntegral i
+      , renderDiscs (heads ++ occluded heads (fireDiscs (156, 297) i))
+      , inputs i (at - 1000)
+      , corrupt i
+      )
     | i <- [0 .. 249 :: Int]
     , let at = sessionClock + fromIntegral i * 33333333
           t = fromIntegral i / 30 :: Double
           pose = headSeen (-23) (40 * sin (2 * pi * t / 2.5)) (5 * sin (2 * pi * t / 3.7)) 0
           heads = if t > 6 && t < 6.5 then [] else pointDiscs defaultIntrinsics clipBent (1, 1, 1) pose
     ]
-  where
-    inputs i pressed = case i of
-        30 -> [(pressed, Press Recenter)]
-        60 -> [(pressed, Press Calibrate)]
-        240 -> [(pressed, Mark 1), (pressed + 5, Press Recenter)]
-        _ -> []
-    corrupt i = if i == 125 then Just "bad header checksum" else Nothing
+    where
+        inputs i pressed = case i of
+            30 -> [(pressed, Press Recenter)]
+            60 -> [(pressed, Press Calibrate)]
+            240 -> [(pressed, Mark 1), (pressed + 5, Press Recenter)]
+            _ -> []
+        corrupt i = if i == 125 then Just "bad header checksum" else Nothing
 
 -- | The entries a frame of 'recordedSession' is recorded as.
 sessionEntries :: (Word64, Word8, [Stripe], [(Word64, Input)], Maybe String) -> [Entry]
 sessionEntries (at, n, stripes, inputs, corrupt) =
-    [CorruptEntry at why | Just why <- [corrupt]] ++ [InputEntry pressed i | (pressed, i) <- inputs] ++ [FrameEntry at n stripes]
+    [CorruptEntry at why | Just why <- [corrupt]]
+        ++ [InputEntry pressed i | (pressed, i) <- inputs]
+        ++ [FrameEntry at n stripes]
 
 -- | Properties of recordings as text, and of replaying them.
 properties :: TestTree
@@ -407,13 +431,13 @@ properties =
                 @?= ["Mark 3 recorded.", "No mark: the recording has stopped.", "No mark: start trackkat with --record to record."]
             assertBool "" (all ((<= 80) . length) (describeStopped "" : describeUnrecorded "" : describeRecorded "" : describeRecording "" : map (`describeMark` 3) [Just Whole, Just Partial, Nothing]))
         ]
-  where
-    camera start = let k = startIntrinsics start in (focal k, cx k, cy k)
-    tracked _ [] = ([], [])
-    tracked t ((inputs, at, n, stripes) : rest) =
-        let (entries, (t', o, evs)) = liveFrame inputs at n stripes t
-            (more, came) = tracked t' rest
-         in (entries ++ more, stepped (trackingTracker t') o evs : came)
+    where
+        camera start = let k = startIntrinsics start in (focal k, cx k, cy k)
+        tracked _ [] = ([], [])
+        tracked t ((inputs, at, n, stripes) : rest) =
+            let (entries, (t', o, evs)) = liveFrame inputs at n stripes t
+                (more, came) = tracked t' rest
+             in (entries ++ more, stepped (trackingTracker t') o evs : came)
 
 -- | What a frame came to, comparably: what it showed, the pose tracked
 -- and recentered on, and the calibration.
@@ -430,21 +454,26 @@ replayedTo replayed = [cameTo t o | Replayed _ (Just (t, o, _)) <- replayed]
 -- came to.
 lived :: Start -> Session -> [(Word64, Session.Event)] -> ([Entry], [String], Session)
 lived start session0 happened = (concat entries, concat came, session)
-  where
-    ((_, session), (entries, came)) = unzip <$> mapAccumL go (startTape start, session0) (zip (cycle [0 ..]) happened)
-    go (tape, s) (i, (at, event)) =
-        let (s', effects) = Session.step event s
-            (tape', said) = mapAccumL (flip (taped at i)) tape [did | Record did <- effects]
-         in ((tape', s'), (concat said, [cameTo (sTracker s') outcome | Session.FrameArrived{} <- [event], Just outcome <- [sOutcome s']]))
+    where
+        ((_, session), (entries, came)) =
+            unzip <$> mapAccumL go (startTape start, session0) (zip (cycle [0 ..]) happened)
+        go (tape, s) (i, (at, event)) =
+            let (s', effects) = Session.step event s
+                (tape', said) = mapAccumL (flip (taped at i)) tape [did | Record did <- effects]
+             in ( (tape', s')
+                , ( concat said
+                  , [cameTo (sTracker s') outcome | Session.FrameArrived{} <- [event], Just outcome <- [sOutcome s']]
+                  )
+                )
 
 -- | What a tracker comes to shown the clip from a later time on the
 -- monotonic clock, late enough to end a calibration asked for: what tells
 -- of what it was asked for and has yet to do.
 probed :: Word64 -> Tracker -> [String]
 probed later t0 = snd (mapAccumL shown t0 [later, later + 8333333, later + 16666666])
-  where
-    shown t at = let (t', o, evs) = step (trackerTime at) clipSeen t in (t', stepped t' o evs)
-    clipSeen = concat [stripes | (_, Session.FrameArrived _ stripes) <- timeline [See 0 0]]
+    where
+        shown t at = let (t', o, evs) = step (trackerTime at) clipSeen t in (t', stepped t' o evs)
+        clipSeen = concat [stripes | (_, Session.FrameArrived _ stripes) <- timeline [See 0 0]]
 
 -- | How a session of trackkat begins: the settings file's text, and the
 -- calibration file's, if there is one. Simplest the default settings and
@@ -502,7 +531,8 @@ settingsFiles =
 collecting :: IO () -> IO (Sink, IO BL.ByteString)
 collecting before = do
     kept <- newIORef (mempty :: Builder)
-    pure (Sink (\text -> before >> modifyIORef' kept (<> text)) (pure ()) (pure ()), toLazyByteString <$> readIORef kept)
+    pure
+        (Sink (\text -> before >> modifyIORef' kept (<> text)) (pure ()) (pure ()), toLazyByteString <$> readIORef kept)
 
 -- | When a recording began: a date and a time of day, this century.
 -- Simplest the century's first midnight, and simpler with any part so.
@@ -561,8 +591,16 @@ genRecording = do
                 , NoteEntry <$> time <*> text
                 ]
     Recording (Start notes k settings calibration clock) <$> scale (`div` 4) (listOf entry)
-  where
-    text = unwords <$> scale (`div` 10) (listOf (elements ["tirprobe", "0.1.142+3f9c2e1", "--record", "Zoë's", "bad", "header", "checksum", "#", "="]))
+    where
+        text =
+            unwords
+                <$> scale
+                    (`div` 10)
+                    ( listOf
+                        ( elements
+                            ["tirprobe", "0.1.142+3f9c2e1", "--record", "Zoë's", "bad", "header", "checksum", "#", "="]
+                        )
+                    )
 
 shrinkRecording :: Recording -> [Recording]
 shrinkRecording =
@@ -587,10 +625,15 @@ genSession :: Gen [([(Word64, Input)], Word64, Word8, [Stripe])]
 genSession = do
     count <- chooseInt (0, 12)
     turns <- vectorOf count ((,) <$> choose (-3, 3) <*> choose (-2, 2))
-    inputs <- vectorOf count (frequency [(4, pure []), (1, listOf1 (elements [Press Recenter, Press Calibrate, Mark 1]))])
+    inputs <-
+        vectorOf count (frequency [(4, pure []), (1, listOf1 (elements [Press Recenter, Press Calibrate, Mark 1]))])
     let headings = drop 1 (scanl (\(y, p) (dy, dp) -> (y + dy, p + dp)) (0, 0) turns)
     pure
-        [ ([(at - 1000, input) | input <- pressed], at, fromIntegral i, renderDiscs (pointDiscs defaultIntrinsics clipBent (1, 1, 1) (headSeen (-23) y p 0)))
+        [ ( [(at - 1000, input) | input <- pressed]
+          , at
+          , fromIntegral i
+          , renderDiscs (pointDiscs defaultIntrinsics clipBent (1, 1, 1) (headSeen (-23) y p 0))
+          )
         | (i, (y, p), pressed) <- zip3 [0 :: Int ..] headings inputs
         , let at = sessionClock + fromIntegral i * 8333333
         ]

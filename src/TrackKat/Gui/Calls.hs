@@ -1,22 +1,23 @@
 -- | Windows calls that can hand one of the thread's windows a message, and
 -- so run a window procedure here, while they wait: imported safe, so that
 -- procedure can run.
-module TrackKat.Gui.Calls (
-    createWindow,
-    send,
-    showWindow,
-    moveWindow,
-    resizeWindow,
-    scrollContent,
-    setScrollRange,
-    setScrollPos,
-    raiseWindow,
-    setText,
-    getText,
-    enableWindow,
-    setFocus,
-    pointerParam,
-) where
+module TrackKat.Gui.Calls
+    ( createWindow
+    , send
+    , showWindow
+    , moveWindow
+    , resizeWindow
+    , scrollContent
+    , setScrollRange
+    , setScrollPos
+    , raiseWindow
+    , setText
+    , getText
+    , enableWindow
+    , setFocus
+    , pointerParam
+    )
+where
 
 import Control.Monad (void)
 import Data.Bits ((.|.))
@@ -33,13 +34,29 @@ import System.Win32.Types (BOOL, DWORD, HINSTANCE, LPARAM, LPCTSTR, LPVOID, LRES
 import TrackKat.Gui.Win32 (sbVert, swErase, swInvalidate, swScrollChildren, withScrollRange)
 
 foreign import ccall safe "windows.h CreateWindowExW"
-    c_CreateWindowEx :: DWORD -> LPCTSTR -> LPCTSTR -> DWORD -> CInt -> CInt -> CInt -> CInt -> HWND -> HMENU -> HINSTANCE -> LPVOID -> IO HWND
+    c_CreateWindowEx
+        :: DWORD
+        -> LPCTSTR
+        -> LPCTSTR
+        -> DWORD
+        -> CInt
+        -> CInt
+        -> CInt
+        -> CInt
+        -> HWND
+        -> HMENU
+        -> HINSTANCE
+        -> LPVOID
+        -> IO HWND
+
 foreign import ccall safe "windows.h SendMessageW" c_SendMessage :: HWND -> WindowMessage -> WPARAM -> LPARAM -> IO LRESULT
 foreign import ccall safe "windows.h ShowWindow" c_ShowWindow :: HWND -> CInt -> IO BOOL
 foreign import ccall safe "windows.h MoveWindow" c_MoveWindow :: HWND -> CInt -> CInt -> CInt -> CInt -> BOOL -> IO BOOL
 foreign import ccall safe "windows.h SetWindowPos" c_SetWindowPos :: HWND -> HWND -> CInt -> CInt -> CInt -> CInt -> UINT -> IO BOOL
+
 foreign import ccall safe "windows.h ScrollWindowEx"
     c_ScrollWindowEx :: HWND -> CInt -> CInt -> Ptr () -> Ptr () -> Ptr () -> Ptr () -> UINT -> IO CInt
+
 foreign import ccall safe "windows.h SetScrollInfo" c_SetScrollInfo :: HWND -> CInt -> Ptr () -> BOOL -> IO CInt
 foreign import ccall safe "windows.h SetScrollPos" c_SetScrollPos :: HWND -> CInt -> CInt -> BOOL -> IO CInt
 foreign import ccall safe "windows.h SetForegroundWindow" c_SetForegroundWindow :: HWND -> IO BOOL
@@ -77,7 +94,8 @@ resizeWindow wnd (w, h) = void (c_SetWindowPos wnd nullPtr 0 0 w h (sWP_NOMOVE .
 -- | Scroll a window's content and children down some pixels (up, if
 -- negative), repainting what is uncovered.
 scrollContent :: HWND -> CInt -> IO ()
-scrollContent wnd dy = void (c_ScrollWindowEx wnd 0 dy nullPtr nullPtr nullPtr nullPtr (swScrollChildren .|. swInvalidate .|. swErase))
+scrollContent wnd dy =
+    void (c_ScrollWindowEx wnd 0 dy nullPtr nullPtr nullPtr nullPtr (swScrollChildren .|. swInvalidate .|. swErase))
 
 -- | Set a window's vertical scroll bar from 0 to a largest position, with
 -- a page.
@@ -115,5 +133,5 @@ setFocus :: HWND -> IO ()
 setFocus wnd = void (c_SetFocus wnd)
 
 -- | A pointer as a message's WPARAM or LPARAM.
-pointerParam :: (Num n) => Ptr a -> n
+pointerParam :: Num n => Ptr a -> n
 pointerParam = fromIntegral . ptrToWordPtr

@@ -1,12 +1,13 @@
 -- | Choosing what to make of a frame: every hypothesis about it scored by
 -- the one account, and the best taken. See Note [Choosing].
-module TrackKat.Tracker.Choose (
-    best,
-    hypotheses,
-    doubted,
-    makeOut,
-    maskedClip,
-) where
+module TrackKat.Tracker.Choose
+    ( best
+    , hypotheses
+    , doubted
+    , makeOut
+    , maskedClip
+    )
+where
 
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -113,13 +114,18 @@ doubted :: Double -> Judged -> [Judged] -> Double
 doubted before won others = case (judgedGuess won, judgedSeen won) of
     (InView way _, Just followedAs)
         | way /= Appeared ->
-            case [nats (judgedFrame j) | j <- others, Just c <- [judgedSeen j], threeWhole c, places c /= places followedAs] of
+            case [ nats (judgedFrame j)
+                 | j <- others
+                 , Just c <- [judgedSeen j]
+                 , threeWhole c
+                 , places c /= places followedAs
+                 ] of
                 [] -> 0
                 rivals -> max 0 (before + maximum rivals - nats (judgedFrame won))
     _ -> 0
-  where
-    threeWhole c = all (maybe False ((== Whole) . sightKind)) (candidateSights c)
-    places c = fmap (fmap sightAt) (candidateSights c)
+    where
+        threeWhole c = all (maybe False ((== Whole) . sightKind)) (candidateSights c)
+        places c = fmap (fmap sightAt) (candidateSights c)
 
 -- | How much likelier than the clip being away, in nats, a pose come
 -- afresh must be to be taken: nine times. A pose taken afresh is
@@ -143,8 +149,8 @@ best :: (a -> Score) -> [a] -> Maybe (a, [a])
 best scored xs = case sortOn (negate . nats . scored) (filter can xs) of
     top : rest -> Just (top, rest)
     [] -> Nothing
-  where
-    can x = let s = nats (scored x) in s == s && not (isImpossible (scored x))
+    where
+        can x = let s = nats (scored x) in s == s && not (isImpossible (scored x))
 
 -- | How far below the best scored hypothesis so far the most a way of
 -- making out the clip could score must be for it not to be solved, in
@@ -164,45 +170,59 @@ boundSlack = 2
 -- have been the best.
 hypotheses :: Known -> Instant -> Trail -> Shown -> [Judged]
 hypotheses known now (Trail following left) shown = away : go (judgedScore away) [] (predicted ++ byLayout)
-  where
-    away = judgeAway known now (recentPose <$> following)
-    origin r = Origin (recentPose r) (now .-. recentTime r)
-    origins = Origins (origin <$> following) ((\(LeftBehind was _) -> origin was) <$> left)
-    predicted = maybe [] (\r -> [(sights, bound, solved) | (sights, bound, solved) <- followed known now r shown]) following
-    byLayout = [(laidSights laid, laidBound laid, laidClip laid) | laid <- laidOut known now (maybe TryMasked (const LeaveMasked) following) shown]
-    -- The most a way by layout could score: come afresh, or continuing
-    -- either pose, less the least that costs it for how far from where
-    -- that pose has them it sees the reflectors.
-    laidBound laid = maximum (laidAfresh laid : [Score (nats (laidAtBest laid) - continuing from (laidSights laid)) | Just from <- [originLast origins, originLeft origins]])
-    continuing (Origin from since) sights =
-        movedAtLeast
-            (knownCamera known)
-            (knownClip known)
-            (reachPivot (knownReach known))
-            since
-            [ (sqrt ((u - x) ^ (2 :: Int) + (v - y) ^ (2 :: Int)), depth)
-            | (which, Just s) <- toList ((,) <$> reflectors <*> sights)
-            , let (u, v) = seenAt (knownCamera known) (knownClip known) from which
-                  (x, y) = sightAt s
-                  V3 _ _ depth = poseAt from (reflectorPoint (knownClip known) which)
+    where
+        away = judgeAway known now (recentPose <$> following)
+        origin r = Origin (recentPose r) (now .-. recentTime r)
+        origins = Origins (origin <$> following) ((\(LeftBehind was _) -> origin was) <$> left)
+        predicted =
+            maybe [] (\r -> [(sights, bound, solved) | (sights, bound, solved) <- followed known now r shown]) following
+        byLayout =
+            [ (laidSights laid, laidBound laid, laidClip laid)
+            | laid <- laidOut known now (maybe TryMasked (const LeaveMasked) following) shown
             ]
-    go _ _ [] = []
-    go incumbent solved ((sights, bound, candidate) : rest)
-        | any (sameAs sights) solved = go incumbent solved rest
-        | nats bound + knownDoubt known + boundSlack < nats incumbent = go incumbent solved rest
-        | otherwise = case candidate of
-            Just c ->
-                let judged = judgeClip known now origins c
-                 in judged ++ go (maximum (incumbent : filter (not . isNaN . nats) (map judgedScore judged))) (c : solved) rest
-            Nothing -> go incumbent solved rest
-    -- A way already solved that made out the same three blobs as the same
-    -- reflectors, at a pose that fits them as well as one solved from
-    -- them alone would have to: the same hypothesis.
-    sameAs sights p =
-        fmap (fmap sightAt) sights == fmap (fmap sightAt) (candidateSights p)
-            && all (maybe False ((== Whole) . sightKind)) (candidateSights p)
-            && all (maybe False ((== Whole) . sightKind)) sights
-            && candidateFit p < inPixels (centroidNoise world)
+        -- The most a way by layout could score: come afresh, or continuing
+        -- either pose, less the least that costs it for how far from where
+        -- that pose has them it sees the reflectors.
+        laidBound laid =
+            maximum
+                ( laidAfresh laid
+                    : [ Score (nats (laidAtBest laid) - continuing from (laidSights laid))
+                      | Just from <- [originLast origins, originLeft origins]
+                      ]
+                )
+        continuing (Origin from since) sights =
+            movedAtLeast
+                (knownCamera known)
+                (knownClip known)
+                (reachPivot (knownReach known))
+                since
+                [ (sqrt ((u - x) ^ (2 :: Int) + (v - y) ^ (2 :: Int)), depth)
+                | (which, Just s) <- toList ((,) <$> reflectors <*> sights)
+                , let (u, v) = seenAt (knownCamera known) (knownClip known) from which
+                      (x, y) = sightAt s
+                      V3 _ _ depth = poseAt from (reflectorPoint (knownClip known) which)
+                ]
+        go _ _ [] = []
+        go incumbent solved ((sights, bound, candidate) : rest)
+            | any (sameAs sights) solved = go incumbent solved rest
+            | nats bound + knownDoubt known + boundSlack < nats incumbent = go incumbent solved rest
+            | otherwise = case candidate of
+                Just c ->
+                    let judged = judgeClip known now origins c
+                     in judged
+                            ++ go
+                                (maximum (incumbent : filter (not . isNaN . nats) (map judgedScore judged)))
+                                (c : solved)
+                                rest
+                Nothing -> go incumbent solved rest
+        -- A way already solved that made out the same three blobs as the same
+        -- reflectors, at a pose that fits them as well as one solved from
+        -- them alone would have to: the same hypothesis.
+        sameAs sights p =
+            fmap (fmap sightAt) sights == fmap (fmap sightAt) (candidateSights p)
+                && all (maybe False ((== Whole) . sightKind)) (candidateSights p)
+                && all (maybe False ((== Whole) . sightKind)) sights
+                && candidateFit p < inPixels (centroidNoise world)
 
 -- | Make out the clip in a frame's blobs at the given time, given the
 -- poses that still predict then: what the best scored hypothesis makes of
@@ -211,49 +231,72 @@ hypotheses known now (Trail following left) shown = away : go (judgedScore away)
 -- and the doubt of the pose followed after the frame (see Note [Doubt]).
 makeOut :: Known -> Instant -> Trail -> Shown -> (Double, Either (Why, [Rival]) (Chosen, Sighting))
 makeOut known now trail@(Trail following _) shown = (doubt, made)
-  where
-    -- See Note [Doubt].
-    doubt = case (made, chosen) of
-        (Right _, Just (won, others)) -> doubted (knownDoubt known) won others
-        _ -> 0
-    made = case chosen of
-        Just (won, others)
-            | Just candidate <- judgedSeen won
-            , InView way source <- judgedGuess won ->
-                let pose = candidatePose candidate
-                    sights = candidateSights candidate
-                    expect = expecting known now pose
-                    told = about fst (partlySeen expect now (recentAllSeen <$> poseContinued way trail)) <> about snd (if way == Appeared then surely else mempty)
-                    lead = oddsNats (judgedScore won `over` maximum (impossible : [judgedScore j | j <- others, judgedGuess j == OutOfView]))
-                 in if accepts told (sights, lead)
-                        then
-                            Right
-                                ( Chosen way source (judgedScore won) (map rival others)
-                                , Sighting pose (candidateFit candidate) sights (candidateStrays candidate) (candidateMasked candidate) (judgedFindings won)
+    where
+        -- See Note [Doubt].
+        doubt = case (made, chosen) of
+            (Right _, Just (won, others)) -> doubted (knownDoubt known) won others
+            _ -> 0
+        made = case chosen of
+            Just (won, others)
+                | Just candidate <- judgedSeen won
+                , InView way source <- judgedGuess won ->
+                    let pose = candidatePose candidate
+                        sights = candidateSights candidate
+                        expect = expecting known now pose
+                        told =
+                            about fst (partlySeen expect now (recentAllSeen <$> poseContinued way trail))
+                                <> about snd (if way == Appeared then surely else mempty)
+                        lead =
+                            oddsNats
+                                ( judgedScore won
+                                    `over` maximum
+                                        (impossible : [judgedScore j | j <- others, judgedGuess j == OutOfView])
                                 )
-                        else Left (Why (looking way) (Unfit (rejections told (sights, lead))), map rival (won : others))
-        Just (won, others) -> Left (unlikely others, map rival (won : others))
-        Nothing -> Left (unlikely [], [])
-    judged = hypotheses known now trail shown
-    chosen = best judgedScore judged
-    rival j = Rival (judgedGuess j) (judgedScore j)
-    looking way = if way == Appeared then Afresh else Following
-    -- Why the clip isn't made out: what counted against the likeliest way
-    -- of seeing it, or that there was none.
-    unlikely others = case [(way, j) | j <- others ++ impossibles, InView way _ <- [judgedGuess j]] of
-        (way, j) : _ -> Why (looking way) (Unfit (decisive (judgedFindings j)))
-        [] -> case following of
-            Just _ -> Why Following NothingMatches
-            Nothing -> case rejections threeBlobs (length (shownVisible shown) + length (shownMasked shown)) of
-                [] -> Why Afresh NoPoseFits
-                few -> Why Afresh (Unfit few)
-    impossibles = [j | j <- judged, isImpossible (judgedScore j)]
+                     in if accepts told (sights, lead)
+                            then
+                                Right
+                                    ( Chosen way source (judgedScore won) (map rival others)
+                                    , Sighting
+                                        pose
+                                        (candidateFit candidate)
+                                        sights
+                                        (candidateStrays candidate)
+                                        (candidateMasked candidate)
+                                        (judgedFindings won)
+                                    )
+                            else
+                                Left
+                                    ( Why (looking way) (Unfit (rejections told (sights, lead)))
+                                    , map rival (won : others)
+                                    )
+            Just (won, others) -> Left (unlikely others, map rival (won : others))
+            Nothing -> Left (unlikely [], [])
+        judged = hypotheses known now trail shown
+        chosen = best judgedScore judged
+        rival j = Rival (judgedGuess j) (judgedScore j)
+        looking way = if way == Appeared then Afresh else Following
+        -- Why the clip isn't made out: what counted against the likeliest way
+        -- of seeing it, or that there was none.
+        unlikely others = case [(way, j) | j <- others ++ impossibles, InView way _ <- [judgedGuess j]] of
+            (way, j) : _ -> Why (looking way) (Unfit (decisive (judgedFindings j)))
+            [] -> case following of
+                Just _ -> Why Following NothingMatches
+                Nothing -> case rejections threeBlobs (length (shownVisible shown) + length (shownMasked shown)) of
+                    [] -> Why Afresh NoPoseFits
+                    few -> Why Afresh (Unfit few)
+        impossibles = [j | j <- judged, isImpossible (judgedScore j)]
 
 -- | The masked blobs the clip would be made out in, afresh, were the
 -- given blobs all there is to go by: those the best scored hypothesis
 -- takes for reflectors; none if that is the clip away.
 maskedClip :: Known -> Instant -> Shown -> [Blob]
-maskedClip known now shown = maybe [] (snd . fst) (best (judgedScore . fst) ((judgeAway undoubted now Nothing, []) : found))
-  where
-    undoubted = known{knownDoubt = 0}
-    found = [(j, laidMasked laid) | laid <- laidOut undoubted now TryMasked shown, Just c <- [laidClip laid], j <- judgeClip undoubted now (Origins Nothing Nothing) c]
+maskedClip known now shown =
+    maybe [] (snd . fst) (best (judgedScore . fst) ((judgeAway undoubted now Nothing, []) : found))
+    where
+        undoubted = known{knownDoubt = 0}
+        found =
+            [ (j, laidMasked laid)
+            | laid <- laidOut undoubted now TryMasked shown
+            , Just c <- [laidClip laid]
+            , j <- judgeClip undoubted now (Origins Nothing Nothing) c
+            ]

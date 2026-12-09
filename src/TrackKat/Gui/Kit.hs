@@ -1,12 +1,13 @@
 -- | What the window made in Haskell is drawn with: the screen's scale and
 -- the window's fonts.
-module TrackKat.Gui.Kit (
-    Kit,
-    kitDpi,
-    setUp,
-    scaled,
-    fontHandle,
-) where
+module TrackKat.Gui.Kit
+    ( Kit
+    , kitDpi
+    , setUp
+    , scaled
+    , fontHandle
+    )
+where
 
 import Control.Monad (unless, void, when)
 import Foreign.C.String (CString, withCAString, withCWString)
@@ -38,7 +39,7 @@ data Kit = Kit
     , kitFonts :: Fonts
     }
 
-data Fonts = Fonts {uiFont, boldFont, smallFont, capsFont, tinyFont, monoFont :: HANDLE}
+data Fonts = Fonts{uiFont, boldFont, smallFont, capsFont, tinyFont, monoFont :: HANDLE}
 
 -- | Set the thread up to make the window on, and make the kit it is drawn
 -- with, for the life of the process.
@@ -116,5 +117,5 @@ fontHandle kit font = case font of
     CapsFont -> capsFont fonts
     TinyFont -> tinyFont fonts
     MonoFont -> monoFont fonts
-  where
-    fonts = kitFonts kit
+    where
+        fonts = kitFonts kit

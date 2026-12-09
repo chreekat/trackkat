@@ -1,15 +1,16 @@
 -- | The log as the window keeps it: the latest lines of everything logged,
 -- for the log window ("TrackKat.Gui.Log") to show and copy.
-module TrackKat.UI.Log (
-    LogBook,
-    emptyLog,
-    record,
-    Mark,
-    start,
-    since,
-    lastLine,
-    logMax,
-) where
+module TrackKat.UI.Log
+    ( LogBook
+    , emptyLog
+    , record
+    , Mark
+    , start
+    , since
+    , lastLine
+    , logMax
+    )
+where
 
 import Data.Maybe (listToMaybe)
 
@@ -17,15 +18,15 @@ import Data.Maybe (listToMaybe)
 -- many came before them.
 data LogBook = LogBook
     { bookOldest :: ![String]
-    -- ^ the older lines kept, oldest first
+      -- ^ the older lines kept, oldest first
     , bookNewest :: ![String]
-    -- ^ the rest, newest first
+      -- ^ the rest, newest first
     , bookKept :: !Int
-    -- ^ lines kept
+      -- ^ lines kept
     , bookDropped :: !Int
-    -- ^ lines logged before the first kept
+      -- ^ lines logged before the first kept
     , bookChars :: !Int
-    -- ^ in the lines kept
+      -- ^ in the lines kept
     }
     deriving (Eq, Show)
 
@@ -40,14 +41,20 @@ logMax = 256 * 1024
 -- oldest lines to keep to 'logMax'.
 record :: String -> LogBook -> LogBook
 record line b = trim b{bookNewest = cut : bookNewest b, bookKept = bookKept b + 1, bookChars = bookChars b + length cut}
-  where
-    cut = take (logMax `div` 4) line
-    trim k
-        | bookChars k <= logMax = k
-        | oldest : rest <- bookOldest k =
-            trim k{bookOldest = rest, bookKept = bookKept k - 1, bookDropped = bookDropped k + 1, bookChars = bookChars k - length oldest}
-        | null (bookNewest k) = k
-        | otherwise = trim k{bookOldest = reverse (bookNewest k), bookNewest = []}
+    where
+        cut = take (logMax `div` 4) line
+        trim k
+            | bookChars k <= logMax = k
+            | oldest : rest <- bookOldest k =
+                trim
+                    k
+                        { bookOldest = rest
+                        , bookKept = bookKept k - 1
+                        , bookDropped = bookDropped k + 1
+                        , bookChars = bookChars k - length oldest
+                        }
+            | null (bookNewest k) = k
+            | otherwise = trim k{bookOldest = reverse (bookNewest k), bookNewest = []}
 
 -- | How many lines had been logged at some moment.
 newtype Mark = Mark Int

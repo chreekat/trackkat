@@ -1,7 +1,8 @@
 -- | trackkat's two logs, told apart by who reads them.
-module TrackKat.Log (
-    Line (..),
-) where
+module TrackKat.Log
+    ( Line (..)
+    )
+where
 
 -- | A line to log.
 data Line

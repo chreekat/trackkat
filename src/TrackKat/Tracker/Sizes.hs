@@ -2,27 +2,28 @@
 -- size then says of its being a reflector's.
 --
 -- See Note [A reflector's size].
-module TrackKat.Tracker.Sizes (
-    -- * What is learnt
-    Size (..),
-    unlearnt,
-    sizeMean,
-    sizeVariance,
-    faded,
-    learntFrom,
-    sizeAt,
-    sizeKnown,
-    biggestAt,
+module TrackKat.Tracker.Sizes
+    ( -- * What is learnt
+      Size (..)
+    , unlearnt
+    , sizeMean
+    , sizeVariance
+    , faded
+    , learntFrom
+    , sizeAt
+    , sizeKnown
+    , biggestAt
 
-    -- * What a blob's size says
-    Reading (..),
-    reading,
-    sharedReading,
-    shared,
-    alikeness,
-    strayDensity,
-    pixelNoise,
-) where
+      -- * What a blob's size says
+    , Reading (..)
+    , reading
+    , sharedReading
+    , shared
+    , alikeness
+    , strayDensity
+    , pixelNoise
+    )
+where
 
 import TrackKat.Linear (norm)
 import TrackKat.Pose (Pose (..))
@@ -130,8 +131,8 @@ biggestAt sizes at = case (filter sizeKnown (foldr (:) [] sizes), at) of
 -- many there are of them. A small blob says less.
 pixelNoise :: Double -> Double
 pixelNoise pixels = sizeNoise world ^ (2 :: Int) + 2 * sqrt (pi * area) / (area * area)
-  where
-    area = max 1 pixels
+    where
+        area = max 1 pixels
 
 -- | How likely a stray is any one size, on the log scale: as likely one as
 -- another, of the sizes blobs are kept at.
@@ -141,15 +142,15 @@ strayDensity = 1 / log (fromIntegral maxBlobPixels / fromIntegral minFaintPixels
 -- | What a blob's size says of its being a reflector's own.
 data Reading = Reading
     { readOff :: !Double
-    -- ^ the log of its pixels over those expected
+      -- ^ the log of its pixels over those expected
     , readVariance :: !Double
-    -- ^ the variance that is judged by: the size's, and the world's
-    -- 'sizeNoise'
+      -- ^ the variance that is judged by: the size's, and the world's
+      -- 'sizeNoise'
     , readWhole :: !Double
-    -- ^ the chance, were it the reflector's, that it is all of it
+      -- ^ the chance, were it the reflector's, that it is all of it
     , readSays :: !Double
-    -- ^ the log of how much likelier its pixels are of the reflector than
-    -- of a stray
+      -- ^ the log of how much likelier its pixels are of the reflector than
+      -- of a stray
     }
     deriving (Eq, Show)
 
@@ -157,18 +158,19 @@ data Reading = Reading
 -- the size given, so many metres away (see Note [A reflector's size]).
 reading :: Double -> Size -> Double -> Reading
 reading z size pixels = Reading off variance (exp (whole - both)) (both - log strayDensity)
-  where
-    off = log (max 1 pixels) + 2 * log z - sizeMean size
-    variance = sizeVariance size + sizeNoise world ^ (2 :: Int)
-    chance = partShowing world
-    -- The logs of the two likelihoods, and of their sum: far off, either
-    -- is too small to tell from nothing, and its log is not.
-    whole = log (1 - chance) - off * off / (2 * variance) - log (2 * pi * variance) / 2
-    -- Part of a reflector is any fraction of it, and bigger than all of
-    -- it only by the noise.
-    part = log chance - log (1 + sqrt (pi * noise / 2)) + (if off <= 0 then off else negate (off * off) / (2 * noise))
-    noise = sizeNoise world ^ (2 :: Int)
-    both = max whole part + log (1 + exp (negate (abs (whole - part))))
+    where
+        off = log (max 1 pixels) + 2 * log z - sizeMean size
+        variance = sizeVariance size + sizeNoise world ^ (2 :: Int)
+        chance = partShowing world
+        -- The logs of the two likelihoods, and of their sum: far off, either
+        -- is too small to tell from nothing, and its log is not.
+        whole = log (1 - chance) - off * off / (2 * variance) - log (2 * pi * variance) / 2
+        -- Part of a reflector is any fraction of it, and bigger than all of
+        -- it only by the noise.
+        part =
+            log chance - log (1 + sqrt (pi * noise / 2)) + (if off <= 0 then off else negate (off * off) / (2 * noise))
+        noise = sizeNoise world ^ (2 :: Int)
+        both = max whole part + log (1 + exp (negate (abs (whole - part))))
 
 -- | What a blob of so many pixels says of its being two reflectors' at
 -- once, of the sizes given, so many metres away. Two reflectors that run
@@ -177,18 +179,18 @@ reading z size pixels = Reading off variance (exp (whole - both)) (both - log st
 -- only by its noise and theirs.
 sharedReading :: Double -> Size -> Size -> Double -> Reading
 sharedReading z a b pixels = Reading off variance 1 (density - log strayDensity)
-  where
-    together = exp (sizeMean a) + exp (sizeMean b)
-    bigger = max (exp (sizeMean a)) (exp (sizeMean b))
-    off = log (max 1 pixels) + 2 * log z - log together
-    least = log (bigger / together)
-    variance = max (sizeVariance a) (sizeVariance b) + sizeNoise world ^ (2 :: Int)
-    between = 1 - bigger / together
-    beyond by = negate (by * by) / (2 * variance)
-    density
-        | off > 0 = beyond off - log between
-        | off >= least = off - log between
-        | otherwise = least + beyond (off - least) - log between
+    where
+        together = exp (sizeMean a) + exp (sizeMean b)
+        bigger = max (exp (sizeMean a)) (exp (sizeMean b))
+        off = log (max 1 pixels) + 2 * log z - log together
+        least = log (bigger / together)
+        variance = max (sizeVariance a) (sizeVariance b) + sizeNoise world ^ (2 :: Int)
+        between = 1 - bigger / together
+        beyond by = negate (by * by) / (2 * variance)
+        density
+            | off > 0 = beyond off - log between
+            | off >= least = off - log between
+            | otherwise = least + beyond (off - least) - log between
 
 -- | A size after a blob of so many pixels was taken for the reflector's
 -- own, so many metres away: the blob added to its evidence, weighing as
@@ -197,9 +199,9 @@ learntFrom :: Double -> Double -> Size -> Size
 learntFrom z pixels size@(Size m w)
     | weight <= 0 = size
     | otherwise = Size ((w * m + weight * seen) / (w + weight)) (w + weight)
-  where
-    weight = readWhole (reading z size pixels) / pixelNoise pixels
-    seen = log (max 1 pixels) + 2 * log z
+    where
+        weight = readWhole (reading z size pixels) / pixelNoise pixels
+        seen = log (max 1 pixels) + 2 * log z
 
 -- | How much of the variance of each of three sizes is common to them
 -- (see Note [A reflector's size]): what the least known to the camera has
@@ -215,10 +217,14 @@ alikeness :: Double -> [Reading] -> Double
 alikeness common readings
     | common <= 0 = 0
     | otherwise = negate (sum (map narrowed counted) + log (1 + common * a) - common * b * b / (1 + common * a)) / 2
-  where
-    -- A reading counts as it is likely all of its reflector: one that
-    -- isn't is taken as that much less sure of its size.
-    counted = [(readOff r, max (sizeNoise world ^ (2 :: Int)) (readVariance r - common) / readWhole r) | r <- readings, readWhole r > 1e-6]
-    a = sum [1 / own | (_, own) <- counted]
-    b = sum [off / own | (off, own) <- counted]
-    narrowed (off, own) = log (own / (own + common)) + off * off * (1 / own - 1 / (own + common))
+    where
+        -- A reading counts as it is likely all of its reflector: one that
+        -- isn't is taken as that much less sure of its size.
+        counted =
+            [ (readOff r, max (sizeNoise world ^ (2 :: Int)) (readVariance r - common) / readWhole r)
+            | r <- readings
+            , readWhole r > 1e-6
+            ]
+        a = sum [1 / own | (_, own) <- counted]
+        b = sum [off / own | (off, own) <- counted]
+        narrowed (off, own) = log (own / (own + common)) + off * off * (1 / own - 1 / (own + common))

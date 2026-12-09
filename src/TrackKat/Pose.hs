@@ -4,47 +4,48 @@
 -- of the lens. The model frame is the head's (see Note [Mounting]), so that
 -- a head squarely facing the camera has the identity rotation. A pose maps
 -- model to camera: @p_cam = R p_model + t@.
-module TrackKat.Pose (
-    Intrinsics (..),
-    defaultIntrinsics,
-    Model (..),
-    Mounting (..),
-    standardMounting,
-    mounted,
-    clipBack,
-    Tabs (..),
-    pointReflectors,
-    trackClip,
-    triangle,
-    Pose (..),
-    poseAt,
-    project,
-    Reflector (..),
-    reflectorPoint,
-    seenAt,
-    tapeFacesAway,
-    identify,
-    solvePose,
-    alternatives,
-    nearestPose,
-    turnBetweenPoses,
-    mirrorPose,
-    reflectedPose,
-    towardHead,
-    Observation (..),
-    solveNear,
-    poseChange,
-    poseInformation,
-    Level,
-    cameraLevel,
-    levelFromUp,
-    levelUp,
-    cameraTilt,
-    inLevelAxes,
-    inHeadAxes,
-    HeadPose (..),
-    relativePose,
-) where
+module TrackKat.Pose
+    ( Intrinsics (..)
+    , defaultIntrinsics
+    , Model (..)
+    , Mounting (..)
+    , standardMounting
+    , mounted
+    , clipBack
+    , Tabs (..)
+    , pointReflectors
+    , trackClip
+    , triangle
+    , Pose (..)
+    , poseAt
+    , project
+    , Reflector (..)
+    , reflectorPoint
+    , seenAt
+    , tapeFacesAway
+    , identify
+    , solvePose
+    , alternatives
+    , nearestPose
+    , turnBetweenPoses
+    , mirrorPose
+    , reflectedPose
+    , towardHead
+    , Observation (..)
+    , solveNear
+    , poseChange
+    , poseInformation
+    , Level
+    , cameraLevel
+    , levelFromUp
+    , levelUp
+    , cameraTilt
+    , inLevelAxes
+    , inHeadAxes
+    , HeadPose (..)
+    , relativePose
+    )
+where
 
 import Data.List (sortOn)
 import Data.Maybe (fromMaybe)
@@ -55,7 +56,7 @@ import TrackKat.World (World (..), inPixels, world)
 -- | Pinhole camera.
 data Intrinsics = Intrinsics
     { focal :: Double
-    -- ^ pixels
+      -- ^ pixels
     , cx :: Double
     , cy :: Double
     }
@@ -69,15 +70,15 @@ defaultIntrinsics = Intrinsics{focal = 320 / tan (51.7 / 2 * pi / 180), cx = 320
 -- mm (see Note [Mounting]).
 data Model = Model
     { mLeft :: V3
-    -- ^ lower reflector that appears on the left of the image
+      -- ^ lower reflector that appears on the left of the image
     , mRight :: V3
-    -- ^ lower reflector that appears on the right
+      -- ^ lower reflector that appears on the right
     , mTop :: V3
-    -- ^ the raised reflector
+      -- ^ the raised reflector
     , mTabs :: Tabs
-    -- ^ what the reflectors' tape is on
+      -- ^ what the reflectors' tape is on
     , mMount :: Mounting
-    -- ^ how the clip sits on the head
+      -- ^ how the clip sits on the head
     }
     deriving (Eq, Show)
 
@@ -107,10 +108,10 @@ data Model = Model
 -- | How a clip sits on the head. See Note [Mounting].
 data Mounting = Mounting
     { mountTurn :: M33
-    -- ^ from the clip's axes to the head's
+      -- ^ from the clip's axes to the head's
     , mountPivot :: V3
-    -- ^ where the neck pivot is on most heads, from the clip, in the head's
-    -- axes, mm
+      -- ^ where the neck pivot is on most heads, from the clip, in the head's
+      -- axes, mm
     }
     deriving (Eq, Show)
 
@@ -129,9 +130,9 @@ standardMounting = Mounting identity (V3 0 100 100)
 -- puts them to where the given one does.
 mounted :: Mounting -> Model -> Model
 mounted mount m = m{mLeft = moved (mLeft m), mRight = moved (mRight m), mTop = moved (mTop m), mMount = mount}
-  where
-    turn = mountTurn mount `mulMM` transpose (mountTurn (mMount m))
-    moved = mulMV turn
+    where
+        turn = mountTurn mount `mulMM` transpose (mountTurn (mMount m))
+        moved = mulMV turn
 
 -- | The way, in the head's axes, the clip's reflectors face away from.
 clipBack :: Model -> V3
@@ -141,12 +142,12 @@ clipBack m = mulMV (mountTurn (mMount m)) (V3 0 0 1)
 -- reflectors].
 data Tabs = Tabs
     { tabRadius :: Double
-    -- ^ mm
+      -- ^ mm
     , tapeArc :: Double
-    -- ^ mm of the tab's arc that the tape covers
+      -- ^ mm of the tab's arc that the tape covers
     , postBend :: Double
-    -- ^ degrees the top tab's axis leans toward the camera from the lower
-    -- tabs'
+      -- ^ degrees the top tab's axis leans toward the camera from the lower
+      -- tabs'
     }
     deriving (Eq, Show)
 
@@ -192,16 +193,16 @@ triangle lean lr lt rt
                 , mTabs = pointReflectors
                 , mMount = standardMounting
                 }
-  where
-    a = lr / 2
-    x = (lt * lt - rt * rt) / (2 * lr)
-    h2 = lt * lt - (x + a) * (x + a)
-    h = sqrt h2
-    theta = lean * pi / 180
+    where
+        a = lr / 2
+        x = (lt * lt - rt * rt) / (2 * lr)
+        h2 = lt * lt - (x + a) * (x + a)
+        h = sqrt h2
+        theta = lean * pi / 180
 
 -- | A rotation and a translation, in mm, that take the model's axes to
 -- the camera's.
-data Pose = Pose {poseR :: !M33, poseT :: !V3}
+data Pose = Pose{poseR :: !M33, poseT :: !V3}
     deriving (Eq, Show)
 
 -- | Where a pose puts a point of the model, in the camera's axes.
@@ -270,9 +271,9 @@ reflectorPoint m TopReflector = mTop m
 -- light. See Note [Curved reflectors].
 seenAt :: Intrinsics -> Model -> Pose -> Reflector -> (Double, Double)
 seenAt k m pose@(Pose r _) which = project k pose (litCentre (mTabs m) (tab m which) toCamera p)
-  where
-    p = reflectorPoint m which
-    toCamera = mulMV (transpose r) ((-1) *^ poseAt pose p)
+    where
+        p = reflectorPoint m which
+        toCamera = mulMV (transpose r) ((-1) *^ poseAt pose p)
 
 -- | Whether none of a reflector's tape faces the camera at a pose: the
 -- camera, seen along the tab's axis, is round it from where the tape
@@ -282,26 +283,26 @@ tapeFacesAway :: Model -> Pose -> Reflector -> Bool
 tapeFacesAway m pose@(Pose r _) which
     | tabRadius tabs <= 0 = False
     | otherwise = toFacing < 0 && atan2 (abs toAcross) (negate toFacing) < pi / 2 - half
-  where
-    tabs = mTabs m
-    (axis, facing) = tab m which
-    toCamera = mulMV (transpose r) ((-1) *^ poseAt pose (reflectorPoint m which))
-    toFacing = dot toCamera facing
-    toAcross = dot toCamera (cross axis facing)
-    half = 0.5 * tapeArc tabs / tabRadius tabs
+    where
+        tabs = mTabs m
+        (axis, facing) = tab m which
+        toCamera = mulMV (transpose r) ((-1) *^ poseAt pose (reflectorPoint m which))
+        toFacing = dot toCamera facing
+        toAcross = dot toCamera (cross axis facing)
+        half = 0.5 * tapeArc tabs / tabRadius tabs
 
 -- | A reflector's tab, in the model's axes: its axis, and the way its tape
 -- faces, square to the axis.
 tab :: Model -> Reflector -> (V3, V3)
 tab m which = (axis, normalize (((-1) *^ back) ^+^ (dot back axis *^ axis)))
-  where
-    back = clipBack m
-    crossbar = normalize (mRight m ^-^ mLeft m)
-    upright = normalize (cross back crossbar)
-    bend = postBend (mTabs m) * pi / 180
-    axis = case which of
-        TopReflector -> (cos bend *^ upright) ^+^ (sin bend *^ cross crossbar upright)
-        _ -> upright
+    where
+        back = clipBack m
+        crossbar = normalize (mRight m ^-^ mLeft m)
+        upright = normalize (cross back crossbar)
+        bend = postBend (mTabs m) * pi / 180
+        axis = case which of
+            TopReflector -> (cos bend *^ upright) ^+^ (sin bend *^ cross crossbar upright)
+            _ -> upright
 
 -- | The centre of the light of tape on a tab (its axis, and the way it
 -- faces) whose middle is at the given point, seen from the given direction
@@ -313,37 +314,37 @@ litCentre (Tabs radius arc _) (axis, facing) view p
     | otherwise =
         p
             ^+^ (radius * ((a * c - b * s) / w - 1))
-            *^ facing
+                *^ facing
             ^+^ (radius * (a * s + b * c) / w)
-            *^ across
-  where
-    across = cross axis facing
-    -- The camera's direction square to the axis: at angle psi from where
-    -- the tape faces, with cosine c and sine s.
-    toFacing = dot view facing
-    toAcross = dot view across
-    square = sqrt (toFacing * toFacing + toAcross * toAcross)
-    c = toFacing / square
-    s = toAcross / square
-    psi = atan2 toAcross toFacing
-    half = 0.5 * arc / radius
-    ch = cos half
-    sh = sin half
-    -- The ends of the lit part, as angles from the camera's direction,
-    -- with their sines and cosines: the tape's ends, or where the tab
-    -- turns away from the camera.
-    (lo, sinLo, cosLo)
-        | psi - pi / 2 > negate half = (negate (pi / 2), -1, 0)
-        | otherwise = (negate half - psi, negate (sh * c + ch * s), ch * c - sh * s)
-    (hi, sinHi, cosHi)
-        | psi + pi / 2 < half = (pi / 2, 1, 0)
-        | otherwise = (half - psi, sh * c - ch * s, ch * c + sh * s)
-    -- Integrals of cos^2, cos^3 and cos^2 sin over it: the weights, and
-    -- their moments toward the camera and across.
-    w = (hi - lo) / 2 + (sinHi * cosHi - sinLo * cosLo) / 2
-    a = cubed sinHi - cubed sinLo
-    cubed x = x - x ^ (3 :: Int) / 3
-    b = (cosLo ^ (3 :: Int) - cosHi ^ (3 :: Int)) / 3
+                *^ across
+    where
+        across = cross axis facing
+        -- The camera's direction square to the axis: at angle psi from where
+        -- the tape faces, with cosine c and sine s.
+        toFacing = dot view facing
+        toAcross = dot view across
+        square = sqrt (toFacing * toFacing + toAcross * toAcross)
+        c = toFacing / square
+        s = toAcross / square
+        psi = atan2 toAcross toFacing
+        half = 0.5 * arc / radius
+        ch = cos half
+        sh = sin half
+        -- The ends of the lit part, as angles from the camera's direction,
+        -- with their sines and cosines: the tape's ends, or where the tab
+        -- turns away from the camera.
+        (lo, sinLo, cosLo)
+            | psi - pi / 2 > negate half = (negate (pi / 2), -1, 0)
+            | otherwise = (negate half - psi, negate (sh * c + ch * s), ch * c - sh * s)
+        (hi, sinHi, cosHi)
+            | psi + pi / 2 < half = (pi / 2, 1, 0)
+            | otherwise = (half - psi, sh * c - ch * s, ch * c + sh * s)
+        -- Integrals of cos^2, cos^3 and cos^2 sin over it: the weights, and
+        -- their moments toward the camera and across.
+        w = (hi - lo) / 2 + (sinHi * cosHi - sinLo * cosLo) / 2
+        a = cubed sinHi - cubed sinLo
+        cubed x = x - x ^ (3 :: Int) / 3
+        b = (cosLo ^ (3 :: Int) - cosHi ^ (3 :: Int)) / 3
 
 -- | Match three blobs, given their centroids, to (left, right, top) of a
 -- clip, as it shows with the head squarely facing the camera: the one
@@ -361,39 +362,39 @@ identify m at blobs = case sortOn (negate . along up) blobs of
         | along across a <= along across b -> Just (a, b, top)
         | otherwise -> Just (b, a, top)
     _ -> Nothing
-  where
-    -- Directions in the image, from the model's axes, which are the
-    -- camera's with the head squarely facing it: the way to the top
-    -- reflector from the lower ones' middle, and from left to right.
-    V3 upU upV _ = mTop m ^-^ (0.5 *^ (mLeft m ^+^ mRight m))
-    V3 acrossU acrossV _ = mRight m ^-^ mLeft m
-    up = (upU, upV)
-    across = (acrossU, acrossV)
-    along (du, dv) b = let (u, v) = at b in du * u + dv * v
+    where
+        -- Directions in the image, from the model's axes, which are the
+        -- camera's with the head squarely facing it: the way to the top
+        -- reflector from the lower ones' middle, and from left to right.
+        V3 upU upV _ = mTop m ^-^ (0.5 *^ (mLeft m ^+^ mRight m))
+        V3 acrossU acrossV _ = mRight m ^-^ mLeft m
+        up = (upU, upV)
+        across = (acrossU, acrossV)
+        along (du, dv) b = let (u, v) = at b in du * u + dv * v
 
 -- | Find the pose that projects the model onto the observed points
 -- (left, right, top), refining from the given guess, or from a guess that
 -- the head squarely faces the camera if there is none.
 --
 -- Returns the pose and the remaining RMS reprojection error in pixels.
-solvePose ::
-    Intrinsics ->
-    Model ->
-    Maybe Pose ->
-    ((Double, Double), (Double, Double), (Double, Double)) ->
-    Maybe (Pose, Double)
+solvePose
+    :: Intrinsics
+    -> Model
+    -> Maybe Pose
+    -> ((Double, Double), (Double, Double), (Double, Double))
+    -> Maybe (Pose, Double)
 solvePose k m guess obs@(l, r, _) =
     case guess of
         Just g | Just res@(_, err) <- refine g, err < guessFit -> Just res
         _ -> refine (frontal k m l r)
-  where
-    residuals = misfit k m obs
-    cost = sum . map (^ (2 :: Int)) . residuals
-    rms pose = sqrt (cost pose / 3)
-    refine p0 = do
-        p <- levenbergMarquardt solverSteps residuals p0
-        let V3 _ _ z = poseT p
-        if z > 0 then Just (p, rms p) else Nothing
+    where
+        residuals = misfit k m obs
+        cost = sum . map (^ (2 :: Int)) . residuals
+        rms pose = sqrt (cost pose / 3)
+        refine p0 = do
+            p <- levenbergMarquardt solverSteps residuals p0
+            let V3 _ _ z = poseT p
+            if z > 0 then Just (p, rms p) else Nothing
 
 -- | The RMS reprojection error, in pixels, within which a pose refined
 -- from the guess given is taken, without trying from a head squarely
@@ -405,7 +406,10 @@ guessFit = inPixels (centroidNoise world)
 -- from where it was seen (left, right, top).
 misfit :: Intrinsics -> Model -> ((Double, Double), (Double, Double), (Double, Double)) -> Pose -> [Double]
 misfit k m (l, r, t) pose =
-    concat [let (pu, pv) = seenAt k m pose which in [pu - u, pv - v] | (which, (u, v)) <- [(LeftReflector, l), (RightReflector, r), (TopReflector, t)]]
+    concat
+        [ let (pu, pv) = seenAt k m pose which in [pu - u, pv - v]
+        | (which, (u, v)) <- [(LeftReflector, l), (RightReflector, r), (TopReflector, t)]
+        ]
 
 -- | The other poses that show the model's three reflectors where the given
 -- pose shows them, leaving out the given pose itself and any at half or
@@ -417,12 +421,12 @@ misfit k m (l, r, t) pose =
 alternatives :: Intrinsics -> Model -> Pose -> [Pose]
 alternatives k m pose =
     filter apart (map settle (filter apart (fitThree k m (0.5 * left, 1.5 * left) seen)))
-  where
-    seen = (seenAt k m pose LeftReflector, seenAt k m pose RightReflector, seenAt k m pose TopReflector)
-    apart = (> 0.5) . turnBetweenPoses pose
-    -- Starting a pixel or so off, a few steps are as good as many.
-    settle q = fromMaybe q (levenbergMarquardt 3 (misfit k m seen) q)
-    left = norm (poseAt pose (mLeft m))
+    where
+        seen = (seenAt k m pose LeftReflector, seenAt k m pose RightReflector, seenAt k m pose TopReflector)
+        apart = (> 0.5) . turnBetweenPoses pose
+        -- Starting a pixel or so off, a few steps are as good as many.
+        settle q = fromMaybe q (levenbergMarquardt 3 (misfit k m seen) q)
+        left = norm (poseAt pose (mLeft m))
 
 -- | Degrees of turning between two poses.
 turnBetweenPoses :: Pose -> Pose -> Double
@@ -460,16 +464,16 @@ reflectedPose m pose@(Pose r t) =
     Pose
         (across `mulMM` r `mulMM` reflection n)
         (mulMV across (t ^-^ centre) ^+^ centre ^+^ (2 * dot n modelCentre) *^ mulMV across (mulMV r n))
-  where
-    pts = [mLeft m, mRight m, mTop m]
-    centre = (1 / 3) *^ foldr ((^+^) . poseAt pose) (V3 0 0 0) pts
-    modelCentre = (1 / 3) *^ foldr (^+^) (V3 0 0 0) pts
-    across = reflection (normalize centre)
-    -- Each reflector p, in the plane through the model's centre with normal
-    -- n, is its own reflection L p + 2 (n . centre) n in that plane; the
-    -- reflected positions across (R p + t - c) + c are then a rotation and
-    -- a translation of p.
-    n = towardHead m
+    where
+        pts = [mLeft m, mRight m, mTop m]
+        centre = (1 / 3) *^ foldr ((^+^) . poseAt pose) (V3 0 0 0) pts
+        modelCentre = (1 / 3) *^ foldr (^+^) (V3 0 0 0) pts
+        across = reflection (normalize centre)
+        -- Each reflector p, in the plane through the model's centre with normal
+        -- n, is its own reflection L p + 2 (n . centre) n in that plane; the
+        -- reflected positions across (R p + t - c) + c are then a rotation and
+        -- a translation of p.
+        n = towardHead m
 
 -- | Reflection in the plane through the origin with the given unit normal.
 reflection :: V3 -> M33
@@ -499,55 +503,61 @@ fitThree k m (nearestLeft, farthestLeft) (a, b, c) =
     , d1 > 0 && d2 > 0 && d3 > 0
     , let pose = placed (d1 *^ u1) (d2 *^ u2) (d3 *^ u3)
     ]
-  where
-    ray (u, v) = normalize (V3 ((u - cx k) / focal k) ((v - cy k) / focal k) 1)
-    u1 = ray a
-    u2 = ray b
-    u3 = ray c
-    p1 = mLeft m
-    p2 = mRight m
-    p3 = mTop m
-    l12 = norm (p2 ^-^ p1)
-    l13 = norm (p3 ^-^ p1)
-    l23 = norm (p3 ^-^ p2)
-    c12 = dot u1 u2
-    c13 = dot u1 u3
-    -- The farthest the left reflector can be for the other two to be at
-    -- their distances from it.
-    reach l cosine = l / sqrt (max 1e-12 (1 - cosine * cosine))
-    top = minimum [farthestLeft, reach l12 c12, reach l13 c13]
-    along l cosine sign d1 = d1 * cosine + sign * sqrt (max 0 (l * l - d1 * d1 * (1 - cosine * cosine)))
-    depths s2 s3 d1 = (along l12 c12 s2 d1, along l13 c13 s3 d1)
-    mismatch s2 s3 d1 = let (d2, d3) = depths s2 s3 d1 in norm (d2 *^ u2 ^-^ d3 *^ u3) - l23
-    -- Steps from the farthest down, finer toward the farthest the left
-    -- reflector can be, where the distances change fastest.
-    steps = 150 :: Int
-    at i = let x = fromIntegral i / fromIntegral steps in top - (top - nearestLeft) * x * x
-    roots :: (Double -> Double) -> Int -> Double -> Double -> [Double] -> [Double]
-    roots f i previous x found
-        | i >= steps || top <= nearestLeft = found
-        | otherwise =
-            let x' = at (i + 1)
-                now = f x'
-             in now `seq` roots f (i + 1) now x' (if (now < 0) /= (previous < 0) then halve f (30 :: Int) (now < 0) x' x : found else found)
-    -- Halve the interval from lo, where f has the given sign, to hi.
-    halve _ 0 _ lo hi = (lo + hi) / 2
-    halve f n negative lo hi =
-        let mid = (lo + hi) / 2
-         in if (f mid < 0) == negative then halve f (n - 1) negative mid hi else halve f (n - 1) negative lo mid
-    -- The rotation taking a frame built on the model's points to the same
-    -- frame built on the placed points.
-    frame x y z = let e1 = normalize (y ^-^ x); e3 = normalize (cross e1 (z ^-^ x)) in M33 e1 (cross e3 e1) e3
-    placed x1 x2 x3 =
-        let rot = transpose (frame x1 x2 x3) `mulMM` frame p1 p2 p3
-         in Pose rot (x1 ^-^ mulMV rot p1)
+    where
+        ray (u, v) = normalize (V3 ((u - cx k) / focal k) ((v - cy k) / focal k) 1)
+        u1 = ray a
+        u2 = ray b
+        u3 = ray c
+        p1 = mLeft m
+        p2 = mRight m
+        p3 = mTop m
+        l12 = norm (p2 ^-^ p1)
+        l13 = norm (p3 ^-^ p1)
+        l23 = norm (p3 ^-^ p2)
+        c12 = dot u1 u2
+        c13 = dot u1 u3
+        -- The farthest the left reflector can be for the other two to be at
+        -- their distances from it.
+        reach l cosine = l / sqrt (max 1e-12 (1 - cosine * cosine))
+        top = minimum [farthestLeft, reach l12 c12, reach l13 c13]
+        along l cosine sign d1 = d1 * cosine + sign * sqrt (max 0 (l * l - d1 * d1 * (1 - cosine * cosine)))
+        depths s2 s3 d1 = (along l12 c12 s2 d1, along l13 c13 s3 d1)
+        mismatch s2 s3 d1 = let (d2, d3) = depths s2 s3 d1 in norm (d2 *^ u2 ^-^ d3 *^ u3) - l23
+        -- Steps from the farthest down, finer toward the farthest the left
+        -- reflector can be, where the distances change fastest.
+        steps = 150 :: Int
+        at i = let x = fromIntegral i / fromIntegral steps in top - (top - nearestLeft) * x * x
+        roots :: (Double -> Double) -> Int -> Double -> Double -> [Double] -> [Double]
+        roots f i previous x found
+            | i >= steps || top <= nearestLeft = found
+            | otherwise =
+                let x' = at (i + 1)
+                    now = f x'
+                 in now `seq`
+                        roots
+                            f
+                            (i + 1)
+                            now
+                            x'
+                            (if (now < 0) /= (previous < 0) then halve f (30 :: Int) (now < 0) x' x : found else found)
+        -- Halve the interval from lo, where f has the given sign, to hi.
+        halve _ 0 _ lo hi = (lo + hi) / 2
+        halve f n negative lo hi =
+            let mid = (lo + hi) / 2
+             in if (f mid < 0) == negative then halve f (n - 1) negative mid hi else halve f (n - 1) negative lo mid
+        -- The rotation taking a frame built on the model's points to the same
+        -- frame built on the placed points.
+        frame x y z = let e1 = normalize (y ^-^ x); e3 = normalize (cross e1 (z ^-^ x)) in M33 e1 (cross e3 e1) e3
+        placed x1 x2 x3 =
+            let rot = transpose (frame x1 x2 x3) `mulMM` frame p1 p2 p3
+             in Pose rot (x1 ^-^ mulMV rot p1)
 
 -- | The unit normal to the reflectors' plane, in the model's axes, on the
 -- side away from where they face: toward the head that wears them.
 towardHead :: Model -> V3
 towardHead m = if dot n (clipBack m) < 0 then (-1) *^ n else n
-  where
-    n = normalize (cross (mRight m ^-^ mLeft m) (mTop m ^-^ mLeft m))
+    where
+        n = normalize (cross (mRight m ^-^ mLeft m) (mTop m ^-^ mLeft m))
 
 -- | A reflector seen in the image: which it is, how much its
 -- position counts (1 for a clearly seen reflector, less for a dim or
@@ -574,17 +584,20 @@ solveNear k m pivot recent@(Pose r0 _) obs
         p <- levenbergMarquardt solverSteps residuals recent
         let V3 _ _ z = poseT p
         if z > 0 then Just (p, fit p) else Nothing
-  where
-    totalWeight = sum [w * w | Observation _ w _ <- obs]
-    reprojection pose =
-        concat [let (pu, pv) = seenAt k m pose which in [w * (pu - u), w * (pv - v)] | Observation which w (u, v) <- obs]
-    residuals pose = reprojection pose ++ hold pose
-    hold pose@(Pose r _) =
-        let V3 a b c = turnBetween r0 r
-            V3 x y z = poseAt pose pivot ^-^ poseAt recent pivot
-         in map (holdTurn *) [a, b, c] ++ map (holdMove *) [x, y, z]
+    where
+        totalWeight = sum [w * w | Observation _ w _ <- obs]
+        reprojection pose =
+            concat
+                [ let (pu, pv) = seenAt k m pose which in [w * (pu - u), w * (pv - v)]
+                | Observation which w (u, v) <- obs
+                ]
+        residuals pose = reprojection pose ++ hold pose
+        hold pose@(Pose r _) =
+            let V3 a b c = turnBetween r0 r
+                V3 x y z = poseAt pose pivot ^-^ poseAt recent pivot
+             in map (holdTurn *) [a, b, c] ++ map (holdMove *) [x, y, z]
 
-    fit pose = sqrt (sum (map (^ (2 :: Int)) (reprojection pose)) / totalWeight)
+        fit pose = sqrt (sum (map (^ (2 :: Int)) (reprojection pose)) / totalWeight)
 
 -- | How strongly 'solveNear' holds a pose where it was: pixels of
 -- reprojection error worth one radian of turning, and one mm of movement.
@@ -618,29 +631,30 @@ poseChange pivot from@(Pose r0 _) to@(Pose r _) =
 -- squared: the information about the pose in centres good to one pixel.
 poseInformation :: Intrinsics -> Model -> V3 -> Pose -> [Observation] -> [[Double]]
 poseInformation k m pivot pose@(Pose r t) obs = [[sum (zipWith (*) a b) | b <- moves] | a <- moves]
-  where
-    about = poseAt pose pivot
-    axes = [V3 1 0 0, V3 0 1 0, V3 0 0 1]
-    turned by = let turn = rodrigues by in Pose (turn `mulMM` r) (about ^+^ mulMV turn (t ^-^ about))
-    moved by = Pose r (t ^+^ by)
-    -- How far each way moves each coordinate seen, weighted, by the
-    -- difference a hundredth of a degree or of a mm makes.
-    moves = [slope (turned . (*^ axis) . (* (pi / 180))) | axis <- axes] ++ [slope (moved . (*^ axis)) | axis <- axes]
-    slope change = zipWith (\ahead here -> (ahead - here) / h) (seen (change h)) (seen pose)
-    h = 0.01
-    seen p = concat [let (u, v) = seenAt k m p which in [w * u, w * v] | Observation which w _ <- obs]
+    where
+        about = poseAt pose pivot
+        axes = [V3 1 0 0, V3 0 1 0, V3 0 0 1]
+        turned by = let turn = rodrigues by in Pose (turn `mulMM` r) (about ^+^ mulMV turn (t ^-^ about))
+        moved by = Pose r (t ^+^ by)
+        -- How far each way moves each coordinate seen, weighted, by the
+        -- difference a hundredth of a degree or of a mm makes.
+        moves =
+            [slope (turned . (*^ axis) . (* (pi / 180))) | axis <- axes] ++ [slope (moved . (*^ axis)) | axis <- axes]
+        slope change = zipWith (\ahead here -> (ahead - here) / h) (seen (change h)) (seen pose)
+        h = 0.01
+        seen p = concat [let (u, v) = seenAt k m p which in [w * u, w * v] | Observation which w _ <- obs]
 
 -- | A head squarely facing the camera, at the distance that makes the two
 -- lower reflectors as far apart as observed.
 frontal :: Intrinsics -> Model -> (Double, Double) -> (Double, Double) -> Pose
 frontal k m (lu, lv) (ru, rv) = Pose identity (V3 ((mu - cx k) * z / focal k) ((mv - cy k) * z / focal k) z ^-^ mid)
-  where
-    width = norm (mRight m ^-^ mLeft m)
-    pixels = max 1 (sqrt ((ru - lu) ^ (2 :: Int) + (rv - lv) ^ (2 :: Int)))
-    z = focal k * width / pixels
-    mu = (lu + ru) / 2
-    mv = (lv + rv) / 2
-    mid = 0.5 *^ (mLeft m ^+^ mRight m)
+    where
+        width = norm (mRight m ^-^ mLeft m)
+        pixels = max 1 (sqrt ((ru - lu) ^ (2 :: Int) + (rv - lv) ^ (2 :: Int)))
+        z = focal k * width / pixels
+        mu = (lu + ru) / 2
+        mv = (lv + rv) / 2
+        mid = 0.5 *^ (mLeft m ^+^ mRight m)
 
 -- | The most steps the solver takes from a guess.
 solverSteps :: Int
@@ -651,32 +665,38 @@ solverSteps = 50
 -- applied as small axis-angle rotations.
 levenbergMarquardt :: Int -> (Pose -> [Double]) -> Pose -> Maybe Pose
 levenbergMarquardt steps residuals p0 = go steps 1e-3 p0 (residuals p0)
-  where
-    cost = sum . map (^ (2 :: Int))
-    step (Pose r t) [a, b, c, x, y, z] = Pose (mulMM (rodrigues (V3 a b c)) r) (t ^+^ V3 x y z)
-    step p _ = p
-    deltas = [(i, if i < 3 then 1e-6 else 1e-3) | i <- [0 .. 5 :: Int]]
-    unit i h = [if j == i then h else 0 | j <- [0 .. 5]]
-    -- r0 is p's residuals.
-    go 0 _ p _ = Just p
-    go n lambda p r0
-        | c0 < 1e-12 = Just p
-        | otherwise =
-            let cols = [map (/ h) (zipWith (-) (residuals (step p (unit i h))) r0) | (i, h) <- deltas]
-                jtj = [[sum (zipWith (*) ci cj) | cj <- cols] | ci <- cols]
-                jtr = [sum (zipWith (*) ci r0) | ci <- cols]
-                damped = [[if i == j then v * (1 + lambda) + 1e-9 else v | (j, v) <- zip [0 :: Int ..] row] | (i, row) <- zip [0 ..] jtj]
-             in case solveLinear damped (map negate jtr) of
-                    Nothing -> Nothing
-                    Just d ->
-                        let p' = step p d
-                            r1 = residuals p'
-                            c1 = cost r1
-                         in if c1 < c0
-                                then if c0 - c1 < 1e-10 * c0 || c0 - c1 < 1e-4 then Just p' else go (n - 1) (lambda / 10) p' r1
-                                else if lambda > 1e8 then Just p else go (n - 1) (lambda * 10) p r0
-      where
-        c0 = cost r0
+    where
+        cost = sum . map (^ (2 :: Int))
+        step (Pose r t) [a, b, c, x, y, z] = Pose (mulMM (rodrigues (V3 a b c)) r) (t ^+^ V3 x y z)
+        step p _ = p
+        deltas = [(i, if i < 3 then 1e-6 else 1e-3) | i <- [0 .. 5 :: Int]]
+        unit i h = [if j == i then h else 0 | j <- [0 .. 5]]
+        -- r0 is p's residuals.
+        go 0 _ p _ = Just p
+        go n lambda p r0
+            | c0 < 1e-12 = Just p
+            | otherwise =
+                let cols = [map (/ h) (zipWith (-) (residuals (step p (unit i h))) r0) | (i, h) <- deltas]
+                    jtj = [[sum (zipWith (*) ci cj) | cj <- cols] | ci <- cols]
+                    jtr = [sum (zipWith (*) ci r0) | ci <- cols]
+                    damped =
+                        [ [if i == j then v * (1 + lambda) + 1e-9 else v | (j, v) <- zip [0 :: Int ..] row]
+                        | (i, row) <- zip [0 ..] jtj
+                        ]
+                 in case solveLinear damped (map negate jtr) of
+                        Nothing -> Nothing
+                        Just d ->
+                            let p' = step p d
+                                r1 = residuals p'
+                                c1 = cost r1
+                             in if c1 < c0
+                                    then
+                                        if c0 - c1 < 1e-10 * c0 || c0 - c1 < 1e-4
+                                            then Just p'
+                                            else go (n - 1) (lambda / 10) p' r1
+                                    else if lambda > 1e8 then Just p else go (n - 1) (lambda * 10) p r0
+            where
+                c0 = cost r0
 
 -- | Rotation from the camera's axes to level axes facing the camera.
 newtype Level = Level M33
@@ -690,11 +710,11 @@ cameraLevel = Level identity
 -- forward is as close to the camera's line of sight as level allows.
 levelFromUp :: V3 -> Level
 levelFromUp up = Level (M33 right down forward)
-  where
-    down = (-1) *^ normalize up
-    ahead = V3 0 0 1 ^-^ (dot (V3 0 0 1) down *^ down)
-    forward = normalize ahead
-    right = cross down forward
+    where
+        down = (-1) *^ normalize up
+        ahead = V3 0 0 1 ^-^ (dot (V3 0 0 1) down *^ down)
+        forward = normalize ahead
+        right = cross down forward
 
 -- | The vertical of level axes, in camera axes, pointing up.
 levelUp :: Level -> V3
@@ -722,17 +742,17 @@ inHeadAxes l pose v = (-1) *^ inLevelAxes l pose v
 -- x to the camera's right, y down, z away from the camera.
 data HeadPose = HeadPose
     { yaw :: Double
-    -- ^ degrees about the vertical
+      -- ^ degrees about the vertical
     , pitch :: Double
-    -- ^ degrees about the left-right axis
+      -- ^ degrees about the left-right axis
     , roll :: Double
-    -- ^ degrees about the front-back axis
+      -- ^ degrees about the front-back axis
     , tx :: Double
-    -- ^ mm
+      -- ^ mm
     , ty :: Double
-    -- ^ mm
+      -- ^ mm
     , tz :: Double
-    -- ^ mm
+      -- ^ mm
     }
     deriving (Eq, Show)
 
@@ -747,11 +767,11 @@ data HeadPose = HeadPose
 relativePose :: Level -> V3 -> Pose -> Pose -> HeadPose
 relativePose (Level toLevel) pivot reference@(Pose r0 _) pose@(Pose r _) =
     HeadPose (deg a) (deg b) (deg c) x y z
-  where
-    toCamera = transpose toLevel
-    (a, b, c) = eulerYXZ (toLevel `mulMM` mulMM r (transpose r0) `mulMM` toCamera)
-    V3 x y z = mulMV toLevel (poseAt pose pivot ^-^ poseAt reference pivot)
-    deg = (* (180 / pi))
+    where
+        toCamera = transpose toLevel
+        (a, b, c) = eulerYXZ (toLevel `mulMM` mulMM r (transpose r0) `mulMM` toCamera)
+        V3 x y z = mulMV toLevel (poseAt pose pivot ^-^ poseAt reference pivot)
+        deg = (* (180 / pi))
 
 -- | Decompose @R = Ry(yaw) Rx(pitch) Rz(roll)@, in radians.
 eulerYXZ :: M33 -> (Double, Double, Double)

@@ -21,5 +21,7 @@ tests = group "Log" $ do
             (kept, _) = since start (book lines')
          in not (null kept) && kept == drop (length lines' - length kept) lines' && sum (map length kept) <= logMax
     check "the window's line shows the last line written, of a line with breaks in it too, leaving out blank ones" $
-        map lastLine [["Tracking.", "Recentered."], ["Camera tipped 12.4\nNeck pivot 92 mm\n"], ["Paused.", ""], ["", "\n"], []]
+        map
+            lastLine
+            [["Tracking.", "Recentered."], ["Camera tipped 12.4\nNeck pivot 92 mm\n"], ["Paused.", ""], ["", "\n"], []]
             == [Just "Recentered.", Just "Neck pivot 92 mm", Just "Paused.", Nothing, Nothing]

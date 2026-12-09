@@ -1,35 +1,36 @@
 -- | Bright lights that stay put, such as a lamp or a fire behind the user:
 -- learnt from the blobs that can't be the clip, and masked, so that they
 -- don't stop the clip being found. See Note [Still lights].
-module TrackKat.Lights (
-    Masking (..),
-    Lights,
-    noLights,
-    News (..),
-    Learning (..),
-    NotTheClip (..),
-    Moving (..),
-    View (..),
-    unseen,
-    CarriedOffBy (..),
-    learnLights,
-    learnLightsBy,
-    lightAreas,
-    unlearn,
-    holding,
-    Mask,
-    noMask,
-    activeMask,
-    inMask,
-    heaviestIn,
+module TrackKat.Lights
+    ( Masking (..)
+    , Lights
+    , noLights
+    , News (..)
+    , Learning (..)
+    , NotTheClip (..)
+    , Moving (..)
+    , View (..)
+    , unseen
+    , CarriedOffBy (..)
+    , learnLights
+    , learnLightsBy
+    , lightAreas
+    , unlearn
+    , holding
+    , Mask
+    , noMask
+    , activeMask
+    , inMask
+    , heaviestIn
 
-    -- * How lights are told
-    stillPixels,
-    reachPixels,
-    marginPixels,
-    learnSeconds,
-    forgetSeconds,
-) where
+      -- * How lights are told
+    , stillPixels
+    , reachPixels
+    , marginPixels
+    , learnSeconds
+    , forgetSeconds
+    )
+where
 
 import Data.Either (partitionEithers)
 import Data.Foldable (toList)
@@ -182,15 +183,15 @@ data Candidate = Candidate
     { cSumX :: !Double
     , cSumY :: !Double
     , cCount :: !Double
-    -- ^ sightings of its core, whose centroids sum to the above
+      -- ^ sightings of its core, whose centroids sum to the above
     , cPixels :: !Double
-    -- ^ their pixels, summed
+      -- ^ their pixels, summed
     , cFirst :: !Instant
     , cLast :: !Instant
-    -- ^ when its core was first and last seen
+      -- ^ when its core was first and last seen
     , cSpread :: !Double
-    -- ^ the farthest, in pixels, a core's or fragment's centroid has been
-    -- from its average
+      -- ^ the farthest, in pixels, a core's or fragment's centroid has been
+      -- from its average
     }
 
 cAt :: Candidate -> (Double, Double)
@@ -201,11 +202,11 @@ data Region = Region
     { rAt :: !(Double, Double)
     , rRadius :: !Double
     , rPixels :: !Double
-    -- ^ its core's usual size
+      -- ^ its core's usual size
     , rLast :: !Instant
-    -- ^ when something was last seen in it
+      -- ^ when something was last seen in it
     , rHeld :: !(Maybe Int)
-    -- ^ which reflector, numbered as in 'viewSights', was taken for it
+      -- ^ which reflector, numbered as in 'viewSights', was taken for it
     }
 
 -- | Its lists are evaluated whole, so as not to hold on to earlier frames
@@ -214,17 +215,17 @@ data Lights = Lights
     { lCandidates :: ![Candidate]
     , lRegions :: ![Region]
     , lClip :: !(Maybe (Instant, [((Double, Double), Double)]))
-    -- ^ when and where the reflectors were last seen
+      -- ^ when and where the reflectors were last seen
     , lBiggest :: !(Maybe (Instant, Double))
-    -- ^ when the biggest reflector lately was seen, and its pixels
+      -- ^ when the biggest reflector lately was seen, and its pixels
     , lUsual :: !(Maybe Double)
-    -- ^ the pixels the biggest reflector lights where the head was
-    -- recentered, as last tracked
+      -- ^ the pixels the biggest reflector lights where the head was
+      -- recentered, as last tracked
     , lSights :: !(Instant, [Maybe (Double, Double)])
-    -- ^ when the last frame was, and where each reflector was tracked in
-    -- it
+      -- ^ when the last frame was, and where each reflector was tracked in
+      -- it
     , lFound :: !(Maybe Instant)
-    -- ^ since when the clip has been tracked in every frame
+      -- ^ since when the clip has been tracked in every frame
     }
 
 -- | Nothing learnt, watched or remembered.
@@ -269,16 +270,16 @@ data Moving
 -- | What a frame showed of the clip.
 data View = View
     { viewSights :: [Maybe Sight]
-    -- ^ where each reflector was seen, if the clip was tracked; none if
-    -- it wasn't
+      -- ^ where each reflector was seen, if the clip was tracked; none if
+      -- it wasn't
     , viewDiscs :: [((Double, Double), Double)]
-    -- ^ discs (centre, radius in pixels) around where the reflectors are,
-    -- once the clip has been tracked long enough for lights to be learnt
-    -- clear of it; none before
+      -- ^ discs (centre, radius in pixels) around where the reflectors are,
+      -- once the clip has been tracked long enough for lights to be learnt
+      -- clear of it; none before
     , viewUsual :: Maybe Double
-    -- ^ the pixels the biggest reflector would light where the head was
-    -- recentered, once the clip has been tracked long enough for lights to
-    -- be learnt clear of it
+      -- ^ the pixels the biggest reflector would light where the head was
+      -- recentered, once the clip has been tracked long enough for lights to
+      -- be learnt clear of it
     }
 
 -- | A frame where the clip wasn't tracked.
@@ -302,119 +303,151 @@ learnLights = learnLightsBy ReflectorLeaving
 -- showed of the clip, taking a light to be carried off as given.
 learnLightsBy :: CarriedOffBy -> Instant -> View -> [Blob] -> Lights -> (Lights, [News])
 learnLightsBy carrying now (View sights reflectors usual) blobs ls =
-    ( Lights (whole (filter (\c -> not (any (covers (cAt c)) (learnt ++ stayed))) waiting)) (whole (learnt ++ stayed)) clip biggest remembered (now, whole (map (fmap sightAt) sights)) found
-    , [Learnt (cAt c) (learning c) | c <- ready] ++ map (Forgotten . rAt) gone ++ map (\r -> Moved (rAt r) CarriedOff) moved ++ map (\r -> Moved (rAt r) LeftWhenFound) went
+    ( Lights
+        (whole (filter (\c -> not (any (covers (cAt c)) (learnt ++ stayed))) waiting))
+        (whole (learnt ++ stayed))
+        clip
+        biggest
+        remembered
+        (now, whole (map (fmap sightAt) sights))
+        found
+    , [Learnt (cAt c) (learning c) | c <- ready]
+        ++ map (Forgotten . rAt) gone
+        ++ map (\r -> Moved (rAt r) CarriedOff) moved
+        ++ map (\r -> Moved (rAt r) LeftWhenFound) went
     )
-  where
-    whole xs = foldr seq () xs `seq` xs
-    clip = if null reflectors then lClip ls else Just (now, reflectors)
-    area = case clip of
-        Just (t, discs) | now .-. t <= clipMemorySeconds -> discs
-        _ -> []
-    eligible = [b | b <- blobs, not (any (\(p, r) -> distance (at b) p <= r) area)]
-    (regions, rest) = foldl' refresh (lRegions ls, []) eligible
-    (kept, gone) = partition (\r -> now .-. rLast r <= forgetSeconds) regions
-    (moved, held) = partitionEithers (map (carried . holder) kept)
-    (stayed, went) = partition (not . leftWhenFound) held
-    watched =
-        [ c
-        | c <- foldl' watch (lCandidates ls) (reverse rest)
-        , now .-. cLast c <= gapSeconds
-        , not (any (\(p, r) -> distance (cAt c) p <= r) area)
-        ]
-    (ready, waiting) = partition (accepts learnable) watched
-    -- Whether a blob watched is a light to learn: it has stayed put long
-    -- enough, and something shows it isn't the clip held still.
-    learnable =
-        atLeast (Name "still" "it hasn't stayed put long enough") "s" (inSeconds learnSeconds) (inSeconds . stillFor)
-            <> gate
-                (Name "not the clip" "it may be one of the clip's reflectors, held still")
-                (isJust . notTheClip)
-                (\c -> Measure (inSeconds (stillFor c)) AtLeast (inSeconds stillHeadSeconds) "s")
-    stillFor c = now .-. cFirst c
-    -- What shows a blob isn't the clip held still, if anything does.
-    notTheClip c
-        | not (reflectorLike c) = Just $ case fading ++ toList remembered of
-            [] -> NoReflectorSeen
-            sizes -> BiggerThanReflectors (maximum sizes)
-        | stillFor c >= stillHeadSeconds = Just StillLongerThanHeads
-        | allTracked = Just ClipElsewhere
-        | otherwise = Nothing
-    learning c = Learning (inSeconds (stillFor c)) (cPixels c / cCount c) (fromMaybe StillLongerThanHeads (notTheClip c))
-    learnt = [Region (cAt c) (min (reachPixels + marginPixels) (max stillPixels (cSpread c) + marginPixels)) (cPixels c / cCount c) now Nothing | c <- ready]
-    covers p r = distance p (rAt r) <= rRadius r
-    -- The clip tracked long enough to learn clear of, all three reflectors
-    -- in view.
-    allTracked = not (null reflectors) && length (catMaybes sights) == 3
-    -- The biggest reflector seen lately, its size fading with time, and
-    -- the blobs that look like one.
-    fading = [b * exp (negate (inSeconds (now .-. t)) / inSeconds sizeMemorySeconds) | Just (t, b) <- [lBiggest ls]]
-    biggest = case [sightPixels s | not (null reflectors), Just s <- sights, sightKind s /= Merged] of
-        [] -> lBiggest ls
-        seen -> let b = maximum (seen ++ fading) in b `seq` Just (now, b)
-    remembered = case usual of
-        Just u -> u `seq` usual
-        Nothing -> lUsual ls
-    reflectorLike c = any (\b -> cPixels c / cCount c <= reflectorLikeFactor * b) (fading ++ toList remembered)
-    -- Since when the clip has been tracked in every frame; a light unseen
-    -- since then, and now, went from its place as the clip came into view
-    -- elsewhere.
-    found
-        | null sights = Nothing
-        | otherwise = let since = fromMaybe now (lFound ls) in since `seq` Just since
-    leftWhenFound r = case found of
-        Just since -> not (null reflectors) && rLast r < since && not (lit r)
-        Nothing -> False
-    -- A light is taken for a reflector tracked in its area, of about its
-    -- size, that didn't come in from outside it; and is carried off by
-    -- that reflector tracked outside it, as 'carrying' says.
-    previously = case lSights ls of
-        (t, ps) | now .-. t <= gapSeconds -> ps
-        _ -> []
-    holder r = case rHeld r of
-        Just _ -> r
-        Nothing -> case listToMaybe [i | (i, Just s) <- zip [0 ..] sights, takenFor r i s] of
-            Just i -> i `seq` r{rHeld = Just i}
-            Nothing -> r
-    takenFor r i s =
-        covers (sightAt s) r
-            && sightPixels s <= sameSizeFactor * rPixels r
-            && sightPixels s * sameSizeFactor >= rPixels r
-            && all (`covers` r) (seenAs i previously)
-    carried r = case rHeld r >>= (`seenAs` sights) of
-        Just s | not (covers (sightAt s) r) -> case carrying of
-            ReflectorLeavingDark | lit r -> Right r{rHeld = Nothing}
-            _ -> Left r
-        _ -> Right r
-    lit r = any (\b -> covers (at b) r) blobs
-    -- A blob in a light's area, or a fragment near it, shows it is still
-    -- there; a fragment widens the area. Other blobs are left over.
-    refresh (rs, left) b = case break (\r -> covers (at b) r || fragment r) rs of
-        (before, r : after) ->
-            let d = distance (at b) (rAt r)
-                r' = r{rLast = now, rRadius = max (rRadius r) (min (reachPixels + marginPixels) (d + marginPixels))}
-             in (before ++ r' : after, left)
-        (_, []) -> (rs, b : left)
-      where
-        fragment r = distance (at b) (rAt r) <= reachPixels && pixels b * fragmentFactor <= rPixels r
-    -- A blob is the next sighting of the nearest candidate not yet seen in
-    -- this frame within 'stillPixels', or else a new candidate; it is a
-    -- fragment of any bigger candidate within reach.
-    watch cs b =
-        let near = [c | c <- cs, cLast c < now, distance (at b) (cAt c) <= stillPixels]
-            sighted c = c{cSumX = cSumX c + blobX b, cSumY = cSumY c + blobY b, cCount = cCount c + 1, cPixels = cPixels c + pixels b, cLast = now}
-            core = case near of
-                [] -> Nothing
-                _ -> Just (cAt (minimumBy (comparing (distance (at b) . cAt)) near))
-            update c
-                | Just p <- core, cAt c == p = let c' = sighted c in c'{cSpread = max (cSpread c') (distance (at b) (cAt c'))}
-                | distance (at b) (cAt c) <= reachPixels && pixels b * fragmentFactor <= cPixels c / cCount c =
-                    c{cSpread = max (cSpread c) (distance (at b) (cAt c))}
-                | otherwise = c
-            updated = map update cs
-         in case core of
-                Just _ -> updated
-                Nothing -> Candidate (blobX b) (blobY b) 1 (pixels b) now now 0 : updated
+    where
+        whole xs = foldr seq () xs `seq` xs
+        clip = if null reflectors then lClip ls else Just (now, reflectors)
+        area = case clip of
+            Just (t, discs) | now .-. t <= clipMemorySeconds -> discs
+            _ -> []
+        eligible = [b | b <- blobs, not (any (\(p, r) -> distance (at b) p <= r) area)]
+        (regions, rest) = foldl' refresh (lRegions ls, []) eligible
+        (kept, gone) = partition (\r -> now .-. rLast r <= forgetSeconds) regions
+        (moved, held) = partitionEithers (map (carried . holder) kept)
+        (stayed, went) = partition (not . leftWhenFound) held
+        watched =
+            [ c
+            | c <- foldl' watch (lCandidates ls) (reverse rest)
+            , now .-. cLast c <= gapSeconds
+            , not (any (\(p, r) -> distance (cAt c) p <= r) area)
+            ]
+        (ready, waiting) = partition (accepts learnable) watched
+        -- Whether a blob watched is a light to learn: it has stayed put long
+        -- enough, and something shows it isn't the clip held still.
+        learnable =
+            atLeast
+                (Name "still" "it hasn't stayed put long enough")
+                "s"
+                (inSeconds learnSeconds)
+                (inSeconds . stillFor)
+                <> gate
+                    (Name "not the clip" "it may be one of the clip's reflectors, held still")
+                    (isJust . notTheClip)
+                    (\c -> Measure (inSeconds (stillFor c)) AtLeast (inSeconds stillHeadSeconds) "s")
+        stillFor c = now .-. cFirst c
+        -- What shows a blob isn't the clip held still, if anything does.
+        notTheClip c
+            | not (reflectorLike c) = Just $ case fading ++ toList remembered of
+                [] -> NoReflectorSeen
+                sizes -> BiggerThanReflectors (maximum sizes)
+            | stillFor c >= stillHeadSeconds = Just StillLongerThanHeads
+            | allTracked = Just ClipElsewhere
+            | otherwise = Nothing
+        learning c =
+            Learning (inSeconds (stillFor c)) (cPixels c / cCount c) (fromMaybe StillLongerThanHeads (notTheClip c))
+        learnt =
+            [ Region
+                (cAt c)
+                (min (reachPixels + marginPixels) (max stillPixels (cSpread c) + marginPixels))
+                (cPixels c / cCount c)
+                now
+                Nothing
+            | c <- ready
+            ]
+        covers p r = distance p (rAt r) <= rRadius r
+        -- The clip tracked long enough to learn clear of, all three reflectors
+        -- in view.
+        allTracked = not (null reflectors) && length (catMaybes sights) == 3
+        -- The biggest reflector seen lately, its size fading with time, and
+        -- the blobs that look like one.
+        fading = [b * exp (negate (inSeconds (now .-. t)) / inSeconds sizeMemorySeconds) | Just (t, b) <- [lBiggest ls]]
+        biggest = case [sightPixels s | not (null reflectors), Just s <- sights, sightKind s /= Merged] of
+            [] -> lBiggest ls
+            seen -> let b = maximum (seen ++ fading) in b `seq` Just (now, b)
+        remembered = case usual of
+            Just u -> u `seq` usual
+            Nothing -> lUsual ls
+        reflectorLike c = any (\b -> cPixels c / cCount c <= reflectorLikeFactor * b) (fading ++ toList remembered)
+        -- Since when the clip has been tracked in every frame; a light unseen
+        -- since then, and now, went from its place as the clip came into view
+        -- elsewhere.
+        found
+            | null sights = Nothing
+            | otherwise = let since = fromMaybe now (lFound ls) in since `seq` Just since
+        leftWhenFound r = case found of
+            Just since -> not (null reflectors) && rLast r < since && not (lit r)
+            Nothing -> False
+        -- A light is taken for a reflector tracked in its area, of about its
+        -- size, that didn't come in from outside it; and is carried off by
+        -- that reflector tracked outside it, as 'carrying' says.
+        previously = case lSights ls of
+            (t, ps) | now .-. t <= gapSeconds -> ps
+            _ -> []
+        holder r = case rHeld r of
+            Just _ -> r
+            Nothing -> case listToMaybe [i | (i, Just s) <- zip [0 ..] sights, takenFor r i s] of
+                Just i -> i `seq` r{rHeld = Just i}
+                Nothing -> r
+        takenFor r i s =
+            covers (sightAt s) r
+                && sightPixels s <= sameSizeFactor * rPixels r
+                && sightPixels s * sameSizeFactor >= rPixels r
+                && all (`covers` r) (seenAs i previously)
+        carried r = case rHeld r >>= (`seenAs` sights) of
+            Just s | not (covers (sightAt s) r) -> case carrying of
+                ReflectorLeavingDark | lit r -> Right r{rHeld = Nothing}
+                _ -> Left r
+            _ -> Right r
+        lit r = any (\b -> covers (at b) r) blobs
+        -- A blob in a light's area, or a fragment near it, shows it is still
+        -- there; a fragment widens the area. Other blobs are left over.
+        refresh (rs, left) b = case break (\r -> covers (at b) r || fragment r) rs of
+            (before, r : after) ->
+                let d = distance (at b) (rAt r)
+                    r' = r{rLast = now, rRadius = max (rRadius r) (min (reachPixels + marginPixels) (d + marginPixels))}
+                 in (before ++ r' : after, left)
+            (_, []) -> (rs, b : left)
+            where
+                fragment r = distance (at b) (rAt r) <= reachPixels && pixels b * fragmentFactor <= rPixels r
+        -- A blob is the next sighting of the nearest candidate not yet seen in
+        -- this frame within 'stillPixels', or else a new candidate; it is a
+        -- fragment of any bigger candidate within reach.
+        watch cs b =
+            let near = [c | c <- cs, cLast c < now, distance (at b) (cAt c) <= stillPixels]
+                sighted c =
+                    c
+                        { cSumX = cSumX c + blobX b
+                        , cSumY = cSumY c + blobY b
+                        , cCount = cCount c + 1
+                        , cPixels = cPixels c + pixels b
+                        , cLast = now
+                        }
+                core = case near of
+                    [] -> Nothing
+                    _ -> Just (cAt (minimumBy (comparing (distance (at b) . cAt)) near))
+                update c
+                    | Just p <- core
+                    , cAt c == p =
+                        let c' = sighted c in c'{cSpread = max (cSpread c') (distance (at b) (cAt c'))}
+                    | distance (at b) (cAt c) <= reachPixels && pixels b * fragmentFactor <= cPixels c / cCount c =
+                        c{cSpread = max (cSpread c) (distance (at b) (cAt c))}
+                    | otherwise = c
+                updated = map update cs
+             in case core of
+                    Just _ -> updated
+                    Nothing -> Candidate (blobX b) (blobY b) 1 (pixels b) now now 0 : updated
 
 -- | The lights learnt, each as the centre and radius, in pixels, of the
 -- area masked around it.
@@ -425,8 +458,8 @@ lightAreas = map (\r -> (rAt r, rRadius r)) . lRegions
 -- the other places given; the places of those forgotten.
 unlearn :: [(Double, Double)] -> [(Double, Double)] -> Lights -> (Lights, [(Double, Double)])
 unlearn centres places ls = (ls{lRegions = kept}, map rAt gone)
-  where
-    (gone, kept) = partition (holds centres places) (lRegions ls)
+    where
+        (gone, kept) = partition (holds centres places) (lRegions ls)
 
 -- | Whether any light centred at the given places holds any of the other
 -- places given.
@@ -446,9 +479,10 @@ noMask = Mask []
 -- | The lights' areas, but for any where a reflector is predicted to show,
 -- or near enough that its blob could be there.
 activeMask :: [(Double, Double)] -> Lights -> Mask
-activeMask predicted ls = Mask [r | r <- lRegions ls, not (any (\p -> distance p (rAt r) <= rRadius r + nearPixels) predicted)]
-  where
-    nearPixels = 20
+activeMask predicted ls =
+    Mask [r | r <- lRegions ls, not (any (\p -> distance p (rAt r) <= rRadius r + nearPixels) predicted)]
+    where
+        nearPixels = 20
 
 -- | Whether a blob's centroid is in a masked area.
 inMask :: Mask -> Blob -> Bool
@@ -458,8 +492,8 @@ inMask (Mask rs) b = any (\r -> distance (at b) (rAt r) <= rRadius r) rs
 -- in the same order.
 heaviestIn :: Mask -> [Blob] -> [Blob]
 heaviestIn (Mask rs) bs = filter (`elem` heaviest) bs
-  where
-    heaviest = [b | r <- rs, b : _ <- [filter (\x -> distance (at x) (rAt r) <= rRadius r) bs]]
+    where
+        heaviest = [b | r <- rs, b : _ <- [filter (\x -> distance (at x) (rAt r) <= rRadius r) bs]]
 
 -- | Of what each reflector was seen as, that of the one numbered so.
 seenAs :: Int -> [Maybe a] -> Maybe a

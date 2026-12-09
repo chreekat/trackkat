@@ -1,14 +1,15 @@
 -- | What the system tray icon shows: its look, tooltip and menu. The icon
 -- itself is "TrackKat.Gui.Tray"'s.
-module TrackKat.UI.Tray (
-    TrayLook (..),
-    trayLook,
-    trayTip,
-    TrayChoice (..),
-    Tick (..),
-    MenuEntry (..),
-    trayMenu,
-) where
+module TrackKat.UI.Tray
+    ( TrayLook (..)
+    , trayLook
+    , trayTip
+    , TrayChoice (..)
+    , Tick (..)
+    , MenuEntry (..)
+    , trayMenu
+    )
+where
 
 import Data.List (intercalate)
 
@@ -34,12 +35,12 @@ trayTip s =
             ++ ["Game connected" | shownGames s > 0]
             ++ ["Paused" | Paused _ <- [shownOutput s]]
             ++ ["Update ready: restart to update" | Just _ <- [offerItem s]]
-  where
-    what = case trayLook s of
-        LookTracking -> "Tracking"
-        LookClipLost -> "Clip out of sight"
-        LookSearching -> "Looking for the camera"
-        LookDown -> "No camera"
+    where
+        what = case trayLook s of
+            LookTracking -> "Tracking"
+            LookClipLost -> "Clip out of sight"
+            LookSearching -> "Looking for the camera"
+            LookDown -> "No camera"
 
 -- | Something to do from the tray's menu.
 data TrayChoice = OpenChoice | RecenterChoice | PauseChoice | TrimChoice | OfferChoice | QuitChoice

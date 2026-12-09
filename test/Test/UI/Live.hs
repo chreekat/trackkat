@@ -20,20 +20,39 @@ tests = group "Live view" $ do
             == ["+12.2\176", "-0.0\176", "+2 mm", "+4 mm", "-0 mm"]
     check "the lights say what the camera, the clip and the games are doing" $
         all (`elem` says st{shownGames = 2, shownGameName = Just "DCS"}) ["Connected", "In sight", "DCS and 1 more"]
-            && all (`elem` says st{shownSighting = OutOfSight 2 still, shownGames = 1}) ["Out of sight (2 of 3)", "1 connected"]
-            && all (`elem` says st{shownCamera = CameraDown "", shownSighting = OutOfSight 0 still}) ["Not found", "\8212", "None"]
+            && all
+                (`elem` says st{shownSighting = OutOfSight 2 still, shownGames = 1})
+                ["Out of sight (2 of 3)", "1 connected"]
+            && all
+                (`elem` says st{shownCamera = CameraDown "", shownSighting = OutOfSight 0 still})
+                ["Not found", "\8212", "None"]
     check "the figures show only while the camera tracks" $
         "latency 0.11 ms" `elem` says st && "latency 0.11 ms" `notElem` says st{shownCamera = Searching}
     check "each switch says what it does, and what holds while it is lit" $
         map (switchWords st) [minBound .. maxBound] == [("RECENTER", ""), ("PAUSE", ""), ("TRIM", ""), ("AIM", "")]
             && map
-                (switchWords st{shownOutput = Paused still{yaw = -3.5, pitch = 12.4}, shownTrim = Trim (HeadPose (-42) 18 2 35 (-20) (-60)), shownAiming = Aiming})
+                ( switchWords
+                    st
+                        { shownOutput = Paused still{yaw = -3.5, pitch = 12.4}
+                        , shownTrim = Trim (HeadPose (-42) 18 2 35 (-20) (-60))
+                        , shownAiming = Aiming
+                        }
+                )
                 [PauseSwitch, TrimSwitch, AimSwitch]
-                == [("PAUSED", "yaw \8722\&4 pitch +12"), ("TRIM", "yaw \8722\&42 pitch +18 \183 moved"), ("AIMING", "Sensitivity reduced")]
+                == [ ("PAUSED", "yaw \8722\&4 pitch +12")
+                   , ("TRIM", "yaw \8722\&42 pitch +18 \183 moved")
+                   , ("AIMING", "Sensitivity reduced")
+                   ]
     check "each switch is named for screen readers as it stands" $
         map (switchName st) [minBound .. maxBound] == ["Recenter", "Pause", "Trim", "Aim"]
             && map
-                (switchName st{shownOutput = Paused still{yaw = -3.5, pitch = 12.4}, shownTrim = Trim still{yaw = 4}, shownAiming = Aiming})
+                ( switchName
+                    st
+                        { shownOutput = Paused still{yaw = -3.5, pitch = 12.4}
+                        , shownTrim = Trim still{yaw = 4}
+                        , shownAiming = Aiming
+                        }
+                )
                 [PauseSwitch, TrimSwitch, AimSwitch]
                 == ["Paused: yaw \8722\&4 pitch +12", "Trim: yaw +4 pitch +0", "Aiming: Sensitivity reduced"]
     check "a lit switch glows inside its edge; an unlit one doesn't" $

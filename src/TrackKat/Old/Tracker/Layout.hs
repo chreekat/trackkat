@@ -4,12 +4,13 @@
 --
 -- Whichever blobs are tried, three are the clip only if 'asClip' says so:
 -- nothing found here is at a pose, or of blobs, that 'clipLike' rejects.
-module TrackKat.Old.Tracker.Layout (
-    asClip,
-    findAfresh,
-    Layout (..),
-    findHere,
-) where
+module TrackKat.Old.Tracker.Layout
+    ( asClip
+    , findAfresh
+    , Layout (..)
+    , findHere
+    )
+where
 
 import Data.Either (isRight, lefts, rights)
 import Data.Foldable (toList)
@@ -69,19 +70,39 @@ findAfresh known (Shown areas hidden shown) = case rights attempts of
     [] -> Left . Why Afresh $ case (rejections threeBig (length bigShown), lefts attempts) of
         ([], reason : _) -> reason
         (count, _) -> Unfit count
-  where
-    biggest = maximum (0 : map blobPoints shown)
-    bigShown = bigAmong shown
-    -- Three blobs to try, and those of them masked.
-    choices = case compare (length bigShown) 3 of
-        EQ -> [(bigShown, [])]
-        LT -> [(bigShown ++ extra, extra) | extra <- sortOn alike (picks (3 - length bigShown) (take maskedSearch (filter (bigBeside biggest) (heaviestIn areas hidden))))]
-        GT -> [(three, []) | Just three <- [onlyClipLike known shown]]
-    alike extra = let ps = map blobPoints (bigShown ++ extra) in fromIntegral (foldr max 0 ps) / fromIntegral (max 1 (foldr min maxBound ps)) :: Double
-    attempts = map attempt choices
-    attempt (three, extra) = do
-        (Found pose blobs, fit, judged) <- asClip known three
-        Right (Sighting pose fit (whole <$> blobs) (length shown + length extra - 3) (length hidden - length extra) judged, extra)
+    where
+        biggest = maximum (0 : map blobPoints shown)
+        bigShown = bigAmong shown
+        -- Three blobs to try, and those of them masked.
+        choices = case compare (length bigShown) 3 of
+            EQ -> [(bigShown, [])]
+            LT ->
+                [ (bigShown ++ extra, extra)
+                | extra <-
+                    sortOn
+                        alike
+                        ( picks
+                            (3 - length bigShown)
+                            (take maskedSearch (filter (bigBeside biggest) (heaviestIn areas hidden)))
+                        )
+                ]
+            GT -> [(three, []) | Just three <- [onlyClipLike known shown]]
+        alike extra =
+            let ps = map blobPoints (bigShown ++ extra)
+             in fromIntegral (foldr max 0 ps) / fromIntegral (max 1 (foldr min maxBound ps)) :: Double
+        attempts = map attempt choices
+        attempt (three, extra) = do
+            (Found pose blobs, fit, judged) <- asClip known three
+            Right
+                ( Sighting
+                    pose
+                    fit
+                    (whole <$> blobs)
+                    (length shown + length extra - 3)
+                    (length hidden - length extra)
+                    judged
+                , extra
+                )
 
 -- | Of more than three big blobs, the only three of the heaviest few
 -- that would be taken for the clip, if just three would: the clip beside
@@ -112,11 +133,11 @@ threeBig =
 data Layout a = Layout
     { layoutScore :: Score
     , layoutWay :: Way
-    -- ^ how its pose stands to the pose predicting, and to one left behind
+      -- ^ how its pose stands to the pose predicting, and to one left behind
     , layoutJump :: [Finding]
-    -- ^ what its jump was judged to be, against what following allows
+      -- ^ what its jump was judged to be, against what following allows
     , layoutFound :: a
-    -- ^ what it makes of the frame
+      -- ^ what it makes of the frame
     }
     deriving (Show)
 
@@ -132,26 +153,34 @@ data Layout a = Layout
 -- one told: with a pose to go on, the sizes the reflectors had and where
 -- the clip was say which three, where finding afresh without one wants
 -- just one such three.
-findHere :: Known -> Instant -> Recent -> Maybe Recent -> Shown -> Maybe (Score, Three (Maybe Sight)) -> Maybe (Either Reason (Layout Sighting))
+findHere
+    :: Known
+    -> Instant
+    -> Recent
+    -> Maybe Recent
+    -> Shown
+    -> Maybe (Score, Three (Maybe Sight))
+    -> Maybe (Either Reason (Layout Sighting))
 findHere known now r left shown taken = case (lefts tried, sortOn (negate . nats . layoutScore) (rights tried)) of
     (_, best : _) -> Just (Right best)
     (reason : _, []) -> Just (Left reason)
     ([], []) -> Nothing
-  where
-    big = bigAmong (shownVisible shown)
-    threes = case compare (length big) 3 of
-        EQ -> [big]
-        GT | everSeen (knownSizes known) -> picks 3 (take clipSearch big)
-        _ -> []
-    tried = [foundHere known now r left shown three | three <- threes, maybe True (worthTrying three) taken]
-    -- Not the three blobs following took, which is the same hypothesis;
-    -- nor three whose sizes alone, at the distance the clip was, score no
-    -- better than following did, since where they put the clip can only
-    -- cost them more.
-    worthTrying three (followed, sights) =
-        not (sightsOf three sights) && case identify (knownClip known) at three of
-            Just (l, rt, top) -> score (usualSize (knownSizes known)) (recentPose r, whole <$> Three l rt top) > followed
-            Nothing -> False
+    where
+        big = bigAmong (shownVisible shown)
+        threes = case compare (length big) 3 of
+            EQ -> [big]
+            GT | everSeen (knownSizes known) -> picks 3 (take clipSearch big)
+            _ -> []
+        tried = [foundHere known now r left shown three | three <- threes, maybe True (worthTrying three) taken]
+        -- Not the three blobs following took, which is the same hypothesis;
+        -- nor three whose sizes alone, at the distance the clip was, score no
+        -- better than following did, since where they put the clip can only
+        -- cost them more.
+        worthTrying three (followed, sights) =
+            not (sightsOf three sights) && case identify (knownClip known) at three of
+                Just (l, rt, top) ->
+                    score (usualSize (knownSizes known)) (recentPose r, whole <$> Three l rt top) > followed
+                Nothing -> False
 
 -- | Three blobs as the clip, with a pose still predicting, as 'findHere'
 -- tells it.
@@ -168,7 +197,10 @@ foundHere known now r left shown three = do
         from was since =
             let (turn, move) = poseChange (reachPivot reach) (recentPose was) pose
                 moved = Moved pose fit turn move
-                likelier = if score (continuing since) moved >= score (anywhere reach dt) moved then continuing since else anywhere reach dt
+                likelier =
+                    if score (continuing since) moved >= score (anywhere reach dt) moved
+                        then continuing since
+                        else anywhere reach dt
              in (accepts (jumpable since) moved, about (const moved) likelier, findings (jumpable since) moved)
         (way, prior, jump) = case (from r dt, (\was -> from was (now .-. recentTime was)) <$> left) of
             ((True, continued, jumped), _) -> (Refound, continued, jumped)
@@ -181,7 +213,14 @@ foundHere known now r left shown three = do
             { layoutScore = score likely placed
             , layoutWay = way
             , layoutJump = jump
-            , layoutFound = Sighting pose fit sights (length (shownVisible shown) - 3) (length (shownMasked shown)) (judged ++ findings likely placed)
+            , layoutFound =
+                Sighting
+                    pose
+                    fit
+                    sights
+                    (length (shownVisible shown) - 3)
+                    (length (shownMasked shown))
+                    (judged ++ findings likely placed)
             }
 
 -- | Whether the blobs are just those the sights take for the reflectors,

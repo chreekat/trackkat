@@ -2,117 +2,118 @@
 -- thing they hold of, made up and made simpler by its 'Arbitrary'
 -- instance; the generators and shrinks those are made of; and comparisons
 -- to within a tolerance. (See "Test.Instances" for trackkat's own types.)
-module Test.Gen (
-    -- * Comparing
-    close,
-    closeV,
-    closeM,
+module Test.Gen
+    ( -- * Comparing
+      close
+    , closeV
+    , closeM
 
-    -- * Numbers and choices
-    shrinkWithin,
-    shrinkFrom,
-    earlier,
-    shrinkTo,
-    shrinkParts,
-    Fraction (..),
-    FrameGap (..),
-    forAnyOrder,
-    forSomeOf,
-    forOneOf,
+      -- * Numbers and choices
+    , shrinkWithin
+    , shrinkFrom
+    , earlier
+    , shrinkTo
+    , shrinkParts
+    , Fraction (..)
+    , FrameGap (..)
+    , forAnyOrder
+    , forSomeOf
+    , forOneOf
 
-    -- * Vectors and turns
-    genV3,
-    shrinkV3,
-    genDirection,
-    shrinkDirection,
-    genTurn,
-    shrinkTurn,
-    degreesOf,
-    Turn (..),
+      -- * Vectors and turns
+    , genV3
+    , shrinkV3
+    , genDirection
+    , shrinkDirection
+    , genTurn
+    , shrinkTurn
+    , degreesOf
+    , Turn (..)
 
-    -- * Poses
-    Placing (..),
-    placed,
-    genPlacing,
-    shrinkPlacing,
-    trackedRange,
-    genSeen,
-    squarelyAhead,
-    shrinkSeen,
-    inView,
-    movedCamera,
-    turnedAbout,
-    SeenWhole (..),
+      -- * Poses
+    , Placing (..)
+    , placed
+    , genPlacing
+    , shrinkPlacing
+    , trackedRange
+    , genSeen
+    , squarelyAhead
+    , shrinkSeen
+    , inView
+    , movedCamera
+    , turnedAbout
+    , SeenWhole (..)
 
-    -- * Scores and beliefs
-    Likely (..),
-    genWeights,
-    shares,
-    shrinkBelief,
+      -- * Scores and beliefs
+    , Likely (..)
+    , genWeights
+    , shares
+    , shrinkBelief
 
-    -- * What the camera shows
-    InPicture (..),
-    shrinkPlace,
-    clipBlobs,
-    genClipApart,
-    reflectorsApart,
-    shrinkClipApart,
-    Apart20 (..),
-    Apart30 (..),
-    genBlob,
-    roundBlob,
-    shrinkBlob,
-    Stray (..),
-    Strays (..),
-    ReflectorBlobs (..),
-    genSizes,
-    shrinkSizes,
-    genSight,
-    shrinkSight,
-    ReflectorSights (..),
-    genThree,
-    shrinkThree,
-    Sizes (..),
+      -- * What the camera shows
+    , InPicture (..)
+    , shrinkPlace
+    , clipBlobs
+    , genClipApart
+    , reflectorsApart
+    , shrinkClipApart
+    , Apart20 (..)
+    , Apart30 (..)
+    , genBlob
+    , roundBlob
+    , shrinkBlob
+    , Stray (..)
+    , Strays (..)
+    , ReflectorBlobs (..)
+    , genSizes
+    , shrinkSizes
+    , genSight
+    , shrinkSight
+    , ReflectorSights (..)
+    , genThree
+    , shrinkThree
+    , Sizes (..)
 
-    -- * Settings
-    genWritten,
-    shrinkWritten,
-    written,
-    genPoints,
-    shrinkPoints,
-    genKeyOrButton,
-    shrinkKeyOrButton,
-    genBinding,
-    shrinkBinding,
-    viewRanges,
-    shrinkMultiplier,
-    shrinkCurve,
-    writtenExactly,
-    validCurve,
-    writableCurve,
-    representableCurve,
-    onAxis,
-    validSmoothing,
-    writableSmoothing,
-    representableSmoothing,
-    representableClip,
-    validBinding,
-    writableBindings,
-    representableBindings,
-    representableAim,
-    representableResponse,
-    RepresentableCurve (..),
-    RepresentableSmoothing (..),
-    RepresentableClip (..),
-    RepresentableBindings (..),
-    RepresentableAim (..),
-    RepresentableResponse (..),
-    representableConfig,
-    genConfig,
-    shrinkConfig,
-    shrinkHotkeys,
-    Representable (..),
-) where
+      -- * Settings
+    , genWritten
+    , shrinkWritten
+    , written
+    , genPoints
+    , shrinkPoints
+    , genKeyOrButton
+    , shrinkKeyOrButton
+    , genBinding
+    , shrinkBinding
+    , viewRanges
+    , shrinkMultiplier
+    , shrinkCurve
+    , writtenExactly
+    , validCurve
+    , writableCurve
+    , representableCurve
+    , onAxis
+    , validSmoothing
+    , writableSmoothing
+    , representableSmoothing
+    , representableClip
+    , validBinding
+    , writableBindings
+    , representableBindings
+    , representableAim
+    , representableResponse
+    , RepresentableCurve (..)
+    , RepresentableSmoothing (..)
+    , RepresentableClip (..)
+    , RepresentableBindings (..)
+    , RepresentableAim (..)
+    , RepresentableResponse (..)
+    , representableConfig
+    , genConfig
+    , shrinkConfig
+    , shrinkHotkeys
+    , Representable (..)
+    )
+where
 
 import Data.Maybe (fromMaybe)
 import Test.Tasty.QuickCheck
@@ -141,7 +142,9 @@ close slack a b =
 -- | That two vectors are within a tolerance of each other.
 closeV :: Double -> V3 -> V3 -> Property
 closeV slack a b =
-    counterexample (show a ++ " and " ++ show b ++ " are more than " ++ show slack ++ " apart") (norm (a ^-^ b) <= slack)
+    counterexample
+        (show a ++ " and " ++ show b ++ " are more than " ++ show slack ++ " apart")
+        (norm (a ^-^ b) <= slack)
 
 -- | That each row of two matrices is within a tolerance of the other's.
 closeM :: Double -> M33 -> M33 -> Property
@@ -154,14 +157,20 @@ closeM slack (M33 a b c) (M33 x y z) = conjoin [closeV slack a x, closeV slack b
 shrinkWithin :: (Double, Double) -> Double -> Double -> [Double]
 shrinkWithin (least, most) simplest x =
     [simplest | x /= simplest]
-        ++ [whole | let whole = fromIntegral (truncate x :: Int), whole /= x, whole /= simplest, whole >= least, whole <= most]
+        ++ [ whole
+           | let whole = fromIntegral (truncate x :: Int)
+           , whole /= x
+           , whole /= simplest
+           , whole >= least
+           , whole <= most
+           ]
 
 -- | Whole numbers nearer the least of a range.
 shrinkFrom :: Int -> Int -> [Int]
 shrinkFrom least n = map (+ least) (shrink (n - least))
 
 -- | The values that come before one in a list of them all, as simpler.
-earlier :: (Eq a) => [a] -> a -> [a]
+earlier :: Eq a => [a] -> a -> [a]
 earlier every x = takeWhile (/= x) every
 
 -- Note [Simplest first]
@@ -182,7 +191,7 @@ earlier every x = takeWhile (/= x) every
 -- | Simpler values of a domain: its simplest, and then the steps given
 -- that are neither that nor the value itself; of the simplest, none. See
 -- Note [Simplest first].
-shrinkTo :: (Eq a) => a -> (a -> [a]) -> a -> [a]
+shrinkTo :: Eq a => a -> (a -> [a]) -> a -> [a]
 shrinkTo simplest steps x
     | x == simplest = []
     | otherwise = simplest : [step | step <- steps x, step /= simplest, step /= x]
@@ -193,10 +202,10 @@ shrinkTo simplest steps x
 -- its simplest. See Note [Simplest first].
 shrinkParts :: [a -> [a]] -> a -> [a]
 shrinkParts ways x = [foldl simplestBy x ways | length (filter (not . null . ($ x)) ways) > 1] ++ concatMap ($ x) ways
-  where
-    simplestBy y way = case way y of
-        simplest : _ -> simplest
-        [] -> y
+    where
+        simplestBy y way = case way y of
+            simplest : _ -> simplest
+            [] -> y
 
 -- | A share of something, from none of it to all.
 newtype Fraction = Fraction Double
@@ -235,8 +244,8 @@ forOneOf xs = forAllShrink (elements xs) (earlier xs)
 -- | A vector with each component no bigger than the given size.
 genV3 :: Double -> Gen V3
 genV3 size = V3 <$> component <*> component <*> component
-  where
-    component = choose (negate size, size)
+    where
+        component = choose (negate size, size)
 
 -- | No vector at all, and vectors with a component zeroed or rounded to a
 -- whole number.
@@ -247,8 +256,8 @@ shrinkV3 =
         , \(V3 x y z) -> [V3 x y' z | y' <- simpler y]
         , \(V3 x y z) -> [V3 x y z' | z' <- simpler z]
         ]
-  where
-    simpler c = [0 | c /= 0] ++ [whole | let whole = fromIntegral (truncate c :: Int), whole /= c, whole /= 0]
+    where
+        simpler c = [0 | c /= 0] ++ [whole | let whole = fromIntegral (truncate c :: Int), whole /= c, whole /= 0]
 
 -- | A unit vector.
 genDirection :: Gen V3
@@ -317,25 +326,25 @@ trackedRange = (inMillimetres (cameraNearest world), inMillimetres (cameraFarthe
 -- and farthest mm from it, every reflector in the picture.
 genSeen :: Double -> (Double, Double) -> Model -> Gen Placing
 genSeen most range m = seen `suchThat` inView m
-  where
-    k = defaultIntrinsics
-    seen = do
-        turn <- genTurn most
-        distance <- choose range
-        u <- choose (0, fromIntegral frameWidth)
-        v <- choose (0, fromIntegral frameHeight)
-        pure (Placing turn (distance *^ normalize (V3 ((u - cx k) / focal k) ((v - cy k) / focal k) 1)))
+    where
+        k = defaultIntrinsics
+        seen = do
+            turn <- genTurn most
+            distance <- choose range
+            u <- choose (0, fromIntegral frameWidth)
+            v <- choose (0, fromIntegral frameHeight)
+            pure (Placing turn (distance *^ normalize (V3 ((u - cx k) / focal k) ((v - cy k) / focal k) 1)))
 
 -- | Whether a pose has every reflector of a clip in front of the camera
 -- and in its picture.
 inView :: Model -> Placing -> Bool
 inView m placing = all shown [mLeft m, mRight m, mTop m]
-  where
-    pose = placed placing
-    shown p =
-        let V3 _ _ z = poseAt pose p
-            (u, v) = project defaultIntrinsics pose p
-         in z > 0 && u >= 0 && u < fromIntegral frameWidth && v >= 0 && v < fromIntegral frameHeight
+    where
+        pose = placed placing
+        shown p =
+            let V3 _ _ z = poseAt pose p
+                (u, v) = project defaultIntrinsics pose p
+             in z > 0 && u >= 0 && u < fromIntegral frameWidth && v >= 0 && v < fromIntegral frameHeight
 
 -- | The simplest pose 'genSeen' gives of the given range: squarely facing
 -- the camera, straight ahead of it, a metre off or as near that as the
@@ -348,8 +357,8 @@ squarelyAhead (nearest, farthest) = Placing (V3 0 0 0) (V3 0 0 (min farthest (ma
 -- turned less, still seen whole.
 shrinkSeen :: (Double, Double) -> Model -> Placing -> [Placing]
 shrinkSeen range m = filter (inView m) . shrinkTo (squarelyAhead range) steps
-  where
-    steps (Placing turn at) = Placing turn (V3 0 0 (norm at)) : [Placing turn' at | turn' <- shrinkTurn turn]
+    where
+        steps (Placing turn at) = Placing turn (V3 0 0 (norm at)) : [Placing turn' at | turn' <- shrinkTurn turn]
 
 -- | A pose of the headset clip that the camera sees whole, within the
 -- range the clip is tracked in, turned up to 60 degrees from squarely
@@ -370,8 +379,8 @@ movedCamera (Pose turn move) (Pose r t) = Pose (turn `mulMM` r) (mulMV turn t ^+
 -- where it was: the turn is in the camera's axes.
 turnedAbout :: V3 -> M33 -> Pose -> Pose
 turnedAbout pivot turn pose@(Pose r _) = Pose turned (poseAt pose pivot ^-^ mulMV turned pivot)
-  where
-    turned = turn `mulMM` r
+    where
+        turned = turn `mulMM` r
 
 -- * Scores and beliefs
 
@@ -387,14 +396,15 @@ instance Arbitrary Likely where
 -- | Four weights, of which the first isn't nothing.
 genWeights :: Gen Belief
 genWeights = Belief <$> choose (0.01, 1) <*> weight <*> weight <*> weight
-  where
-    weight = oneof [pure 0, choose (0, 1)]
+    where
+        weight = oneof [pure 0, choose (0, 1)]
 
 -- | Weights as shares of their sum, which are a belief.
 shares :: Belief -> Belief
-shares b = Belief (bothTrue b / whole) (referenceMirrored b / whole) (trackedMirrored b / whole) (bothMirrored b / whole)
-  where
-    whole = bothTrue b + referenceMirrored b + trackedMirrored b + bothMirrored b
+shares b =
+    Belief (bothTrue b / whole) (referenceMirrored b / whole) (trackedMirrored b / whole) (bothMirrored b / whole)
+    where
+        whole = bothTrue b + referenceMirrored b + trackedMirrored b + bothMirrored b
 
 -- | Knowing nothing; then a belief that knows nothing of the reference,
 -- and one that knows nothing of the tracked pose, each saying of the
@@ -403,11 +413,12 @@ shares b = Belief (bothTrue b / whole) (referenceMirrored b / whole) (trackedMir
 -- the belief is, by more nearly equal weights.
 shrinkBelief :: Belief -> [Belief]
 shrinkBelief = shrinkTo unknown (\b -> filter (far b) [ofTracked b, ofReference b, halfway b])
-  where
-    ofTracked (Belief tt tm mt mm) = Belief ((tt + tm) / 2) ((tt + tm) / 2) ((mt + mm) / 2) ((mt + mm) / 2)
-    ofReference (Belief tt tm mt mm) = Belief ((tt + mt) / 2) ((tm + mm) / 2) ((tt + mt) / 2) ((tm + mm) / 2)
-    halfway (Belief tt tm mt mm) = Belief ((tt + 0.25) / 2) ((tm + 0.25) / 2) ((mt + 0.25) / 2) ((mm + 0.25) / 2)
-    far (Belief tt tm mt mm) (Belief tt' tm' mt' mm') = maximum (map abs [tt - tt', tm - tm', mt - mt', mm - mm']) > 0.01
+    where
+        ofTracked (Belief tt tm mt mm) = Belief ((tt + tm) / 2) ((tt + tm) / 2) ((mt + mm) / 2) ((mt + mm) / 2)
+        ofReference (Belief tt tm mt mm) = Belief ((tt + mt) / 2) ((tm + mm) / 2) ((tt + mt) / 2) ((tm + mm) / 2)
+        halfway (Belief tt tm mt mm) = Belief ((tt + 0.25) / 2) ((tm + 0.25) / 2) ((mt + 0.25) / 2) ((mm + 0.25) / 2)
+        far (Belief tt tm mt mm) (Belief tt' tm' mt' mm') =
+            maximum (map abs [tt - tt', tm - tm', mt - mt', mm - mm']) > 0.01
 
 -- * What the camera shows
 
@@ -423,8 +434,8 @@ instance Arbitrary InPicture where
 -- | The picture's corner, and the whole number of pixels a place is at.
 shrinkPlace :: (Double, Double) -> [(Double, Double)]
 shrinkPlace = shrinkTo (0, 0) (\(u, v) -> [(whole u, whole v)])
-  where
-    whole x = fromIntegral (truncate x :: Int)
+    where
+        whole x = fromIntegral (truncate x :: Int)
 
 -- | The blobs the camera shows of a clip at a pose, every reflector lit,
 -- heaviest first.
@@ -464,9 +475,13 @@ instance Arbitrary Apart30 where
 -- of its own, 40 pixels or more inside the picture's edges.
 reflectorsApart :: Model -> Placing -> Bool
 reflectorsApart m placing = length blobs == 3 && all inside blobs
-  where
-    blobs = clipBlobs m placing
-    inside b = blobX b >= 40 && blobX b <= fromIntegral frameWidth - 40 && blobY b >= 40 && blobY b <= fromIntegral frameHeight - 40
+    where
+        blobs = clipBlobs m placing
+        inside b =
+            blobX b >= 40
+                && blobX b <= fromIntegral frameWidth - 40
+                && blobY b >= 40
+                && blobY b <= fromIntegral frameHeight - 40
 
 -- | A round blob of up to the given number of pixels, anywhere in the
 -- picture.
@@ -480,8 +495,8 @@ genBlob most = do
 -- | A round blob of so many pixels at a place.
 roundBlob :: (Double, Double) -> Int -> Blob
 roundBlob (u, v) points = Blob u v points (100 * points) spread spread 0
-  where
-    spread = fromIntegral points / (4 * pi)
+    where
+        spread = fromIntegral points / (4 * pi)
 
 -- | The smallest round blob, at the picture's corner; and round blobs of
 -- fewer pixels, and at simpler places.
@@ -521,8 +536,8 @@ instance Arbitrary ReflectorBlobs where
 -- one faint blob says to what minutes of tracking do.
 genSizes :: Double -> Gen (Three Size)
 genSizes most = oneof [pure (pure unlearnt), genThree size]
-  where
-    size = Size . log <$> choose (1, most) <*> (exp <$> choose (0, 12))
+    where
+        size = Size . log <$> choose (1, most) <*> (exp <$> choose (0, 12))
 
 -- | Nothing learnt yet.
 shrinkSizes :: Three Size -> [Three Size]
@@ -606,10 +621,30 @@ shrinkPoints = shrinkTo [(1, 1)] (filter (not . null) . shrinkList (const []))
 -- | A key or mouse button with modifiers, as trackkat's window gives one
 -- from Windows' codes, or a joystick's button.
 genKeyOrButton :: Gen KeyOrButton
-genKeyOrButton = oneof [key, JoystickButton <$> (Joystick <$> joystickName <*> chooseInt (1, 4)) <*> chooseInt (1, maxButton)]
-  where
-    key = elements [b | mask <- [0 .. 15], code <- [0 .. 255], Just b <- [keyFromCodes mask code]]
-    joystickName = unwords <$> listOf1 (elements ["Throttle", "Joystick", "-", "HOTAS", "Warthog", "T.16000M", "VPC", "MT-50CM2", "(HID)", "button", "Zoë's", "3D", "2", "hold"])
+genKeyOrButton =
+    oneof [key, JoystickButton <$> (Joystick <$> joystickName <*> chooseInt (1, 4)) <*> chooseInt (1, maxButton)]
+    where
+        key = elements [b | mask <- [0 .. 15], code <- [0 .. 255], Just b <- [keyFromCodes mask code]]
+        joystickName =
+            unwords
+                <$> listOf1
+                    ( elements
+                        [ "Throttle"
+                        , "Joystick"
+                        , "-"
+                        , "HOTAS"
+                        , "Warthog"
+                        , "T.16000M"
+                        , "VPC"
+                        , "MT-50CM2"
+                        , "(HID)"
+                        , "button"
+                        , "Zoë's"
+                        , "3D"
+                        , "2"
+                        , "hold"
+                        ]
+                    )
 
 -- | The first key, alone; then, of a key, it with no modifiers or fewer,
 -- and the first key with its modifiers; and, of a joystick's button, the
@@ -617,13 +652,16 @@ genKeyOrButton = oneof [key, JoystickButton <$> (Joystick <$> joystickName <*> c
 -- name, and the first joystick and button.
 shrinkKeyOrButton :: KeyOrButton -> [KeyOrButton]
 shrinkKeyOrButton = shrinkTo (Key [] "F1") steps
-  where
-    steps (Key mods k) = [Key [] k, Key mods "F1"] ++ [Key (filter (/= m) mods) k | m <- mods]
-    steps (JoystickButton (Joystick name index) button) =
-        [JoystickButton (Joystick "Throttle" 1) 1]
-            ++ [JoystickButton (Joystick (unwords shorter) index) button | shorter <- shrinkList (const []) (words name), not (null shorter)]
-            ++ [JoystickButton (Joystick name 1) button | index /= 1]
-            ++ [JoystickButton (Joystick name index) 1 | button /= 1]
+    where
+        steps (Key mods k) = [Key [] k, Key mods "F1"] ++ [Key (filter (/= m) mods) k | m <- mods]
+        steps (JoystickButton (Joystick name index) button) =
+            [JoystickButton (Joystick "Throttle" 1) 1]
+                ++ [ JoystickButton (Joystick (unwords shorter) index) button
+                   | shorter <- shrinkList (const []) (words name)
+                   , not (null shorter)
+                   ]
+                ++ [JoystickButton (Joystick name 1) button | index /= 1]
+                ++ [JoystickButton (Joystick name index) 1 | button /= 1]
 
 -- | A key or button as 'genKeyOrButton' has them, pressed any of the ways.
 genBinding :: Gen Binding
@@ -656,9 +694,9 @@ shrinkMultiplier =
 -- same range.
 shrinkCurve :: Curve -> [Curve]
 shrinkCurve = shrinkTo (Points [(1, 1)]) steps
-  where
-    steps (Points points) = map Points (shrinkPoints points)
-    steps (Expo e) = Points [(1, factor e)] : map Expo (shrinkMultiplier e)
+    where
+        steps (Points points) = map Points (shrinkPoints points)
+        steps (Expo e) = Points [(1, factor e)] : map Expo (shrinkMultiplier e)
 
 -- | Whether a number is read back as itself once written.
 writtenExactly :: Double -> Bool
@@ -704,8 +742,8 @@ writableSmoothing sm = case writtenKnobs sm of
 -- settings file writes them.
 writtenKnobs :: Smoothing -> Maybe (Double, Double)
 writtenKnobs = fmap (\(s, r) -> (asWritten s, asWritten r)) . tuning
-  where
-    asWritten x = fromMaybe x (parseNumber (renderNumber x))
+    where
+        asWritten x = fromMaybe x (parseNumber (renderNumber x))
 
 representableSmoothing :: Smoothing -> Bool
 representableSmoothing sm = validSmoothing sm && writableSmoothing sm
@@ -778,30 +816,30 @@ genRepresentableSmoothing = oneof [pure NoSmoothing, tuned <$> genWritten (0, 10
 -- whole number it is nearest.
 shrinkRepresentableSmoothing :: Smoothing -> [Smoothing]
 shrinkRepresentableSmoothing = shrinkTo NoSmoothing steps
-  where
-    steps sm = case writtenKnobs sm of
-        Nothing -> []
-        Just (s, r) -> [tuned s' r | s' <- shrinkWritten s] ++ [tuned s r' | r' <- shrinkWritten r]
+    where
+        steps sm = case writtenKnobs sm of
+            Nothing -> []
+            Just (s, r) -> [tuned s' r | s' <- shrinkWritten s] ++ [tuned s r' | r' <- shrinkWritten r]
 
 -- | A triangle of written distances from 10 to 300 mm.
 genRepresentableClip :: Gen ClipShape
 genRepresentableClip = (clipShape <$> side <*> side <*> side) `suchThatMap` id
-  where
-    side = genWritten (100000, 3000000)
+    where
+        side = genWritten (100000, 3000000)
 
 -- | The default clip; and the clip with one of its distances the whole
 -- number it is nearest, where that is still a triangle.
 shrinkRepresentableClip :: ClipShape -> [ClipShape]
 shrinkRepresentableClip = shrinkTo (clip defaultConfig) steps
-  where
-    steps cl =
-        let (lr, lt, rt) = clipDistances cl
-         in [ shaped
-            | Just shaped <-
-                [clipShape lr' lt rt | lr' <- shrinkWritten lr]
-                    ++ [clipShape lr lt' rt | lt' <- shrinkWritten lt]
-                    ++ [clipShape lr lt rt' | rt' <- shrinkWritten rt]
-            ]
+    where
+        steps cl =
+            let (lr, lt, rt) = clipDistances cl
+             in [ shaped
+                | Just shaped <-
+                    [clipShape lr' lt rt | lr' <- shrinkWritten lr]
+                        ++ [clipShape lr lt' rt | lt' <- shrinkWritten lt]
+                        ++ [clipShape lr lt rt' | rt' <- shrinkWritten rt]
+                ]
 
 -- | Up to a tenth as many bindings as QuickCheck's size.
 genRepresentableBindings :: Gen [Binding]

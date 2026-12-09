@@ -39,7 +39,15 @@ makeMasthead kit report tips check offer window = do
     quiet <- solidBrush stripColour
     offering <- solidBrush offerColour
     showing <- newIORef Nothing
-    makeGroup kit report "The masthead" "trackkat_strip" Unfilled window (0, 0, contentWidth, mastheadHeight) (mastheadProc kit tips check offer quiet offering showing)
+    makeGroup
+        kit
+        report
+        "The masthead"
+        "trackkat_strip"
+        Unfilled
+        window
+        (0, 0, contentWidth, mastheadHeight)
+        (mastheadProc kit tips check offer quiet offering showing)
 
 -- | The masthead's height, at 96 dpi.
 mastheadHeight :: Int
@@ -73,30 +81,30 @@ mastheadProc kit tips check offer quiet offering showing w msg wp lp
         let brush = case mastheadSays s of SaysOffer _ -> offering; _ -> quiet
         pure (fromIntegral (ptrToIntPtr brush))
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    update = do
-        s <- snapshot
-        ms <- (`div` 1000000) <$> getMonotonicTimeNSec
-        let now = Showing (mastheadSays s) (shownOffer s) (checkButton ms s)
-        before <- readIORef showing
-        unless (before == Just now) $ do
-            writeIORef showing (Just now)
-            redraw w
-            let CheckButton label clickable = checkButton ms s
-            checkControl <- child w checkId
-            setText checkControl label
-            enableWindow checkControl (clickable == Clickable)
-            offerControl <- child w offerId
-            setText offerControl (maybe "" noticeButton (shownOffer s))
-            -- The keyboard follows the button shown.
-            focus <- c_GetFocus
-            let (shown, hidden) = case shownOffer s of
-                    Just _ -> (offerControl, checkControl)
-                    Nothing -> (checkControl, offerControl)
-            showWindow shown (fromIntegral sW_SHOWNA)
-            showWindow hidden (fromIntegral sW_HIDE)
-            when (focus == hidden) (setFocus shown)
-            retip tips w (mastheadTip s)
+    where
+        update = do
+            s <- snapshot
+            ms <- (`div` 1000000) <$> getMonotonicTimeNSec
+            let now = Showing (mastheadSays s) (shownOffer s) (checkButton ms s)
+            before <- readIORef showing
+            unless (before == Just now) $ do
+                writeIORef showing (Just now)
+                redraw w
+                let CheckButton label clickable = checkButton ms s
+                checkControl <- child w checkId
+                setText checkControl label
+                enableWindow checkControl (clickable == Clickable)
+                offerControl <- child w offerId
+                setText offerControl (maybe "" noticeButton (shownOffer s))
+                -- The keyboard follows the button shown.
+                focus <- c_GetFocus
+                let (shown, hidden) = case shownOffer s of
+                        Just _ -> (offerControl, checkControl)
+                        Nothing -> (checkControl, offerControl)
+                showWindow shown (fromIntegral sW_SHOWNA)
+                showWindow hidden (fromIntegral sW_HIDE)
+                when (focus == hidden) (setFocus shown)
+                retip tips w (mastheadTip s)
 
 checkId, offerId :: Int
 checkId = 401
@@ -107,9 +115,27 @@ offerId = 402
 build :: Kit -> Tips -> HWND -> IO ()
 build kit tips w = do
     tip tips w ""
-    checkControl <- control kit w "BUTTON" "Check for updates" (wS_TABSTOP .|. bS_PUSHBUTTON) (contentWidth - 10 - 130, 8, 130, 24) checkId UiFont
+    checkControl <-
+        control
+            kit
+            w
+            "BUTTON"
+            "Check for updates"
+            (wS_TABSTOP .|. bS_PUSHBUTTON)
+            (contentWidth - 10 - 130, 8, 130, 24)
+            checkId
+            UiFont
     tip tips checkControl "Look for a newer version now, and fetch it if there is one"
-    offerControl <- control kit w "BUTTON" "" (wS_TABSTOP .|. bS_DEFPUSHBUTTON) (contentWidth - 10 - fromIntegral buttonWidth, 7, fromIntegral buttonWidth, 26) offerId UiFont
+    offerControl <-
+        control
+            kit
+            w
+            "BUTTON"
+            ""
+            (wS_TABSTOP .|. bS_DEFPUSHBUTTON)
+            (contentWidth - 10 - fromIntegral buttonWidth, 7, fromIntegral buttonWidth, 26)
+            offerId
+            UiFont
     tip tips offerControl "trackkat restarts in a moment; games keep their head tracking"
     showWindow offerControl (fromIntegral sW_HIDE)
 
@@ -153,10 +179,16 @@ paint dc w h shown = do
                     polyline dc Solid (s 2) goodColour [(x + s 1, cy), (x + s 4, cy + s 3), (x + s 10, cy - s 4)]
                     pure (x + s 15)
                 Plain -> pure x
-            textAt dc UiFont (case verdict of Good -> goodColour; Plain -> RGB 85 85 85) (x', 0, right - x', h) dtLeft text
+            textAt
+                dc
+                UiFont
+                (case verdict of Good -> goodColour; Plain -> RGB 85 85 85)
+                (x', 0, right - x', h)
+                dtLeft
+                text
         SaysNothing -> pure ()
-  where
-    s = scaled (canvasKit dc)
+    where
+        s = scaled (canvasKit dc)
 
 -- As cbits/gui.c's STRIP_BUTTON_W and C_ colours.
 buttonWidth :: CInt

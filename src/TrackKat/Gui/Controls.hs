@@ -1,16 +1,17 @@
 -- | The standard controls in the groups of the window made in Haskell, and
 -- the settings they show. A control is found in its group by its ID.
-module TrackKat.Gui.Controls (
-    control,
-    label,
-    child,
-    Switch (..),
-    makeSwitch,
-    switchField,
-    Slider (..),
-    makeSlider,
-    sliderField,
-) where
+module TrackKat.Gui.Controls
+    ( control
+    , label
+    , child
+    , Switch (..)
+    , makeSwitch
+    , switchField
+    , Slider (..)
+    , makeSlider
+    , sliderField
+    )
+where
 
 import Control.Monad (forM_)
 import Data.Bits (shiftL, (.|.))
@@ -35,11 +36,19 @@ foreign import ccall unsafe "windows.h GetDlgItem" c_GetDlgItem :: HWND -> CInt 
 -- w, h at 96 dpi, with an ID and a font; an edit box sunken.
 control :: Kit -> HWND -> String -> String -> DWORD -> (Int, Int, Int, Int) -> Int -> Font -> IO HWND
 control kit parent cls text style (x, y, w, h) ident font = do
-    c <- createWindow (if cls == "EDIT" then wS_EX_CLIENTEDGE else 0) cls text (wS_CHILD .|. wS_VISIBLE .|. wS_CLIPSIBLINGS .|. style) (s x, s y, s w, s h) (Just parent) ident
+    c <-
+        createWindow
+            (if cls == "EDIT" then wS_EX_CLIENTEDGE else 0)
+            cls
+            text
+            (wS_CHILD .|. wS_VISIBLE .|. wS_CLIPSIBLINGS .|. style)
+            (s x, s y, s w, s h)
+            (Just parent)
+            ident
     _ <- send c wM_SETFONT (pointerParam (fontHandle kit font)) 0
     pure c
-  where
-    s = scaled kit . fromIntegral
+    where
+        s = scaled kit . fromIntegral
 
 -- | A line of text in a window, of a width at 96 dpi, level with the
 -- words of a check box at x, y, with an ID.
@@ -57,14 +66,15 @@ data Switch = Switch
     , switchToggle :: Toggle
     , switchWords :: String
     , switchPlace :: (Int, Int, Int, Int)
-    -- ^ x, y, w, h at 96 dpi
+      -- ^ x, y, w, h at 96 dpi
     , switchHelp :: String
     }
 
 -- | Make a switch's check box in a window, with its help.
 makeSwitch :: Kit -> HWND -> Tips -> Switch -> IO ()
 makeSwitch kit w tips sw = do
-    box <- control kit w "BUTTON" (switchWords sw) (wS_TABSTOP .|. bS_AUTOCHECKBOX) (switchPlace sw) (switchId sw) UiFont
+    box <-
+        control kit w "BUTTON" (switchWords sw) (wS_TABSTOP .|. bS_AUTOCHECKBOX) (switchPlace sw) (switchId sw) UiFont
     tip tips box (switchHelp sw)
 
 -- | The setting a switch made in a window shows.
@@ -72,22 +82,27 @@ switchField :: HWND -> Switch -> Field
 switchField w sw =
     Field
         { fieldName = switchSetting sw
-        , showValue = \v -> box >>= \b -> () <$ send b bmSetCheck (case toggleChecked toggle v of Checked -> bstChecked; Unchecked -> 0) 0
-        , valueShown = box >>= \b -> (\c -> toggleValue toggle (if c == bstChecked then Checked else Unchecked)) . fromIntegral <$> send b bmGetCheck 0 0
+        , showValue = \v ->
+            box >>= \b ->
+                () <$ send b bmSetCheck (case toggleChecked toggle v of Checked -> bstChecked; Unchecked -> 0) 0
+        , valueShown =
+            box >>= \b ->
+                (\c -> toggleValue toggle (if c == bstChecked then Checked else Unchecked)) . fromIntegral
+                    <$> send b bmGetCheck 0 0
         }
-  where
-    box = child w (switchId sw)
-    toggle = switchToggle sw
+    where
+        box = child w (switchId sw)
+        toggle = switchToggle sw
 
 -- | A trackbar showing a setting, between its words and its value.
 data Slider = Slider
     { sliderId :: Int
     , sliderValueId :: Int
-    -- ^ that of the label showing its position
+      -- ^ that of the label showing its position
     , sliderSetting :: String
     , sliderWords :: String
     , sliderPlace :: (Int, Int, Int)
-    -- ^ x, y and its words' width at 96 dpi
+      -- ^ x, y and its words' width at 96 dpi
     , sliderHelp :: String
     }
 
@@ -114,5 +129,5 @@ sliderField w sl =
             child w (sliderValueId sl) >>= (`setText` show p)
         , valueShown = bar >>= \b -> show <$> send b tbmGetPos 0 0
         }
-  where
-    bar = child w (sliderId sl)
+    where
+        bar = child w (sliderId sl)

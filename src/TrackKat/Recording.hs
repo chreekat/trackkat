@@ -5,43 +5,44 @@
 -- | Recording what the tracker is given, frame by frame, to replay it
 -- exactly: through the tracker as it was, in a test, or through a changed
 -- one. See Note [Recording format].
-module TrackKat.Recording (
-    -- * Recordings
-    Recording (..),
-    Start (..),
-    StartingCalibration (..),
-    Entry (..),
-    Input (..),
-    renderStart,
-    renderEntry,
-    parseRecording,
-    readRecording,
+module TrackKat.Recording
+    ( -- * Recordings
+      Recording (..)
+    , Start (..)
+    , StartingCalibration (..)
+    , Entry (..)
+    , Input (..)
+    , renderStart
+    , renderEntry
+    , parseRecording
+    , readRecording
 
-    -- * Time
-    secondsSince,
-    clockSeconds,
-    trackerTime,
+      -- * Time
+    , secondsSince
+    , clockSeconds
+    , trackerTime
 
-    -- * Trackers and their settings
-    trackerFor,
-    resettled,
-    Tracking,
-    trackingTracker,
-    startTracking,
-    startTracker,
-    liveFrame,
+      -- * Trackers and their settings
+    , trackerFor
+    , resettled
+    , Tracking
+    , trackingTracker
+    , startTracking
+    , startTracker
+    , liveFrame
 
-    -- * What a session does
-    startOfSession,
-    Did (..),
-    Tape,
-    startTape,
-    taped,
+      -- * What a session does
+    , startOfSession
+    , Did (..)
+    , Tape
+    , startTape
+    , taped
 
-    -- * Replaying
-    Replayed (..),
-    replay,
-) where
+      -- * Replaying
+    , Replayed (..)
+    , replay
+    )
+where
 
 import Control.Exception (IOException, displayException, try)
 import qualified Data.ByteString as B
@@ -119,13 +120,13 @@ versionsRead = [1, 2]
 -- | What the tracker was made from, and when the recording started.
 data Start = Start
     { startNotes :: [String]
-    -- ^ comments, such as what wrote the recording
+      -- ^ comments, such as what wrote the recording
     , startIntrinsics :: Intrinsics
     , startSettings :: [(String, String)]
-    -- ^ trackkat.conf's settings, by name, as it writes them
+      -- ^ trackkat.conf's settings, by name, as it writes them
     , startCalibration :: StartingCalibration
     , startClock :: Word64
-    -- ^ nanoseconds on the monotonic clock that times count from
+      -- ^ nanoseconds on the monotonic clock that times count from
     }
     deriving (Eq, Show)
 
@@ -197,11 +198,12 @@ renderStart s =
             ++ [stringUtf8 (settingLine n v) <> nl | (n, v) <- startSettings s]
             ++ [stringUtf8 ("calibration " ++ l) <> nl | l <- calibrationLines (startCalibration s)]
             ++ [string7 "clock " <> integerDec (toInteger (startClock s)) <> nl]
-  where
-    k = startIntrinsics s
-    calibrationLines FreshCalibration = []
-    calibrationLines (SavedCalibration text) = filter (not . blank) (map (dropWhileEnd isSpace . takeWhile (/= '#')) (lines text))
-    blank = all isSpace
+    where
+        k = startIntrinsics s
+        calibrationLines FreshCalibration = []
+        calibrationLines (SavedCalibration text) =
+            filter (not . blank) (map (dropWhileEnd isSpace . takeWhile (/= '#')) (lines text))
+        blank = all isSpace
 
 -- | An entry's line in a recording that started as given.
 renderEntry :: Start -> Entry -> Builder
@@ -215,15 +217,24 @@ renderEntry s = \case
     CorruptEntry t why -> time t <> string7 " corrupt " <> stringUtf8 (oneLine why) <> nl
     NoteEntry t text -> time t <> string7 " note " <> stringUtf8 (oneLine text) <> nl
     Unreadable n why -> stringUtf8 ("# line " ++ show n ++ ": " ++ oneLine why) <> nl
-  where
-    time t =
-        let d = toInteger t - toInteger (startClock s)
-            (whole, frac) = abs d `quotRem` 1000000000
-            nanoseconds = [intToDigit (fromInteger (frac `quot` 10 ^ place `rem` 10)) | place <- [8, 7 .. 0 :: Int]]
-         in (if d < 0 then char7 '-' else mempty) <> integerDec whole <> char7 '.' <> string7 nanoseconds
-    stripe (Stripe line start points sumX total) =
-        char7 ' ' <> intDec line <> char7 ',' <> intDec start <> char7 ',' <> intDec points <> char7 ',' <> intDec sumX <> char7 ',' <> intDec total
-    oneLine = map (\c -> if c == '\n' || c == '\r' then ' ' else c)
+    where
+        time t =
+            let d = toInteger t - toInteger (startClock s)
+                (whole, frac) = abs d `quotRem` 1000000000
+                nanoseconds = [intToDigit (fromInteger (frac `quot` 10 ^ place `rem` 10)) | place <- [8, 7 .. 0 :: Int]]
+             in (if d < 0 then char7 '-' else mempty) <> integerDec whole <> char7 '.' <> string7 nanoseconds
+        stripe (Stripe line start points sumX total) =
+            char7 ' '
+                <> intDec line
+                <> char7 ','
+                <> intDec start
+                <> char7 ','
+                <> intDec points
+                <> char7 ','
+                <> intDec sumX
+                <> char7 ','
+                <> intDec total
+        oneLine = map (\c -> if c == '\n' || c == '\r' then ' ' else c)
 
 nl :: Builder
 nl = char7 '\n'
@@ -248,53 +259,65 @@ parseRecording text = case zip [1 :: Int ..] (wholeLines text) of
         , maybe False (`elem` versionsRead) (parseNatural (BL.unpack version)) ->
             header emptyHeader rest
         | take 2 (BL.words first) == ["trackkat", "recording"] ->
-            Left ("a version " ++ BL.unpack (BL.unwords (drop 2 (BL.words first))) ++ " recording; this reads versions up to " ++ show formatVersion)
+            Left
+                ( "a version "
+                    ++ BL.unpack (BL.unwords (drop 2 (BL.words first)))
+                    ++ " recording; this reads versions up to "
+                    ++ show formatVersion
+                )
         | otherwise -> Left "not a trackkat recording: it should start with \"trackkat recording\""
-  where
-    header h [] = finish h []
-    -- The clock ends the start, so a line cut short after it is an entry.
-    header h ls@((n, Nothing) : _) = maybe (Left ("line " ++ show n ++ ": cut short")) (const (finish h ls)) (hClock h)
-    header h ls@((n, Just l) : rest) = case utf8 (BL.toStrict l) of
-        ('#' : note) -> header h{hNotes = hNotes h ++ [dropWhile (== ' ') note]} rest
-        str
-            | all isSpace str -> header h rest
-            | startsTimed str -> finish h ls
-            | otherwise -> case break (== ' ') str of
-                ("camera", spec)
-                    | Just [f, x, y] <- traverse parseExact (words spec) -> header h{hIntrinsics = Just (Intrinsics f x y)} rest
-                ("setting", spec)
-                    | Just named <- parseSetting spec -> header h{hSettings = hSettings h ++ [named]} rest
-                ("calibration", ' ' : line) -> header h{hCalibration = hCalibration h ++ [line]} rest
-                ("clock", spec)
-                    | Just c <- parseNatural (trim spec), c <= toInteger (maxBound :: Word64) -> header h{hClock = Just (fromInteger c)} rest
-                _ -> Left ("line " ++ show n ++ ": not part of a recording's start: " ++ str)
-    finish h ls = do
-        k <- maybe (Left "no camera line") Right (hIntrinsics h)
-        clock <- maybe (Left "no clock line") Right (hClock h)
-        let start =
-                Start
-                    { startNotes = hNotes h
-                    , startIntrinsics = k
-                    , startSettings = hSettings h
-                    , startCalibration = if null (hCalibration h) then FreshCalibration else SavedCalibration (unlines (hCalibration h))
-                    , startClock = clock
-                    }
-        _ <- startTracker start
-        pure (Recording start (entries clock ls))
-    startsTimed (c : _) = isDigit c || c == '-'
-    startsTimed [] = False
-    trim = dropWhileEnd isSpace . dropWhile isSpace
-    entries _ [] = []
-    entries _ ((n, Nothing) : _) = [Unreadable n "cut short"]
-    entries clock ((n, Just l) : rest)
-        | BL.all isSpace l || BL.isPrefixOf "#" l = entries clock rest
-        | otherwise = case parseEntry clock (BL.toStrict l) of
-            -- A setting's value can be had or not whatever the others'.
-            Right e@(InputEntry _ (Setting name value)) -> case parseSettings [(name, value)] of
-                Right _ -> e : entries clock rest
+    where
+        header h [] = finish h []
+        -- The clock ends the start, so a line cut short after it is an entry.
+        header h ls@((n, Nothing) : _) =
+            maybe (Left ("line " ++ show n ++ ": cut short")) (const (finish h ls)) (hClock h)
+        header h ls@((n, Just l) : rest) = case utf8 (BL.toStrict l) of
+            ('#' : note) -> header h{hNotes = hNotes h ++ [dropWhile (== ' ') note]} rest
+            str
+                | all isSpace str -> header h rest
+                | startsTimed str -> finish h ls
+                | otherwise -> case break (== ' ') str of
+                    ("camera", spec)
+                        | Just [f, x, y] <- traverse parseExact (words spec) ->
+                            header h{hIntrinsics = Just (Intrinsics f x y)} rest
+                    ("setting", spec)
+                        | Just named <- parseSetting spec -> header h{hSettings = hSettings h ++ [named]} rest
+                    ("calibration", ' ' : line) -> header h{hCalibration = hCalibration h ++ [line]} rest
+                    ("clock", spec)
+                        | Just c <- parseNatural (trim spec)
+                        , c <= toInteger (maxBound :: Word64) ->
+                            header h{hClock = Just (fromInteger c)} rest
+                    _ -> Left ("line " ++ show n ++ ": not part of a recording's start: " ++ str)
+        finish h ls = do
+            k <- maybe (Left "no camera line") Right (hIntrinsics h)
+            clock <- maybe (Left "no clock line") Right (hClock h)
+            let start =
+                    Start
+                        { startNotes = hNotes h
+                        , startIntrinsics = k
+                        , startSettings = hSettings h
+                        , startCalibration =
+                            if null (hCalibration h)
+                                then FreshCalibration
+                                else SavedCalibration (unlines (hCalibration h))
+                        , startClock = clock
+                        }
+            _ <- startTracker start
+            pure (Recording start (entries clock ls))
+        startsTimed (c : _) = isDigit c || c == '-'
+        startsTimed [] = False
+        trim = dropWhileEnd isSpace . dropWhile isSpace
+        entries _ [] = []
+        entries _ ((n, Nothing) : _) = [Unreadable n "cut short"]
+        entries clock ((n, Just l) : rest)
+            | BL.all isSpace l || BL.isPrefixOf "#" l = entries clock rest
+            | otherwise = case parseEntry clock (BL.toStrict l) of
+                -- A setting's value can be had or not whatever the others'.
+                Right e@(InputEntry _ (Setting name value)) -> case parseSettings [(name, value)] of
+                    Right _ -> e : entries clock rest
+                    Left why -> [Unreadable n why]
+                Right e -> e : entries clock rest
                 Left why -> [Unreadable n why]
-            Right e -> e : entries clock rest
-            Left why -> [Unreadable n why]
 
 -- | A text's lines, each but one cut short at the end of the text.
 wholeLines :: BL.ByteString -> [Maybe BL.ByteString]
@@ -304,9 +327,9 @@ wholeLines text
         (l, rest)
             | BL.null rest -> [Nothing]
             | otherwise -> Just (dropCR l) : wholeLines (BL.drop 1 rest)
-  where
-    -- Lines ended Windows' way, as by an editor.
-    dropCR l = if not (BL.null l) && BL.last l == '\r' then BL.init l else l
+    where
+        -- Lines ended Windows' way, as by an editor.
+        dropCR l = if not (BL.null l) && BL.last l == '\r' then BL.init l else l
 
 data Header = Header
     { hNotes :: [String]
@@ -335,24 +358,25 @@ parseEntry clock line = do
         ["calibrate"] -> Right (InputEntry at (Press Calibrate))
         ["mark", m] | Just (k, "") <- B8.readInt m -> Right (InputEntry at (Mark k))
         ["clear", "calibration"] -> Right (InputEntry at ClearCalibration)
-        "setting" : _ | Just (name, value) <- parseSetting (utf8 (afterWord rest)) -> Right (InputEntry at (Setting name value))
+        "setting" : _
+            | Just (name, value) <- parseSetting (utf8 (afterWord rest)) -> Right (InputEntry at (Setting name value))
         "corrupt" : _ -> Right (CorruptEntry at (utf8 (afterWord rest)))
         "note" : _ -> Right (NoteEntry at (utf8 (afterWord rest)))
         _ -> Left ("unknown line: " ++ B8.unpack (B8.take 40 line))
-  where
-    -- What follows the first word, and a space, of a line after its time.
-    afterWord = B8.drop 1 . B8.dropWhile (/= ' ') . B8.dropWhile (== ' ')
-    parseStripe s = case traverse B8.readInt (B8.split ',' s) of
-        Just [(a, ""), (b, ""), (c, ""), (d, ""), (e, "")] -> Right (Stripe a b c d e)
-        _ -> Left ("bad stripe " ++ show (B8.unpack s))
+    where
+        -- What follows the first word, and a space, of a line after its time.
+        afterWord = B8.drop 1 . B8.dropWhile (/= ' ') . B8.dropWhile (== ' ')
+        parseStripe s = case traverse B8.readInt (B8.split ',' s) of
+            Just [(a, ""), (b, ""), (c, ""), (d, ""), (e, "")] -> Right (Stripe a b c d e)
+            _ -> Left ("bad stripe " ++ show (B8.unpack s))
 
 -- | A setting's name and value from what follows @setting@ on its line.
 parseSetting :: String -> Maybe (String, String)
 parseSetting spec = case break (== '=') spec of
     (name, '=' : value) -> Just (trim name, trim value)
     _ -> Nothing
-  where
-    trim = dropWhileEnd isSpace . dropWhile isSpace
+    where
+        trim = dropWhileEnd isSpace . dropWhile isSpace
 
 -- | Nanoseconds from seconds to the nanosecond, like @12.345678901@.
 parseTime :: B.ByteString -> Maybe Integer
@@ -361,7 +385,9 @@ parseTime str = case B8.uncons str of
     _ -> case B8.split '.' str of
         [whole, frac]
             | B.length frac == 9 ->
-                (\seconds nanoseconds -> seconds * 1000000000 + nanoseconds) <$> parseNatural (B8.unpack whole) <*> parseNatural (B8.unpack frac)
+                (\seconds nanoseconds -> seconds * 1000000000 + nanoseconds)
+                    <$> parseNatural (B8.unpack whole)
+                    <*> parseNatural (B8.unpack frac)
         _ -> Nothing
 
 -- | Read a recording from a file, unless it can't be opened.
@@ -382,31 +408,32 @@ trackerFor k config = newTracker (chosenTracker config) k (clipModel (clip confi
 -- them.
 resettled :: Intrinsics -> Config -> Config -> Tracker -> Tracker
 resettled k old new = switched . reshaped . masked
-  where
-    masked
-        | lightMasking new /= lightMasking old = setMasking (lightMasking new)
-        | otherwise = id
-    reshaped
-        | clip new /= clip old = setModel (clipModel (clip new))
-        | otherwise = id
-    switched t
-        | chosenTracker new /= whichTracker t = takeOver t (trackerFor k new (trackerCalibration t))
-        | otherwise = t
+    where
+        masked
+            | lightMasking new /= lightMasking old = setMasking (lightMasking new)
+            | otherwise = id
+        reshaped
+            | clip new /= clip old = setModel (clipModel (clip new))
+            | otherwise = id
+        switched t
+            | chosenTracker new /= whichTracker t = takeOver t (trackerFor k new (trackerCalibration t))
+            | otherwise = t
 
 -- | A tracker with the camera and the settings it tracks by: what a
 -- recording's entries are carried out on.
 data Tracking = Tracking
     { trackingCamera :: Intrinsics
     , trackingSettings :: [(String, String)]
-    -- ^ trackkat.conf's settings, by name, as last given
+      -- ^ trackkat.conf's settings, by name, as last given
     , trackingConfig :: Config
-    -- ^ what those settings say
+      -- ^ what those settings say
     , trackingTracker :: !Tracker
     }
 
 -- | The settings that names and values give, as trackkat.conf writes them.
 parseSettings :: [(String, String)] -> Either String Config
-parseSettings settings = either (Left . ("settings: " ++)) Right (parseConfig (unlines [n ++ " = " ++ v | (n, v) <- settings]))
+parseSettings settings =
+    either (Left . ("settings: " ++)) Right (parseConfig (unlines [n ++ " = " ++ v | (n, v) <- settings]))
 
 -- | Settings with one given a value, at the end if it wasn't among them.
 set :: String -> String -> [(String, String)] -> [(String, String)]
@@ -424,7 +451,12 @@ applyInput input t = case input of
     Setting name value ->
         let settings = set name value (trackingSettings t)
          in case parseSettings settings of
-                Right config -> t{trackingSettings = settings, trackingConfig = config, trackingTracker = resettled (trackingCamera t) (trackingConfig t) config (trackingTracker t)}
+                Right config ->
+                    t
+                        { trackingSettings = settings
+                        , trackingConfig = config
+                        , trackingTracker = resettled (trackingCamera t) (trackingConfig t) config (trackingTracker t)
+                        }
                 Left _ -> t
 
 -- | Tracking as a recording's start describes it, unless its settings or
@@ -434,7 +466,8 @@ startTracking s = do
     config <- parseSettings (startSettings s)
     calibration <- case startCalibration s of
         FreshCalibration -> Right defaultCalibration
-        SavedCalibration text -> either (Left . ("calibration: " ++)) Right (parseCalibration (mMount (clipModel (clip config))) text)
+        SavedCalibration text ->
+            either (Left . ("calibration: " ++)) Right (parseCalibration (mMount (clipModel (clip config))) text)
     pure (Tracking (startIntrinsics s) (startSettings s) config (trackerFor (startIntrinsics s) config calibration))
 
 -- | A tracker as a recording's start describes it, unless its settings or
@@ -450,9 +483,9 @@ liveFrame inputs at n stripes t =
     ( [InputEntry pressed i | (pressed, i) <- inputs] ++ [FrameEntry at n stripes]
     , (given{trackingTracker = t'}, outcome, events)
     )
-  where
-    given = foldl (flip applyInput) t (map snd inputs)
-    (t', outcome, events) = step (trackerTime at) stripes (trackingTracker given)
+    where
+        given = foldl (flip applyInput) t (map snd inputs)
+        (t', outcome, events) = step (trackerTime at) stripes (trackingTracker given)
 
 -- * What a session does
 
@@ -521,14 +554,14 @@ data Replayed = Replayed Entry (Maybe (Tracker, Outcome, [Event]))
 -- unless its start can't be read.
 replay :: Recording -> Either String [Replayed]
 replay r = (\t0 -> from t0 (recEntries r)) <$> startTracking (recStart r)
-  where
-    from _ [] = []
-    from t (e : es) = case e of
-        FrameEntry at _ stripes ->
-            let (t', o, evs) = step (trackerTime at) stripes (trackingTracker t)
-             in t' `seq` Replayed e (Just (t', o, evs)) : from t{trackingTracker = t'} es
-        InputEntry _ i -> Replayed e Nothing : from (applyInput i t) es
-        _ -> Replayed e Nothing : from t es
+    where
+        from _ [] = []
+        from t (e : es) = case e of
+            FrameEntry at _ stripes ->
+                let (t', o, evs) = step (trackerTime at) stripes (trackingTracker t)
+                 in t' `seq` Replayed e (Just (t', o, evs)) : from t{trackingTracker = t'} es
+            InputEntry _ i -> Replayed e Nothing : from (applyInput i t) es
+            _ -> Replayed e Nothing : from t es
 
 -- | Text written as UTF-8, as notes, settings and reasons are.
 utf8 :: B.ByteString -> String

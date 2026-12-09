@@ -2,12 +2,13 @@
 -- clip is: the clip followed from it, found by the layout of the blobs,
 -- or still where it was though the frame doesn't show it. See Note
 -- [Following or finding afresh].
-module TrackKat.Old.Tracker.Choose (
-    Hypotheses (..),
-    followOrFind,
-    weakScore,
-    makeOut,
-) where
+module TrackKat.Old.Tracker.Choose
+    ( Hypotheses (..)
+    , followOrFind
+    , weakScore
+    , makeOut
+    )
+where
 
 import TrackKat.Old.Tracker.Blobs (Shown (..))
 import TrackKat.Old.Tracker.Follow
@@ -138,20 +139,20 @@ import TrackKat.World (Instant)
 -- speed scores, beyond which, as spreads are stated, little happens.
 weakScore :: Score
 weakScore = Score (negate (2 * (twice * twice / 2)))
-  where
-    twice = 2 :: Double
+    where
+        twice = 2 :: Double
 
 -- | The hypotheses about a frame, with a pose still predicting. Each but
 -- the first is worked out only if looked at.
 data Hypotheses a = Hypotheses
     { followed :: Either Why (Score, a)
-    -- ^ the clip followed, with what it scores; or why it isn't
+      -- ^ the clip followed, with what it scores; or why it isn't
     , byLayout :: Maybe (Either Reason (Layout a))
-    -- ^ the clip by the layout of the big blobs, or why they aren't it;
-    -- nothing if the blobs don't allow trying
+      -- ^ the clip by the layout of the big blobs, or why they aren't it;
+      -- nothing if the blobs don't allow trying
     , stillWhereItWas :: (Int, Score)
-    -- ^ the clip where the pose predicts it, with so many reflectors out
-    -- of sight, and what that scores
+      -- ^ the clip where the pose predicts it, with so many reflectors out
+      -- of sight, and what that scores
     }
     deriving (Show)
 
@@ -177,17 +178,18 @@ followOrFind hypotheses = case followed hypotheses of
                     Nothing -> Right (Chosen Followed Nothing, kept)
                     Just (Left reason) -> keeping (Failed (Why Afresh reason)) []
                     Just (Right found)
-                        | layoutScore found > followScore -> Right (taking found (Outscored (layoutScore found) followScore))
+                        | layoutScore found > followScore ->
+                            Right (taking found (Outscored (layoutScore found) followScore))
                         | otherwise -> keeping (Outscored followScore (layoutScore found)) (layoutJump found)
     Left why -> case byLayout hypotheses of
         Just (Right found)
             | layoutWay found == Refound || layoutScore found > held -> Right (taking found (Failed why))
             | otherwise -> Left (why, Just (Held (layoutScore found) missing held))
-          where
-            (missing, held) = stillWhereItWas hypotheses
+            where
+                (missing, held) = stillWhereItWas hypotheses
         _ -> Left (why, Nothing)
-  where
-    taking found fate = (Chosen (layoutWay found) (Just (Tried fate (layoutJump found))), layoutFound found)
+    where
+        taking found fate = (Chosen (layoutWay found) (Just (Tried fate (layoutJump found))), layoutFound found)
 
 -- | Make out the clip in a frame's blobs at the given time, given the
 -- poses that still predict then: by the better of following and finding
@@ -195,12 +197,27 @@ followOrFind hypotheses = case followed hypotheses of
 -- ('findAfresh').
 makeOut :: Known -> Instant -> Trail -> Shown -> Either (Why, Maybe Held) (Chosen, Sighting)
 makeOut known now (Trail following left) shown = case following of
-    Nothing -> either (\why -> Left (why, Nothing)) (\(found, _) -> Right (Chosen FoundAfresh Nothing, found)) (findAfresh known shown)
+    Nothing ->
+        either
+            (\why -> Left (why, Nothing))
+            (\(found, _) -> Right (Chosen FoundAfresh Nothing, found))
+            (findAfresh known shown)
     Just r ->
         let tried = follow known now r shown
          in followOrFind
                 Hypotheses
                     { followed = tried
-                    , byLayout = findHere known now r ((\(LeftBehind was _) -> was) <$> left) shown (either (const Nothing) (\(scored, sighting) -> Just (scored, sightingSights sighting)) tried)
+                    , byLayout =
+                        findHere
+                            known
+                            now
+                            r
+                            ((\(LeftBehind was _) -> was) <$> left)
+                            shown
+                            ( either
+                                (const Nothing)
+                                (\(scored, sighting) -> Just (scored, sightingSights sighting))
+                                tried
+                            )
                     , stillWhereItWas = stillThere (knownCamera known) (knownClip known) now r (shownVisible shown)
                     }

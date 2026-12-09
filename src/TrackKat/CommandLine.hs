@@ -2,19 +2,20 @@
 
 -- | trackkat's command line: what it asks for, and the arguments that
 -- start another trackkat the way this one was started.
-module TrackKat.CommandLine (
-    Command (..),
-    Start (..),
-    WindowAtStart (..),
-    Recorded (..),
-    continued,
-    Uninstall (..),
-    parseCommand,
-    usage,
-    startArgs,
-    afterArgs,
-    commandLine,
-) where
+module TrackKat.CommandLine
+    ( Command (..)
+    , Start (..)
+    , WindowAtStart (..)
+    , Recorded (..)
+    , continued
+    , Uninstall (..)
+    , parseCommand
+    , usage
+    , startArgs
+    , afterArgs
+    , commandLine
+    )
+where
 
 import Data.List (isPrefixOf)
 import Data.Maybe (fromMaybe)
@@ -77,16 +78,16 @@ parseCommand = \case
     ["--uninstall", "--quiet"] -> Just (UninstallCommand Quietly)
     ["--list-files"] -> Just ListFiles
     args -> go ByHand Nothing Unrecorded Nothing args
-  where
-    go s w r a = \case
-        [] -> Just (Run s (fromMaybe (defaultWindow s) w) r a)
-        "--by-game" : rest -> go ByGame w r a rest
-        "--tray" : rest -> go AtLogin w r a rest
-        "--window" : rest -> go s (Just WindowShown) r a rest
-        "--record" : file : rest | not (null file), not ("--" `isPrefixOf` file) -> go s w (RecordedTo file) a rest
-        "--record" : rest -> go s w RecordedByDate a rest
-        "--after" : pid : rest | Just n <- parseCount pid -> go s w r (Just n) rest
-        _ -> Nothing
+    where
+        go s w r a = \case
+            [] -> Just (Run s (fromMaybe (defaultWindow s) w) r a)
+            "--by-game" : rest -> go ByGame w r a rest
+            "--tray" : rest -> go AtLogin w r a rest
+            "--window" : rest -> go s (Just WindowShown) r a rest
+            "--record" : file : rest | not (null file), not ("--" `isPrefixOf` file) -> go s w (RecordedTo file) a rest
+            "--record" : rest -> go s w RecordedByDate a rest
+            "--after" : pid : rest | Just n <- parseCount pid -> go s w r (Just n) rest
+            _ -> Nothing
 
 -- | What is printed for arguments that aren't trackkat's.
 usage :: String
@@ -116,19 +117,19 @@ defaultWindow _ = WindowHidden
 -- | The arguments that start trackkat as it was started.
 startArgs :: Start -> WindowAtStart -> Recorded -> [String]
 startArgs s w r = how ++ window ++ recording
-  where
-    recording = case r of
-        Unrecorded -> []
-        RecordedByDate -> ["--record"]
-        RecordedTo file -> ["--record", file]
-    how = case s of
-        ByHand -> []
-        ByGame -> ["--by-game"]
-        AtLogin -> ["--tray"]
-    window = case (s, w) of
-        (ByHand, _) -> []
-        (_, WindowShown) -> ["--window"]
-        (_, WindowHidden) -> []
+    where
+        recording = case r of
+            Unrecorded -> []
+            RecordedByDate -> ["--record"]
+            RecordedTo file -> ["--record", file]
+        how = case s of
+            ByHand -> []
+            ByGame -> ["--by-game"]
+            AtLogin -> ["--tray"]
+        window = case (s, w) of
+            (ByHand, _) -> []
+            (_, WindowShown) -> ["--window"]
+            (_, WindowHidden) -> []
 
 -- | The arguments that have trackkat take over from the process given, if
 -- any, once it has quit.
@@ -139,11 +140,11 @@ afterArgs = maybe [] (\pid -> ["--after", renderNatural (toInteger pid)])
 -- quotes, as Microsoft's C runtime and CommandLineToArgvW split it back.
 commandLine :: FilePath -> [String] -> String
 commandLine exe args = unwords (quoted exe : map (quoted . escaped) args)
-  where
-    quoted s = "\"" ++ s ++ "\""
-    -- Backslashes are doubled before a quote, the argument's own or the
-    -- closing one, and its own quotes escaped by one more.
-    escaped s = case span (== '\\') s of
-        (slashes, "") -> slashes ++ slashes
-        (slashes, '"' : rest) -> slashes ++ slashes ++ "\\\"" ++ escaped rest
-        (slashes, c : rest) -> slashes ++ c : escaped rest
+    where
+        quoted s = "\"" ++ s ++ "\""
+        -- Backslashes are doubled before a quote, the argument's own or the
+        -- closing one, and its own quotes escaped by one more.
+        escaped s = case span (== '\\') s of
+            (slashes, "") -> slashes ++ slashes
+            (slashes, '"' : rest) -> slashes ++ slashes ++ "\\\"" ++ escaped rest
+            (slashes, c : rest) -> slashes ++ c : escaped rest

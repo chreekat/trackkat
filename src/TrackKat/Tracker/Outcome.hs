@@ -1,30 +1,31 @@
 -- | What the tracker says of a frame: whether the clip was made out, how,
 -- and if not why not; what else happened; and the words for telling it.
-module TrackKat.Tracker.Outcome (
-    Event (..),
-    Outcome (..),
-    Seen (..),
-    Why (..),
-    Looking (..),
-    Reason (..),
-    Way (..),
-    Picking (..),
-    Guess (..),
-    Chosen (..),
-    Rival (..),
-    explainChosen,
-    explainRivals,
-    decisive,
-    whyRejectedBy,
-    sameWhy,
-    describeWhy,
-    explainWhy,
-    describeSeen,
-    describeMasked,
-    describeLightIgnored,
-    describeLightForgotten,
-    describeLightMoved,
-) where
+module TrackKat.Tracker.Outcome
+    ( Event (..)
+    , Outcome (..)
+    , Seen (..)
+    , Why (..)
+    , Looking (..)
+    , Reason (..)
+    , Way (..)
+    , Picking (..)
+    , Guess (..)
+    , Chosen (..)
+    , Rival (..)
+    , explainChosen
+    , explainRivals
+    , decisive
+    , whyRejectedBy
+    , sameWhy
+    , describeWhy
+    , explainWhy
+    , describeSeen
+    , describeMasked
+    , describeLightIgnored
+    , describeLightForgotten
+    , describeLightMoved
+    )
+where
 
 import Data.List (intercalate)
 import Text.Printf (printf)
@@ -73,28 +74,28 @@ data Outcome
     = Tracked
         { outPose :: HeadPose
         , outDistance :: Double
-        -- ^ mm from the camera to the clip
+          -- ^ mm from the camera to the clip
         , outFit :: Double
-        -- ^ RMS reprojection error, pixels
+          -- ^ RMS reprojection error, pixels
         , outSeen :: Seen
         , outJudged :: [Finding]
-        -- ^ what each term of the pose's score found (see Note
-        -- [Explaining]); worked out only if looked at
+          -- ^ what each term of the pose's score found (see Note
+          -- [Explaining]); worked out only if looked at
         , outChosen :: Chosen
-        -- ^ which hypothesis gave the pose, and what the others scored;
-        -- worked out only if looked at
+          -- ^ which hypothesis gave the pose, and what the others scored;
+          -- worked out only if looked at
         }
     | -- | The clip couldn't be made out.
       Lost
         { outBlobs :: Int
-        -- ^ blobs there were, besides those masked
+          -- ^ blobs there were, besides those masked
         , outMasked :: Int
-        -- ^ blobs ignored as part of a still light
+          -- ^ blobs ignored as part of a still light
         , outWhy :: Why
-        -- ^ why not (see Note [Explaining]); worked out only if looked at
+          -- ^ why not (see Note [Explaining]); worked out only if looked at
         , outRivals :: [Rival]
-        -- ^ every hypothesis about the frame, best scored first; worked
-        -- out only if looked at
+          -- ^ every hypothesis about the frame, best scored first; worked
+          -- out only if looked at
         }
     deriving (Show)
 
@@ -148,12 +149,14 @@ explainGuess (InView way source) =
 -- | How a tracked frame's pose was come by, for a developer: the
 -- hypothesis taken with its score, and the next best.
 explainChosen :: Chosen -> String
-explainChosen (Chosen way source won rivals) = explainGuess (InView way source) ++ " " ++ renderScore won ++ explainRivals (take 2 rivals)
+explainChosen (Chosen way source won rivals) =
+    explainGuess (InView way source) ++ " " ++ renderScore won ++ explainRivals (take 2 rivals)
 
 -- | Hypotheses passed over, for a developer: empty if there are none.
 explainRivals :: [Rival] -> String
 explainRivals [] = ""
-explainRivals rivals = "; over " ++ intercalate ", " [explainGuess guess ++ " " ++ renderScore scored | Rival guess scored <- rivals]
+explainRivals rivals =
+    "; over " ++ intercalate ", " [explainGuess guess ++ " " ++ renderScore scored | Rival guess scored <- rivals]
 
 -- | Of what a hypothesis's terms found, what counted against it: the
 -- terms that make it impossible, if any do; or else the one term that
@@ -202,11 +205,11 @@ whyRejectedBy _ = []
 -- | Whether two frames' reasons are the same but for their figures.
 sameWhy :: Why -> Why -> Bool
 sameWhy a@(Why la ra) b@(Why lb rb) = la == lb && whyRejectedBy a == whyRejectedBy b && kind ra == kind rb
-  where
-    kind :: Reason -> Int
-    kind Unfit{} = 0
-    kind NoPoseFits = 1
-    kind NothingMatches = 2
+    where
+        kind :: Reason -> Int
+        kind Unfit{} = 0
+        kind NoPoseFits = 1
+        kind NothingMatches = 2
 
 -- | Why the clip is out of sight, in a user's words: a clause to follow
 -- "out of sight: ".
@@ -234,13 +237,13 @@ explainWhy (Why looking reason) =
 -- | How the reflectors appeared in a tracked frame.
 data Seen = Seen
     { seenMissing :: [Reflector]
-    -- ^ reflectors out of sight, held where recent frames had them
+      -- ^ reflectors out of sight, held where recent frames had them
     , seenMerged :: Int
-    -- ^ reflectors sharing a blob with another
+      -- ^ reflectors sharing a blob with another
     , seenStrays :: Int
-    -- ^ blobs that weren't reflectors
+      -- ^ blobs that weren't reflectors
     , seenMasked :: Int
-    -- ^ blobs ignored as part of a still light
+      -- ^ blobs ignored as part of a still light
     }
     deriving (Eq, Show)
 
@@ -251,12 +254,12 @@ describeSeen :: Seen -> String
 describeSeen (Seen missing merged strays masked) = case notes of
     [] -> ""
     _ -> "   " ++ intercalate ", " notes
-  where
-    notes =
-        [show (3 - length missing) ++ " of 3 reflectors" | not (null missing)]
-            ++ ["merged" | merged > 0]
-            ++ ["+" ++ show strays ++ (if strays == 1 then " stray" else " strays") | strays > 0]
-            ++ [describeMasked masked | masked > 0]
+    where
+        notes =
+            [show (3 - length missing) ++ " of 3 reflectors" | not (null missing)]
+                ++ ["merged" | merged > 0]
+                ++ ["+" ++ show strays ++ (if strays == 1 then " stray" else " strays") | strays > 0]
+                ++ [describeMasked masked | masked > 0]
 
 -- | Blobs ignored as part of a still light, as notes on the status say.
 describeMasked :: Int -> String
@@ -272,7 +275,8 @@ describeLightIgnored :: (Double, Double) -> Learning -> String
 describeLightIgnored p (Learning still size notClip) =
     printf "Ignoring a bright light at %s: it stayed put for %.0f seconds, %s." (describePlace p) still $ case notClip of
         NoReflectorSeen -> "before the clip was seen" :: String
-        BiggerThanReflectors biggest -> printf "and at %.0f pixels is bigger than the clip's reflectors (%.0f)" size biggest
+        BiggerThanReflectors biggest ->
+            printf "and at %.0f pixels is bigger than the clip's reflectors (%.0f)" size biggest
         ClipElsewhere -> "while the clip was tracked elsewhere"
         StillLongerThanHeads -> "longer than a head is held still"
 

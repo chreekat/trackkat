@@ -2,13 +2,14 @@
 -- Haskell: told from any thread, and read on the window's own from a
 -- snapshot it takes each time it refreshes, so every part shows the same
 -- moment; and the log.
-module TrackKat.Gui.Shown (
-    tell,
-    takeSnapshot,
-    snapshot,
-    logLine,
-    logBook,
-) where
+module TrackKat.Gui.Shown
+    ( tell
+    , takeSnapshot
+    , snapshot
+    , logLine
+    , logBook
+    )
+where
 
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import System.IO.Unsafe (unsafePerformIO)

@@ -2,46 +2,47 @@
 -- a head moves, what the camera sees, how reflectors look.
 --
 -- See Note [One world].
-module TrackKat.World (
-    -- * Quantities
-    Quantity,
-    Deg,
-    MM,
-    Px,
-    Sec,
-    Per,
-    Degrees,
-    Millimetres,
-    Pixels,
-    Seconds,
-    DegreesPerSecond,
-    MillimetresPerSecond,
-    FramesPerSecond,
-    degrees,
-    millimetres,
-    pixels,
-    seconds,
-    perSecond,
-    inDegrees,
-    inMillimetres,
-    inPixels,
-    inSeconds,
-    inPerSecond,
-    times,
-    during,
+module TrackKat.World
+    ( -- * Quantities
+      Quantity
+    , Deg
+    , MM
+    , Px
+    , Sec
+    , Per
+    , Degrees
+    , Millimetres
+    , Pixels
+    , Seconds
+    , DegreesPerSecond
+    , MillimetresPerSecond
+    , FramesPerSecond
+    , degrees
+    , millimetres
+    , pixels
+    , seconds
+    , perSecond
+    , inDegrees
+    , inMillimetres
+    , inPixels
+    , inSeconds
+    , inPerSecond
+    , times
+    , during
 
-    -- * Moments
-    Instant,
-    clockAt,
-    inClockSeconds,
-    (.-.),
-    (.+^),
+      -- * Moments
+    , Instant
+    , clockAt
+    , inClockSeconds
+    , (.-.)
+    , (.+^)
 
-    -- * The world
-    World (..),
-    world,
-    frameTime,
-) where
+      -- * The world
+    , World (..)
+    , world
+    , frameTime
+    )
+where
 
 -- Note [One world]
 -- ~~~~~~~~~~~~~~~~
@@ -213,84 +214,84 @@ infixl 6 .+^
 -- within one, and little beyond two.
 data World = World
     { frameRate :: FramesPerSecond
-    -- ^ frames the camera sends
+      -- ^ frames the camera sends
     , cameraNearest :: Millimetres
     , cameraFarthest :: Millimetres
-    -- ^ the nearest and farthest the clip can be from the camera and be
-    -- tracked: nearer, its reflectors run together or leave the view;
-    -- farther, they are too small and dim
+      -- ^ the nearest and farthest the clip can be from the camera and be
+      -- tracked: nearer, its reflectors run together or leave the view;
+      -- farther, they are too small and dim
     , centroidNoise :: Pixels
-    -- ^ how far a clearly seen reflector's centre is from where the head's
-    -- pose puts it, at the most: a blob's centroid is good to a fraction of
-    -- a pixel, and the clip's shape and tabs to the rest
+      -- ^ how far a clearly seen reflector's centre is from where the head's
+      -- pose puts it, at the most: a blob's centroid is good to a fraction of
+      -- a pixel, and the clip's shape and tabs to the rest
     , headStepTurn :: Degrees
     , headStepMove :: Millimetres
-    -- ^ the most the pose games see turns, and moves, from one frame to
-    -- the next before it is taken for a jump: not how fast a head goes
-    -- (that is 'headTurnSpeed' and 'headMoveSpeed', and this is 1800
-    -- degrees and nearly 5 m a second at 'frameRate') but an allowance
-    -- well beyond it
+      -- ^ the most the pose games see turns, and moves, from one frame to
+      -- the next before it is taken for a jump: not how fast a head goes
+      -- (that is 'headTurnSpeed' and 'headMoveSpeed', and this is 1800
+      -- degrees and nearly 5 m a second at 'frameRate') but an allowance
+      -- well beyond it
     , headTurnSpeed :: DegreesPerSecond
     , headMoveSpeed :: MillimetresPerSecond
-    -- ^ the spreads of how fast a head turns, and its pivot moves: a quick
-    -- glance or lean is at about one, and the fastest a head goes, some 600
-    -- degrees and 1 m a second, at two
+      -- ^ the spreads of how fast a head turns, and its pivot moves: a quick
+      -- glance or lean is at about one, and the fastest a head goes, some 600
+      -- degrees and 1 m a second, at two
     , headTurnSpread :: Degrees
-    -- ^ the spread of how far a head is turned from where it was centred
+      -- ^ the spread of how far a head is turned from where it was centred
     , headReachAside :: Millimetres
-    -- ^ the farthest a seated head moves to the side, or up or down, of
-    -- where it was centred, as the camera sees it; toward or away from the
-    -- camera it goes anywhere in the camera's range
+      -- ^ the farthest a seated head moves to the side, or up or down, of
+      -- where it was centred, as the camera sees it; toward or away from the
+      -- camera it goes anywhere in the camera's range
     , bodySway :: Millimetres
-    -- ^ the spread of how far, over half a second, a turning head is from
-    -- turning about a point fixed in it, as the body sways
+      -- ^ the spread of how far, over half a second, a turning head is from
+      -- turning about a point fixed in it, as the body sways
     , neckWander :: Millimetres
-    -- ^ how far a neck is from having a single pivot over half a second,
-    -- at the least, the body quite still
+      -- ^ how far a neck is from having a single pivot over half a second,
+      -- at the least, the body quite still
     , pivotSpread :: Millimetres
-    -- ^ the spread, in each direction, of where the neck pivot is from the
-    -- clip, from head to head
+      -- ^ the spread, in each direction, of where the neck pivot is from the
+      -- clip, from head to head
     , neckBehindClip :: Millimetres
     , neckWithin :: Millimetres
-    -- ^ a neck pivot is at least so far behind the reflectors' plane, and
-    -- no further than so from the clip
+      -- ^ a neck pivot is at least so far behind the reflectors' plane, and
+      -- no further than so from the clip
     , headStillFor :: Seconds
-    -- ^ longer than a head is held still
+      -- ^ longer than a head is held still
     , sameSizeFactor :: Double
-    -- ^ blobs of one reflector differ in size by up to this factor, as the
-    -- head leans and turns over a few seconds: within it, two blobs may be
-    -- the same thing; and the spread, as a factor, of one of a clip's
-    -- reflectors' size beside another's
+      -- ^ blobs of one reflector differ in size by up to this factor, as the
+      -- head leans and turns over a few seconds: within it, two blobs may be
+      -- the same thing; and the spread, as a factor, of one of a clip's
+      -- reflectors' size beside another's
     , reflectorPixels :: Double
-    -- ^ the pixels a reflector lights at 1 m, about, before any has been
-    -- seen: on the user's camera the lower ones light some 245 and the top
-    -- one 180
+      -- ^ the pixels a reflector lights at 1 m, about, before any has been
+      -- seen: on the user's camera the lower ones light some 245 and the top
+      -- one 180
     , reflectorPixelsFactor :: Double
-    -- ^ the spread of that, as a factor, from clip to clip and from one
-    -- setting of the camera to another
+      -- ^ the spread of that, as a factor, from clip to clip and from one
+      -- setting of the camera to another
     , sizeNoise :: Double
-    -- ^ the spread of a blob's pixels from one frame to the next, as a
-    -- fraction of them, the reflector and its distance the same
+      -- ^ the spread of a blob's pixels from one frame to the next, as a
+      -- fraction of them, the reflector and its distance the same
     , sizeMemory :: Seconds
-    -- ^ the time over which what was learnt of a reflector's size fades,
-    -- the reflector unseen
+      -- ^ the time over which what was learnt of a reflector's size fades,
+      -- the reflector unseen
     , partShowing :: Double
-    -- ^ the chance that a reflector in sight shows only part of itself:
-    -- dimming at a slant, or half behind something
+      -- ^ the chance that a reflector in sight shows only part of itself:
+      -- dimming at a slant, or half behind something
     , inPieces :: Double
-    -- ^ the chance that a reflector in sight shows as two blobs
+      -- ^ the chance that a reflector in sight shows as two blobs
     , strayBlobs :: Double
-    -- ^ how many blobs that aren't the clip's reflectors a frame shows, on
-    -- average, anywhere in the picture, besides still lights masked
+      -- ^ how many blobs that aren't the clip's reflectors a frame shows, on
+      -- average, anywhere in the picture, besides still lights masked
     , reflectorShowsFor :: Seconds
     , reflectorHidesFor :: Seconds
-    -- ^ how long at a time, on average, one of the clip's reflectors shows,
-    -- the clip in view, and how long it then stays out of sight: fading at
-    -- a slant, or behind a hand or another reflector
+      -- ^ how long at a time, on average, one of the clip's reflectors shows,
+      -- the clip in view, and how long it then stays out of sight: fading at
+      -- a slant, or behind a hand or another reflector
     , clipInViewFor :: Seconds
     , clipAwayFor :: Seconds
-    -- ^ how long at a time, on average, the clip is in the camera's view,
-    -- and how long it then stays away
+      -- ^ how long at a time, on average, the clip is in the camera's view,
+      -- and how long it then stays away
     }
     deriving (Show)
 

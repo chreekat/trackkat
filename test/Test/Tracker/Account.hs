@@ -31,10 +31,20 @@ tests = group "Account" $ do
     -- and anywhere, with three reflectors seen a metre off; and what a
     -- blob just where a reflector should be says.
     let aMetreOff = Pose identity (V3 0 0 1000)
-        seen = poseInformation defaultIntrinsics headset pivot aMetreOff [Observation which 1 (0, 0) | which <- toList reflectors]
+        seen =
+            poseInformation
+                defaultIntrinsics
+                headset
+                pivot
+                aMetreOff
+                [Observation which 1 (0, 0) | which <- toList reflectors]
         rooms = map (\dt -> room (followingRoom (seconds dt)) seen) [1 / 120, 0.1, 0.5] ++ [room anywhereRoom seen]
     checkShowing "the room of a pose a frame, 0.1 s and 0.5 s after another, and anywhere; and a blob's gain" (show rooms) $
-        and (zipWith (>) rooms (drop 1 rooms)) && all (< 0) rooms && rooms !! 0 > -8 && rooms !! 3 < -20 && rooms !! 3 > -32
+        and (zipWith (>) rooms (drop 1 rooms))
+            && all (< 0) rooms
+            && rooms !! 0 > -8
+            && rooms !! 3 < -20
+            && rooms !! 3 > -32
     tree properties
 
 properties :: TestTree
@@ -157,10 +167,12 @@ properties =
                         ([continued, afresh], [continued', afresh']) -> close 1e-9 continued' continued .&&. close 1e-9 afresh' (afresh + doubt)
                         _ -> counterexample "not two ways" False
         ]
-  where
-    inRange pose = let d = norm (poseT pose) in d >= fst trackedRange && d <= snd trackedRange
-    -- A direction square to the line of sight to a pose's pivot.
-    sideways pose = let c = normalize (poseAt pose pivot) in normalize (cross c (if abs (dot c (V3 0 1 0)) < 0.9 then V3 0 1 0 else V3 1 0 0))
+    where
+        inRange pose = let d = norm (poseT pose) in d >= fst trackedRange && d <= snd trackedRange
+        -- A direction square to the line of sight to a pose's pivot.
+        sideways pose =
+            let c = normalize (poseAt pose pivot)
+             in normalize (cross c (if abs (dot c (V3 0 1 0)) < 0.9 then V3 0 1 0 else V3 1 0 0))
 
 -- | The clip made out as its three blobs at a pose where each reflector
 -- shows as a blob of its own, at that pose.
@@ -173,7 +185,8 @@ newtype CentredAt = CentredAt (Maybe Placing)
 
 instance Arbitrary CentredAt where
     arbitrary = CentredAt <$> oneof [pure Nothing, Just <$> genSeen 60 trackedRange headset]
-    shrink (CentredAt centre) = CentredAt <$> maybe [] (\placing -> Nothing : map Just (shrinkSeen trackedRange headset placing)) centre
+    shrink (CentredAt centre) =
+        CentredAt <$> maybe [] (\placing -> Nothing : map Just (shrinkSeen trackedRange headset placing)) centre
 
 -- | How far aside a head moved, up to a metre.
 newtype Aside = Aside Double
@@ -206,7 +219,11 @@ newtype Moved = Moved (V3, V3)
 
 instance Arbitrary Moved where
     arbitrary = Moved <$> ((,) <$> genTurn 25 <*> genV3 60)
-    shrink (Moved (turn, move)) = Moved <$> shrinkParts [\(a, b) -> [(a', b) | a' <- shrinkTurn a], \(a, b) -> [(a, b') | b' <- shrinkV3 b]] (turn, move)
+    shrink (Moved (turn, move)) =
+        Moved
+            <$> shrinkParts
+                [\(a, b) -> [(a', b) | a' <- shrinkTurn a], \(a, b) -> [(a, b') | b' <- shrinkV3 b]]
+                (turn, move)
 
 -- | How much each reflector's place counts, from a twentieth to all.
 newtype Weights = Weights [Double]

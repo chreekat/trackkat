@@ -8,7 +8,19 @@ module Main (main) where
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (ExceptionInLinkedThread (..), cancel, link, withAsync)
 import Control.Concurrent.MVar
-import Control.Exception (Handler (..), IOException, SomeAsyncException (..), SomeException, bracket_, catch, catches, displayException, fromException, throwIO, try)
+import Control.Exception
+    ( Handler (..)
+    , IOException
+    , SomeAsyncException (..)
+    , SomeException
+    , bracket_
+    , catch
+    , catches
+    , displayException
+    , fromException
+    , throwIO
+    , try
+    )
 import Control.Monad (foldM, forM_, forever, unless, void, (<=<))
 import Data.Functor (($>))
 import Data.IORef
@@ -84,7 +96,9 @@ installFromCommandLine = do
     running <- quitRunning
     launch (dir </> "trackkat.exe") (afterArgs running) >>= \case
         Right () -> putStrLn ("Installed trackkat in " ++ dir ++ ".")
-        Left e -> putStrLn ("Installed trackkat in " ++ dir ++ ", but can't start it (error " ++ show e ++ ").") >> exitFailure
+        Left e ->
+            putStrLn ("Installed trackkat in " ++ dir ++ ", but can't start it (error " ++ show e ++ ").")
+                >> exitFailure
 
 run :: Start -> WindowAtStart -> Recorded -> Maybe Int -> IO ()
 run start window recorded after = do
@@ -96,11 +110,14 @@ run start window recorded after = do
     forM_ (newerInstalled place installedNow) $ \v ->
         launch (versionExe paths v) (startArgs start window recorded ++ afterArgs after) >>= \case
             Right () -> exitSuccess
-            Left e -> consoleLine ("Can't start trackkat " ++ versionFolder v ++ " (error " ++ show e ++ "); carrying on.")
+            Left e ->
+                consoleLine ("Can't start trackkat " ++ versionFolder v ++ " (error " ++ show e ++ "); carrying on.")
     let takeOverFrom pid = do
             _ <- waitForExit pid 30
             -- Games' NPClients check for trackkat, holding its name briefly.
-            let claim n = singleInstance >>= \ok -> if ok || n <= (0 :: Int) then pure ok else threadDelay 200000 >> claim (n - 1)
+            let claim n =
+                    singleInstance >>= \ok ->
+                        if ok || n <= (0 :: Int) then pure ok else threadDelay 200000 >> claim (n - 1)
             claim 50
     alone <- maybe singleInstance takeOverFrom after
     -- Asked to record, trackkat takes over from one already running,
@@ -108,13 +125,15 @@ run start window recorded after = do
     first <- if alone || recorded == Unrecorded then pure alone else quitRunning >>= maybe (pure False) takeOverFrom
     unless first $ do
         shown <- showRunning
-        consoleLine (if shown then "trackkat is already running; showing its window." else "trackkat is already running.")
+        consoleLine
+            (if shown then "trackkat is already running; showing its window." else "trackkat is already running.")
         exitFailure
     showVersion (maybe "development build" describeVersion version)
     showUpdateButton (maybe UpdateButtonDisabled (const UpdateButtonEnabled) (selfUpdating place))
     -- The window shows what is said before it starts.
     say $ case (version, place) of
-        (Nothing, _) -> "trackkat, a development build, which can't be installed or updated, running from " ++ exeDir paths
+        (Nothing, _) ->
+            "trackkat, a development build, which can't be installed or updated, running from " ++ exeDir paths
         (Just v, Installed _) -> "trackkat " ++ describeVersion v ++ ", installed in " ++ exeDir paths
         (Just v, Portable) -> "trackkat " ++ describeVersion v ++ ", running from " ++ exeDir paths
     moveSettings say paths
@@ -127,13 +146,17 @@ run start window recorded after = do
             _ -> window
     withGui (chosenWindow config) window' $ \started -> do
         either (\e -> say ("Can't show a window or tray icon (error " ++ show e ++ ").")) pure started
-        openShared >>= either (\e -> say ("Can't create shared memory for games (error " ++ show e ++ ").") >> exitFailure) pure
+        openShared
+            >>= either
+                (\e -> say ("Can't create shared memory for games (error " ++ show e ++ ").") >> exitFailure)
+                pure
         let gameFile = settingsDir paths </> "trackkat.game"
         before <- servedBefore gameFile
         startTrackIRStandIn before >>= \case
             Right () -> mapM_ (say <=< servedAgain) before
             Left TrackIRSoftwareRunning ->
-                say "NaturalPoint's TrackIR software is running: quit it, or games loading its NPClient get their pose from it, not trackkat."
+                say
+                    "NaturalPoint's TrackIR software is running: quit it, or games loading its NPClient get their pose from it, not trackkat."
             Left (StandInFailed e) -> say ("Can't stand in for NaturalPoint's software (error " ++ show e ++ ").")
         publish still
         pointGames (exeDir paths) (npclient config)
@@ -153,7 +176,13 @@ run start window recorded after = do
         let calibrationFile = settingsDir paths </> "trackkat.calibration"
         (calibration, told, learnt) <- loadCalibration (clipModel (clip config)) calibrationFile
         withRecording recorded paths settings learnt $ \recording -> do
-            shell <- Shell paths <$> newIORef (newSession config calibration) <*> pure offered <*> newEmptyMVar <*> newEmptyMVar <*> pure recording
+            shell <-
+                Shell paths
+                    <$> newIORef (newSession config calibration)
+                    <*> pure offered
+                    <*> newEmptyMVar
+                    <*> newEmptyMVar
+                    <*> pure recording
             mapM_ (perform shell) told
             (naming, named) <- nameButtons <$> monotonicNow
             logLine named
@@ -192,12 +221,13 @@ withRecording recorded paths settings learnt act = do
     withRecorder path start (say . describeStopped) $ \case
         Left err -> say (describeUnrecorded err) >> act Nothing
         Right recorder -> say (describeRecording path) >> newSessionRecorder start recorder >>= act . Just . (path,)
-  where
-    named (LocalTime day (TimeOfDay hours minutes secs)) = recordingName (toGregorian day) (hours, minutes, floor secs)
-    notes =
-        [ "trackkat " ++ maybe "development build" describeVersion version
-        , "camera threshold " ++ show (threshold defaultSettings) ++ ", IR " ++ show (irBrightness defaultSettings)
-        ]
+    where
+        named (LocalTime day (TimeOfDay hours minutes secs)) =
+            recordingName (toGregorian day) (hours, minutes, floor secs)
+        notes =
+            [ "trackkat " ++ maybe "development build" describeVersion version
+            , "camera threshold " ++ show (threshold defaultSettings) ++ ", IR " ++ show (irBrightness defaultSettings)
+            ]
 
 -- | Write what is left of a recording and close it, saying where it is,
 -- but not waiting long for a disk that doesn't answer.
@@ -214,14 +244,14 @@ finishRecording (path, recorder) =
 -- exception stops says so in the log; the exception goes on.
 alongside :: [(String, IO ())] -> IO a -> IO a
 alongside threads work = foldr (\(what, thread) rest -> withAsync (noted what thread) (const rest)) work threads
-  where
-    noted what thread =
-        thread `catch` \e -> do
-            case fromException e of
-                -- Told to stop, as when the work ends.
-                Just (SomeAsyncException _) -> pure ()
-                Nothing -> say (what ++ " stopped: " ++ displayException e)
-            throwIO (e :: SomeException)
+    where
+        noted what thread =
+            thread `catch` \e -> do
+                case fromException e of
+                    -- Told to stop, as when the work ends.
+                    Just (SomeAsyncException _) -> pure ()
+                    Nothing -> say (what ++ " stopped: " ++ displayException e)
+                throwIO (e :: SomeException)
 
 -- | Tell games to load the NPClient chosen, trackkat's from its own folder,
 -- falling back to that if NaturalPoint's isn't installed.
@@ -233,12 +263,14 @@ pointGames dir choice = do
             findTrackIRFolder >>= \case
                 Just folder -> pure folder
                 Nothing -> do
-                    say "npclient = trackir, but NaturalPoint's TrackIR software isn't installed; games will load trackkat's NPClient."
+                    say
+                        "npclient = trackir, but NaturalPoint's TrackIR software isn't installed; games will load trackkat's NPClient."
                     pure dir
     setNPClientPath found >>= \case
         Right ()
             | found == dir -> say ("Games will load trackkat's NPClient from " ++ dir)
-            | otherwise -> say ("Games will load NaturalPoint's NPClient from " ++ found ++ "; start trackkat before the game.")
+            | otherwise ->
+                say ("Games will load NaturalPoint's NPClient from " ++ found ++ "; start trackkat before the game.")
         Left e -> say ("Can't point games at NPClient (registry error " ++ show e ++ ").")
 
 -- | What the window offers, as installed versions now stand.
@@ -265,12 +297,12 @@ takeOffer start recorded sh =
                 Right dir -> switchTo (dir </> "trackkat.exe")
         OfferInstalled v -> switchTo (versionExe paths v)
         OfferUpdate v -> switchTo (versionExe paths v)
-  where
-    paths = shPaths sh
-    switchTo exe =
-        handOver exe (startArgs start WindowShown (continued recorded)) >>= \case
-            Right () -> say ("Switching to " ++ exe ++ ".") $> HandedOver
-            Left e -> say ("Can't start " ++ exe ++ " (error " ++ show e ++ ").") $> Staying
+    where
+        paths = shPaths sh
+        switchTo exe =
+            handOver exe (startArgs start WindowShown (continued recorded)) >>= \case
+                Right () -> say ("Switching to " ++ exe ++ ".") $> HandedOver
+                Left e -> say ("Can't start " ++ exe ++ " (error " ++ show e ++ ").") $> Staying
 
 -- | The version of this copy, if it updates itself: an installed release.
 -- Portable copies and development builds don't.
@@ -286,46 +318,47 @@ selfUpdating place = case (place, version) of
 -- never run at once.
 maintain :: Placement -> Shell -> IO ()
 maintain place sh = forM_ (selfUpdating place) $ \self -> go self newUpdater
-  where
-    go self u = do
-        _ <- cleanUp say paths place
-        now <- monotonicNow
-        wanted <- updates . sSettings <$> readIORef (shSession sh)
-        u' <- maybe (pure u) (\why -> look self why now u) (dueLook wanted now u)
-        -- Read, not taken, so a click the timeout cuts off is still there
-        -- next time round; emptied once a look has answered it, along with
-        -- any clicks while it looked.
-        timeout (10 * 60 * 1000000) (readMVar (shCheckAsked sh)) >>= \case
-            Nothing -> go self u'
-            Just () -> do
-                u'' <- look self Asked now u'
-                _ <- tryTakeMVar (shCheckAsked sh)
-                go self u''
-    -- Look, at the round begun at the time given, and say what was found.
-    look self why began u = bracket_ (showUpdateCheck CheckRunning) (showUpdateCheck CheckIdle) $ do
-        mapM_ act (begun why)
-        found <- checkForUpdate paths self
-        refreshOffer paths place (shOffered sh)
-        waiting <- readIORef (shOffered sh)
-        -- The wait for the next look runs from when the round began, or,
-        -- for a look asked for, from its answer.
-        from <- case why of
-            Due -> pure began
-            Asked -> monotonicNow
-        let (u', effects) = answered self why from found waiting u
-        mapM_ act effects
-        pure u'
-    act (Updater.Log line) = logLine line
-    act (Updater.ShowStatus found) = showUpdateStatus found
-    paths = shPaths sh
+    where
+        go self u = do
+            _ <- cleanUp say paths place
+            now <- monotonicNow
+            wanted <- updates . sSettings <$> readIORef (shSession sh)
+            u' <- maybe (pure u) (\why -> look self why now u) (dueLook wanted now u)
+            -- Read, not taken, so a click the timeout cuts off is still there
+            -- next time round; emptied once a look has answered it, along with
+            -- any clicks while it looked.
+            timeout (10 * 60 * 1000000) (readMVar (shCheckAsked sh)) >>= \case
+                Nothing -> go self u'
+                Just () -> do
+                    u'' <- look self Asked now u'
+                    _ <- tryTakeMVar (shCheckAsked sh)
+                    go self u''
+        -- Look, at the round begun at the time given, and say what was found.
+        look self why began u = bracket_ (showUpdateCheck CheckRunning) (showUpdateCheck CheckIdle) $ do
+            mapM_ act (begun why)
+            found <- checkForUpdate paths self
+            refreshOffer paths place (shOffered sh)
+            waiting <- readIORef (shOffered sh)
+            -- The wait for the next look runs from when the round began, or,
+            -- for a look asked for, from its answer.
+            from <- case why of
+                Due -> pure began
+                Asked -> monotonicNow
+            let (u', effects) = answered self why from found waiting u
+            mapM_ act effects
+            pure u'
+        act (Updater.Log line) = logLine line
+        act (Updater.ShowStatus found) = showUpdateStatus found
+        paths = shPaths sh
 
 -- | Report the games that start head tracking through NaturalPoint's
 -- NPClient.
 reportTrackIRGames :: IO ()
 reportTrackIRGames = takeTrackIRGame >>= mapM_ (say . describe)
-  where
-    describe (game, Just name) = printf "Game %d (%s) is using NaturalPoint's NPClient; scrambling its data." game name
-    describe (game, Nothing) = printf "Game %d is using NaturalPoint's NPClient." game
+    where
+        describe (game, Just name) =
+            printf "Game %d (%s) is using NaturalPoint's NPClient; scrambling its data." game name
+        describe (game, Nothing) = printf "Game %d is using NaturalPoint's NPClient." game
 
 -- | The game a trackkat that ran before was serving through NaturalPoint's
 -- NPClient, as the file says, if it still runs; the file is deleted
@@ -339,8 +372,8 @@ servedBefore path = do
         Just (Right g) -> do
             running <- stillServed g <$> gameProcess (servedProcess g) <*> windowProcess (servedWindow g)
             maybe forget (pure . Just) running
-  where
-    forget = removePathForcibly path $> Nothing
+    where
+        forget = removePathForcibly path $> Nothing
 
 -- | The log's line for a game served again.
 servedAgain :: ServedGame -> IO String
@@ -351,16 +384,16 @@ servedAgain g = describeServedAgain g <$> maybe (pure Nothing) scrambledGameName
 -- replaced whole, so never read half written.
 rememberServedGame :: FilePath -> IO ()
 rememberServedGame path = go 0
-  where
-    go seen = do
-        threadDelay 50000
-        (changes, game) <- trackIRServed
-        forM_ (note seen changes game) $ \todo ->
-            keep todo `catch` \e -> say ("Can't note the game served: " ++ displayException (e :: IOException))
-        go changes
-    keep Delete = removePathForcibly path
-    keep (Write text) = writeText new text >> renameFile new path
-    new = path ++ ".new"
+    where
+        go seen = do
+            threadDelay 50000
+            (changes, game) <- trackIRServed
+            forM_ (note seen changes game) $ \todo ->
+                keep todo `catch` \e -> say ("Can't note the game served: " ++ displayException (e :: IOException))
+            go changes
+        keep Delete = removePathForcibly path
+        keep (Write text) = writeText new text >> renameFile new path
+        new = path ++ ".new"
 
 -- | Print a line, and add it to the log in trackkat's window.
 say :: String -> IO ()
@@ -397,44 +430,44 @@ cameraLoop sh = forever $ do
 -- 'idleSeconds'.
 controls :: Start -> Recorded -> FilePath -> Shell -> IO ()
 controls start recorded path sh = go 0 Busy
-  where
-    go checked unused = do
-        threadDelay 20000
-        actions <- takeActions
-        mapM_ act actions
-        switched <- if OfferAction `elem` actions then takeOffer start recorded sh else pure Staying
-        reportTrackIRGames
-        now <- getMonotonicTime
-        if
-            | QuitAction `elem` actions -> pure ()
-            | HandedOver <- switched -> pure ()
-            -- Checking game processes is a few system calls; twice a
-            -- second is plenty.
-            | now - checked < 0.5 -> go checked unused
-            | otherwise -> do
-                games <- gamesTracking
-                name <- if games > 0 then trackingGameName else pure Nothing
-                showGames games name
-                open <- windowOpen
-                let (unused', said) = idle start (clockAt now) (if games > 0 || open then Used else Unused) unused
-                mapM_ logLine said
-                case unused' of
-                    Quitting -> pure ()
-                    _ -> go now unused'
+    where
+        go checked unused = do
+            threadDelay 20000
+            actions <- takeActions
+            mapM_ act actions
+            switched <- if OfferAction `elem` actions then takeOffer start recorded sh else pure Staying
+            reportTrackIRGames
+            now <- getMonotonicTime
+            if
+                | QuitAction `elem` actions -> pure ()
+                | HandedOver <- switched -> pure ()
+                -- Checking game processes is a few system calls; twice a
+                -- second is plenty.
+                | now - checked < 0.5 -> go checked unused
+                | otherwise -> do
+                    games <- gamesTracking
+                    name <- if games > 0 then trackingGameName else pure Nothing
+                    showGames games name
+                    open <- windowOpen
+                    let (unused', said) = idle start (clockAt now) (if games > 0 || open then Used else Unused) unused
+                    mapM_ logLine said
+                    case unused' of
+                        Quitting -> pure ()
+                        _ -> go now unused'
 
-    act RecenterAction = advance sh RecenterAsked
-    act PauseAction = advance sh PauseAsked
-    act TrimAction = advance sh TrimAsked
-    act AimAction = advance sh AimAsked
-    act CalibrateAction = advance sh CalibrateAsked
-    act ClearCalibrationAction = advance sh ClearCalibrationAsked
-    act QuitAction = say "Quitting."
-    act OfferAction = pure ()
-    act CheckForUpdatesAction = void (tryPutMVar (shCheckAsked sh) ())
-    act SaveAction = saveSettings path
-    act OpenSettingsAction = openSettingsFile path
-    act (KeyChosen k (Just b)) = addBinding k b
-    act (KeyChosen _ Nothing) = showSettingsMessage "trackkat can't use that key; choose another."
+        act RecenterAction = advance sh RecenterAsked
+        act PauseAction = advance sh PauseAsked
+        act TrimAction = advance sh TrimAsked
+        act AimAction = advance sh AimAsked
+        act CalibrateAction = advance sh CalibrateAsked
+        act ClearCalibrationAction = advance sh ClearCalibrationAsked
+        act QuitAction = say "Quitting."
+        act OfferAction = pure ()
+        act CheckForUpdatesAction = void (tryPutMVar (shCheckAsked sh) ())
+        act SaveAction = saveSettings path
+        act OpenSettingsAction = openSettingsFile path
+        act (KeyChosen k (Just b)) = addBinding k b
+        act (KeyChosen _ Nothing) = showSettingsMessage "trackkat can't use that key; choose another."
 
 -- | Whether trackkat starts with the settings file's settings, or with
 -- the defaults, the file being one it can't read.
@@ -463,11 +496,16 @@ loadConfig path = do
                     showSettings text
                     pure (c, text, stamp, WithFileSettings)
                 Left err -> do
-                    say (path ++ ": " ++ err ++ "; trackkat uses the default settings until the file is put right and saved.")
+                    say
+                        ( path
+                            ++ ": "
+                            ++ err
+                            ++ "; trackkat uses the default settings until the file is put right and saved."
+                        )
                     showSettings defaults
                     pure (defaultConfig, defaults, stamp, WithDefaults)
-  where
-    defaults = renderConfig defaultConfig
+    where
+        defaults = renderConfig defaultConfig
 
 -- | Read what was learnt in earlier sessions about a head wearing the given
 -- clip, or start afresh: the calibration, what to say of it, and the text
@@ -481,8 +519,8 @@ loadCalibration m path = do
             else pure Nothing
     let (calibration, told) = startingCalibration path (fmap snd <$> found)
     pure (calibration, told, either (const Nothing) (Just . fst) =<< found)
-  where
-    read' text = (text,) <$> (screenCalibration m =<< parseCalibration (mMount m) text)
+    where
+        read' text = (text,) <$> (screenCalibration m =<< parseCalibration (mMount m) text)
 
 -- | Save each calibration handed over, only the latest when several wait,
 -- so that saving never holds up tracking. The file is replaced whole.
@@ -526,18 +564,18 @@ modificationTime path = (Just <$> getModificationTime path) `catch` \e -> const 
 -- writing it changes its time again when done, so it is read again then.
 watchSettings :: FilePath -> Shell -> Maybe UTCTime -> IO ()
 watchSettings path sh = go
-  where
-    go stamp = do
-        threadDelay 500000
-        stamp' <- modificationTime path
-        case stamp' of
-            Just _
-                | stamp' /= stamp -> do
-                    readSettings path >>= \case
-                        Left err -> say (path ++ ": " ++ err ++ "; keeping the previous settings.")
-                        Right (text, new) -> advance sh (SettingsSaved text new)
-                    go stamp'
-            _ -> go stamp
+    where
+        go stamp = do
+            threadDelay 500000
+            stamp' <- modificationTime path
+            case stamp' of
+                Just _
+                    | stamp' /= stamp -> do
+                        readSettings path >>= \case
+                            Left err -> say (path ++ ": " ++ err ++ "; keeping the previous settings.")
+                            Right (text, new) -> advance sh (SettingsSaved text new)
+                        go stamp'
+                _ -> go stamp
 
 explain :: OpenError -> String
 explain NoCamera = "No TrackIR 5 found. Is it plugged in?"
@@ -552,14 +590,14 @@ data Shell = Shell
     { shPaths :: Paths
     , shSession :: IORef Session
     , shOffered :: IORef Offer
-    -- ^ what the window was last told it offers
+      -- ^ what the window was last told it offers
     , shSaving :: MVar Calibration
-    -- ^ a calibration waiting to be saved
+      -- ^ a calibration waiting to be saved
     , shCheckAsked :: MVar ()
-    -- ^ full from when the user asks to look for a newer version until
-    -- 'maintain' has looked
+      -- ^ full from when the user asks to look for a newer version until
+      -- 'maintain' has looked
     , shRecording :: Maybe (FilePath, SessionRecorder)
-    -- ^ the file the session is recorded to, if it is, and its recorder
+      -- ^ the file the session is recorded to, if it is, and its recorder
     }
 
 -- Note [What stays mutable]
@@ -605,9 +643,10 @@ transition sh event = case shRecording sh of
 transitionAt :: Shell -> Word64 -> Word8 -> Event -> IO (Session, [Effect])
 transitionAt sh at n event = case shRecording sh of
     Nothing -> stepped
-    Just (_, recorder) -> recordStep recorder at n ((\result@(_, effects) -> (result, [did | Record did <- effects])) <$> stepped)
-  where
-    stepped = atomicModifyIORef' (shSession sh) $ \s -> let (s', effects) = step event s in (s', (s', effects))
+    Just (_, recorder) ->
+        recordStep recorder at n ((\result@(_, effects) -> (result, [did | Record did <- effects])) <$> stepped)
+    where
+        stepped = atomicModifyIORef' (shSession sh) $ \s -> let (s', effects) = step event s in (s', (s', effects))
 
 -- | Take the session through an event, and do what it asks.
 advance :: Shell -> Event -> IO ()
@@ -636,17 +675,17 @@ perform sh = \case
 -- | What the camera's thread keeps while the camera is connected.
 data Connection = Connection
     { cGamesChecked :: !Double
-    -- ^ when the games tracking were last counted, in monotonic seconds
+      -- ^ when the games tracking were last counted, in monotonic seconds
     , cGames :: !Int
-    -- ^ how many there were
+      -- ^ how many there were
     , cStatusShown :: !Double
-    -- ^ when the status was last shown
+      -- ^ when the status was last shown
     , cLastArrival :: !(Maybe Double)
-    -- ^ when the frame before arrived
+      -- ^ when the frame before arrived
     , cWindow :: !Window
-    -- ^ the figures since the status was last shown
+      -- ^ the figures since the status was last shown
     , cGCs :: !Int
-    -- ^ garbage collections when last looked at
+      -- ^ garbage collections when last looked at
     }
 
 -- | Report joysticks coming and going, and the buttons pressed, as
@@ -670,48 +709,64 @@ track sh cam = do
                 (arrived, packets) <- next
                 foldM (packet lights arrived) c packets >>= go
          in go (Connection 0 0 0 Nothing emptyWindow collections)
-  where
-    packet :: (Light -> Light -> IO ()) -> Double -> Connection -> Packet -> IO Connection
-    packet lights arrived c = \case
-        Frame n stripes -> do
-            ns <- getMonotonicTimeNSec
-            let now = clockSeconds ns
-                seen = trackerTime ns
-            edges <- takeKeyEdges seen
-            mapM_ (perform sh) . snd =<< transitionAt sh ns n . ControlsPolled seen edges =<< recenterCount
-            (s, effects) <- transitionAt sh ns n (FrameArrived seen stripes)
-            -- When games were sent the frame's pose.
-            published <- foldM (\at e -> perform sh e >> case e of Publish _ -> Just <$> getMonotonicTime; _ -> pure at) Nothing effects
-            let timed = maybe id (\at -> sawFrame (at - arrived) (maybe 0 (arrived -) (cLastArrival c)) (length stripes)) published (cWindow c)
-            (collections, window) <- noteGCs (cGCs c) timed
+    where
+        packet :: (Light -> Light -> IO ()) -> Double -> Connection -> Packet -> IO Connection
+        packet lights arrived c = \case
+            Frame n stripes -> do
+                ns <- getMonotonicTimeNSec
+                let now = clockSeconds ns
+                    seen = trackerTime ns
+                edges <- takeKeyEdges seen
+                mapM_ (perform sh) . snd =<< transitionAt sh ns n . ControlsPolled seen edges =<< recenterCount
+                (s, effects) <- transitionAt sh ns n (FrameArrived seen stripes)
+                -- When games were sent the frame's pose.
+                published <-
+                    foldM
+                        (\at e -> perform sh e >> case e of Publish _ -> Just <$> getMonotonicTime; _ -> pure at)
+                        Nothing
+                        effects
+                let timed =
+                        maybe
+                            id
+                            (\at -> sawFrame (at - arrived) (maybe 0 (arrived -) (cLastArrival c)) (length stripes))
+                            published
+                            (cWindow c)
+                (collections, window) <- noteGCs (cGCs c) timed
 
-            -- Checking game processes is a few system calls; twice a
-            -- second is plenty.
-            (checked, games) <-
-                if now - cGamesChecked c >= 0.5
-                    then (now,) <$> gamesTracking
-                    else pure (cGamesChecked c, cGames c)
-            lights (case sOutcome s of Just Tracked{} -> On; _ -> Off) (if games > 0 then On else Off)
+                -- Checking game processes is a few system calls; twice a
+                -- second is plenty.
+                (checked, games) <-
+                    if now - cGamesChecked c >= 0.5
+                        then (now,) <$> gamesTracking
+                        else pure (cGamesChecked c, cGames c)
+                lights (case sOutcome s of Just Tracked{} -> On; _ -> Off) (if games > 0 then On else Off)
 
-            let c' = c{cGamesChecked = checked, cGames = games, cLastArrival = Just arrived, cWindow = window, cGCs = collections}
-            if now - cStatusShown c >= 1
-                then do
-                    -- The window shows the pose and figures live, so its
-                    -- log is left to events, as is a terminal's, which
-                    -- has its prompt back; only output captured or piped
-                    -- gets them.
-                    consoleOutput >>= \case
-                        OutputRedirected -> forM_ (sOutcome s) $ \outcome ->
-                            consoleLine (status outcome (sSending s) games ++ "   " ++ summary window)
-                        ParentConsole -> pure ()
-                        NoConsole -> pure ()
-                    showStats (summary window)
-                    pure c'{cStatusShown = now, cWindow = emptyWindow}
-                else pure c'
-        Corrupt why _ -> do
-            advance sh (PacketCorrupt why)
-            pure c{cWindow = sawCorrupt (cWindow c)}
-        _ -> pure c
+                let c' =
+                        c
+                            { cGamesChecked = checked
+                            , cGames = games
+                            , cLastArrival = Just arrived
+                            , cWindow = window
+                            , cGCs = collections
+                            }
+                if now - cStatusShown c >= 1
+                    then do
+                        -- The window shows the pose and figures live, so its
+                        -- log is left to events, as is a terminal's, which
+                        -- has its prompt back; only output captured or piped
+                        -- gets them.
+                        consoleOutput >>= \case
+                            OutputRedirected -> forM_ (sOutcome s) $ \outcome ->
+                                consoleLine (status outcome (sSending s) games ++ "   " ++ summary window)
+                            ParentConsole -> pure ()
+                            NoConsole -> pure ()
+                        showStats (summary window)
+                        pure c'{cStatusShown = now, cWindow = emptyWindow}
+                    else pure c'
+            Corrupt why _ -> do
+                advance sh (PacketCorrupt why)
+                pure c{cWindow = sawCorrupt (cWindow c)}
+            _ -> pure c
 
 -- | Garbage collections so far, if the runtime is counting (+RTS -T).
 gcCount :: IO Int
@@ -730,5 +785,10 @@ noteGCs before window = do
         then do
             stats <- getRTSStats
             let n = fromIntegral (gcs stats)
-            pure (n, if n /= before then sawGCs (n - before) (fromIntegral (gcdetails_elapsed_ns (gc stats)) / 1e9) window else window)
+            pure
+                ( n
+                , if n /= before
+                    then sawGCs (n - before) (fromIntegral (gcdetails_elapsed_ns (gc stats)) / 1e9) window
+                    else window
+                )
         else pure (before, window)

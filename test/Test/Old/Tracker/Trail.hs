@@ -55,13 +55,13 @@ tests =
                 let carried = carryOn way now belief (stillPredicting now (trail spec))
                  in property (carriedSince carried <= now) .&&. property (leftTime carried `elem` [Nothing, leftAt spec, lastAt spec])
         ]
-  where
-    belief = newBranch headset
-    keep ok at = if maybe False ok at then at else Nothing
+    where
+        belief = newBranch headset
+        keep ok at = if maybe False ok at then at else Nothing
 
 -- | A trail as what to make it from: when the last pose was tracked, and
 -- when one left behind was, if there are such; none after time 2.
-data TrailSpec = TrailSpec {lastAt :: Maybe Instant, leftAt :: Maybe Instant}
+data TrailSpec = TrailSpec{lastAt :: Maybe Instant, leftAt :: Maybe Instant}
     deriving (Show)
 
 -- | When a trail's poses were tracked.
@@ -75,8 +75,8 @@ trackedSince at = at .+^ seconds (-3)
 
 trail :: TrailSpec -> Trail
 trail (TrailSpec recent left) = Trail (at <$> recent) ((\time -> LeftBehind (at time) (newBranch headset)) <$> left)
-  where
-    at time = Recent (Pose identity (V3 0 0 700)) time time (trackedSince time)
+    where
+        at time = Recent (Pose identity (V3 0 0 700)) time time (trackedSince time)
 
 times :: Trail -> Marks
 times (Trail recent left) = Marks (recentTime <$> recent) ((\(LeftBehind r _) -> recentTime r) <$> left)
@@ -88,15 +88,15 @@ leftTime carried = (\(LeftBehind r _) -> recentTime r) <$> carriedLeft carried
 -- start.
 instance Arbitrary TrailSpec where
     arbitrary = TrailSpec <$> time <*> time
-      where
-        time = oneof [pure Nothing, Just . clockAt <$> choose (0, 2)]
+        where
+            time = oneof [pure Nothing, Just . clockAt <$> choose (0, 2)]
     shrink =
         shrinkParts
             [ \spec -> [spec{lastAt = at} | at <- sooner (lastAt spec)]
             , \spec -> [spec{leftAt = at} | at <- sooner (leftAt spec)]
             ]
-      where
-        sooner = maybe [] (\at -> Nothing : map (Just . clockAt) (shrinkWithin (0, 2) 0 (inClockSeconds at)))
+        where
+            sooner = maybe [] (\at -> Nothing : map (Just . clockAt) (shrinkWithin (0, 2) 0 (inClockSeconds at)))
 
 -- | A time no sooner than any pose of a trail, up to a second after.
 newtype Now = Now Instant

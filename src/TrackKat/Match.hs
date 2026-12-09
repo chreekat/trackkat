@@ -5,15 +5,16 @@
 -- (they are tape, dim when seen at a slant), two can run together
 -- into one blob, one can break into two pieces, and other bright things
 -- can show up as extra blobs. See Note [Matching blobs].
-module TrackKat.Match (
-    Three (..),
-    reflectors,
-    Kind (..),
-    Sight (..),
-    Match (..),
-    matches,
-    bigEnoughForTwo,
-) where
+module TrackKat.Match
+    ( Three (..)
+    , reflectors
+    , Kind (..)
+    , Sight (..)
+    , Match (..)
+    , matches
+    , bigEnoughForTwo
+    )
+where
 
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -71,60 +72,77 @@ data Match = Match
 -- least two reflectors are seen in each.
 matches :: Expect -> Double -> [Blob] -> [Match]
 matches expect shiftSpread blobs = sortOn (negate . nats . matchRank) (separate ++ merged)
-  where
-    indexed = zip [0 :: Int ..] (take maxBlobs blobs)
-    z = expectMetres expect
-    expected = fmap (sizeAt z) (expectSizes expect)
-    predicted = expectAt expect
-    noise = inPixels (centroidNoise world)
-    singles = [([i], Sight (blobX b, blobY b) (pixels b) Whole) | (i, b) <- indexed]
-    pieces = [([i, j], rejoin a b) | (i, a) <- indexed, (j, b) <- indexed, i < j, together a b]
-    units = singles ++ pieces
-    -- Each reflector's few best candidates, by distance and size.
-    options = (\size q -> take 4 (sortOn (\(_, s) -> distance2 q (sightAt s) / (2 * noise * noise) - readSays (reading z size (sightPixels s))) units)) <$> expectSizes expect <*> predicted
-    unused used = length blobs - length used
-    separate =
-        [ ranked (fmap (fmap snd) chosen) (unused used)
-        | chosen <- traverse (Nothing :) (fmap (map Just) options)
-        , let seen = catMaybes (toList chosen)
-        , length seen >= 2
-        , let used = concatMap fst seen
-        , distinct used
-        ]
-    merged =
-        [ ranked (place (Just si) (Just sj) (Just third)) (unused (i : thirdUsed))
-        | (qi, qj, ei, ej, otherOptions, place) <- pairs
-        , distance2 qi qj <= reach ei ej ^ (2 :: Int)
-        , (i, b) <- take 2 (sortOn (\(_, b) -> distance2 (between qi qj ei ej) (blobX b, blobY b)) indexed)
-        , let (si, sj) = splitMerged b qi qj ei ej
-        , (thirdUsed, third) <- take 1 [o | o@(us, _) <- otherOptions, i `notElem` us]
-        ]
-    Three qL qR qT = predicted
-    Three eL eR eT = expected
-    Three oL oR oT = options
-    pairs =
-        [ (qL, qR, eL, eR, oT, \a b c -> Three a b c)
-        , (qL, qT, eL, eT, oR, \a b c -> Three a c b)
-        , (qR, qT, eR, eT, oL, \a b c -> Three c a b)
-        ]
-    between (ui, vi) (uj, vj) ei ej =
-        let f = share ei ej in (f * ui + (1 - f) * uj, f * vi + (1 - f) * vj)
-    -- A way of seeing the reflectors as it ranks: what the frame says of
-    -- it with the places expected all shifted as far as, on average,
-    -- the reflectors seen are from them, and what the shift costs.
-    ranked sights left =
-        let offsets = [(u - pu, v - pv) | ((pu, pv), Just s) <- toList ((,) <$> predicted <*> sights), let (u, v) = sightAt s]
-            n = fromIntegral (max 1 (length offsets))
-            shift@(du, dv) = (sum (map fst offsets) / n, sum (map snd offsets) / n)
-            back = fmap (fmap (\s -> let (u, v) = sightAt s in s{sightAt = (u - du, v - dv)})) sights
-         in Match sights left (score term (back, shift)) (findings term (back, shift))
-    term = about fst (whatShows expect) <> about snd (shifting shiftSpread)
+    where
+        indexed = zip [0 :: Int ..] (take maxBlobs blobs)
+        z = expectMetres expect
+        expected = fmap (sizeAt z) (expectSizes expect)
+        predicted = expectAt expect
+        noise = inPixels (centroidNoise world)
+        singles = [([i], Sight (blobX b, blobY b) (pixels b) Whole) | (i, b) <- indexed]
+        pieces = [([i, j], rejoin a b) | (i, a) <- indexed, (j, b) <- indexed, i < j, together a b]
+        units = singles ++ pieces
+        -- Each reflector's few best candidates, by distance and size.
+        options =
+            ( \size q ->
+                take
+                    4
+                    ( sortOn
+                        ( \(_, s) ->
+                            distance2 q (sightAt s) / (2 * noise * noise) - readSays (reading z size (sightPixels s))
+                        )
+                        units
+                    )
+            )
+                <$> expectSizes expect
+                <*> predicted
+        unused used = length blobs - length used
+        separate =
+            [ ranked (fmap (fmap snd) chosen) (unused used)
+            | chosen <- traverse (Nothing :) (fmap (map Just) options)
+            , let seen = catMaybes (toList chosen)
+            , length seen >= 2
+            , let used = concatMap fst seen
+            , distinct used
+            ]
+        merged =
+            [ ranked (place (Just si) (Just sj) (Just third)) (unused (i : thirdUsed))
+            | (qi, qj, ei, ej, otherOptions, place) <- pairs
+            , distance2 qi qj <= reach ei ej ^ (2 :: Int)
+            , (i, b) <- take 2 (sortOn (\(_, b) -> distance2 (between qi qj ei ej) (blobX b, blobY b)) indexed)
+            , let (si, sj) = splitMerged b qi qj ei ej
+            , (thirdUsed, third) <- take 1 [o | o@(us, _) <- otherOptions, i `notElem` us]
+            ]
+        Three qL qR qT = predicted
+        Three eL eR eT = expected
+        Three oL oR oT = options
+        pairs =
+            [ (qL, qR, eL, eR, oT, \a b c -> Three a b c)
+            , (qL, qT, eL, eT, oR, \a b c -> Three a c b)
+            , (qR, qT, eR, eT, oL, \a b c -> Three c a b)
+            ]
+        between (ui, vi) (uj, vj) ei ej =
+            let f = share ei ej in (f * ui + (1 - f) * uj, f * vi + (1 - f) * vj)
+        -- A way of seeing the reflectors as it ranks: what the frame says of
+        -- it with the places expected all shifted as far as, on average,
+        -- the reflectors seen are from them, and what the shift costs.
+        ranked sights left =
+            let offsets =
+                    [ (u - pu, v - pv)
+                    | ((pu, pv), Just s) <- toList ((,) <$> predicted <*> sights)
+                    , let (u, v) = sightAt s
+                    ]
+                n = fromIntegral (max 1 (length offsets))
+                shift@(du, dv) = (sum (map fst offsets) / n, sum (map snd offsets) / n)
+                back = fmap (fmap (\s -> let (u, v) = sightAt s in s{sightAt = (u - du, v - dv)})) sights
+             in Match sights left (score term (back, shift)) (findings term (back, shift))
+        term = about fst (whatShows expect) <> about snd (shifting shiftSpread)
 
 -- | How likely the clip's whole picture is shifted so far, across and
 -- down, from where it was expected, of the given spread: matching's own
 -- term (see Note [Matching blobs]).
 shifting :: Double -> Term (Double, Double)
-shifting spread = gaussian (Name "shift" "the clip isn't where it was expected") "px" spread (\(du, dv) -> sqrt (du * du + dv * dv))
+shifting spread =
+    gaussian (Name "shift" "the clip isn't where it was expected") "px" spread (\(du, dv) -> sqrt (du * du + dv * dv))
 
 -- | Up to how many blobs, heaviest first, are considered.
 maxBlobs :: Int
@@ -145,17 +163,17 @@ pixels = fromIntegral . blobPoints
 -- about the centre of both.
 together :: Blob -> Blob -> Bool
 together a b = all inside [a, b]
-  where
-    inside piece = distance2 (blobX piece, blobY piece) (sightAt (rejoin a b)) <= (pixels a + pixels b) / pi
+    where
+        inside piece = distance2 (blobX piece, blobY piece) (sightAt (rejoin a b)) <= (pixels a + pixels b) / pi
 
 -- | Two blobs taken as one: their brightness-weighted centroid.
 rejoin :: Blob -> Blob -> Sight
 rejoin a b = Sight ((wa * blobX a + wb * blobX b) / w, (wa * blobY a + wb * blobY b) / w) (pixels a + pixels b) Rejoined
-  where
-    weightOf x = if blobWeight x > 0 then fromIntegral (blobWeight x) else pixels x
-    wa = weightOf a
-    wb = weightOf b
-    w = wa + wb
+    where
+        weightOf x = if blobWeight x > 0 then fromIntegral (blobWeight x) else pixels x
+        wa = weightOf a
+        wb = weightOf b
+        w = wa + wb
 
 -- | How close together two reflectors must be predicted, in pixels, to be
 -- seen as one blob: they touch when as close as the sum of their radii
@@ -163,8 +181,8 @@ rejoin a b = Sight ((wa * blobX a + wb * blobX b) / w, (wa * blobY a + wb * blob
 -- much again allows for movement.
 reach :: Double -> Double -> Double
 reach ei ej = 1.5 * (radius ei + radius ej)
-  where
-    radius e = if e > 0 then sqrt (e / pi) else 10
+    where
+        radius e = if e > 0 then sqrt (e / pi) else 10
 
 -- | Whether a blob is big enough to be two reflectors of the given expected
 -- sizes (0 for unknown) together: nearer, on the log scale that sizes are
@@ -202,15 +220,15 @@ share ei ej
 -- along the axis follows the prediction.
 splitMerged :: Blob -> (Double, Double) -> (Double, Double) -> Double -> Double -> (Sight, Sight)
 splitMerged b (ui, vi) (uj, vj) ei ej = (Sight (at (1 - f)) (f * area) Merged, Sight (at (-f)) ((1 - f) * area) Merged)
-  where
-    area = pixels b
-    known = ei > 0 && ej > 0
-    f = share ei ej
-    (ai, aj) = if known then (ei, ej) else (area / 2, area / 2)
-    disc a = a / (4 * pi) + 1 / 12
-    (major, _, angle) = blobAxes b
-    own = f * disc ai + (1 - f) * disc aj
-    apart = sqrt (max 0 (major - own) / (f * (1 - f)))
-    (ax, ay) = (cos angle, sin angle)
-    direction = if (ui - uj) * ax + (vi - vj) * ay < 0 then -1 else 1
-    at t = (blobX b + direction * t * apart * ax, blobY b + direction * t * apart * ay)
+    where
+        area = pixels b
+        known = ei > 0 && ej > 0
+        f = share ei ej
+        (ai, aj) = if known then (ei, ej) else (area / 2, area / 2)
+        disc a = a / (4 * pi) + 1 / 12
+        (major, _, angle) = blobAxes b
+        own = f * disc ai + (1 - f) * disc aj
+        apart = sqrt (max 0 (major - own) / (f * (1 - f)))
+        (ax, ay) = (cos angle, sin angle)
+        direction = if (ui - uj) * ax + (vi - vj) * ay < 0 then -1 else 1
+        at t = (blobX b + direction * t * apart * ax, blobY b + direction * t * apart * ay)

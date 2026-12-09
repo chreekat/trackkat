@@ -2,18 +2,19 @@
 -- several things: pressed and let go, held down, or pressed twice.
 --
 -- See Note [What a press comes to].
-module TrackKat.Gesture (
-    Gesture (..),
-    Edge (..),
-    Signal (..),
-    holdAfter,
-    doubleWithin,
-    Recognizer,
-    newRecognizer,
-    edge,
-    tick,
-    forget,
-) where
+module TrackKat.Gesture
+    ( Gesture (..)
+    , Edge (..)
+    , Signal (..)
+    , holdAfter
+    , doubleWithin
+    , Recognizer
+    , newRecognizer
+    , edge
+    , tick
+    , forget
+    )
+where
 
 import Data.List (partition)
 
@@ -113,18 +114,18 @@ has gesture = any ((== gesture) . fst)
 -- | Take a key going down or coming up at a moment, given what each key's
 -- gestures are bound to: what it makes. See Note [What a press comes to].
 -- A key that goes down while down is taken to have come up unseen.
-edge :: (Eq k) => (k -> Bound a) -> Instant -> Edge -> k -> Recognizer k a -> (Recognizer k a, [Signal a])
+edge :: Eq k => (k -> Bound a) -> Instant -> Edge -> k -> Recognizer k a -> (Recognizer k a, [Signal a])
 edge bindings now e key (Recognizer pressings) =
     (Recognizer (strictly (others ++ [Pressing key stage | Just stage <- [after]])), settled ++ made)
-  where
-    (own, others) = partition (\(Pressing k _) -> k == key) pressings
-    bound = bindings key
-    (before, settled) = case own of
-        Pressing _ stage : _ -> settle bound now stage
-        [] -> (Nothing, [])
-    (after, made) = case e of
-        WentDown -> press bound now before
-        CameUp -> release bound now before
+    where
+        (own, others) = partition (\(Pressing k _) -> k == key) pressings
+        bound = bindings key
+        (before, settled) = case own of
+            Pressing _ stage : _ -> settle bound now stage
+            [] -> (Nothing, [])
+        (after, made) = case e of
+            WentDown -> press bound now before
+            CameUp -> release bound now before
 
 -- | Take the clock to a moment, given what each key's gestures are bound
 -- to: the holds that begin and the taps that waited, of the presses whose
@@ -132,8 +133,8 @@ edge bindings now e key (Recognizer pressings) =
 tick :: (k -> Bound a) -> Instant -> Recognizer k a -> (Recognizer k a, [Signal a])
 tick bindings now (Recognizer pressings) =
     (Recognizer (strictly [Pressing key stage | (key, (Just stage, _)) <- settled]), concatMap (snd . snd) settled)
-  where
-    settled = [(key, settle (bindings key) now stage) | Pressing key stage <- pressings]
+    where
+        settled = [(key, settle (bindings key) now stage) | Pressing key stage <- pressings]
 
 -- | Start afresh with the keys chosen, as when what is bound to them
 -- changes, or their edges are no longer told: their holds end, and
@@ -141,8 +142,8 @@ tick bindings now (Recognizer pressings) =
 forget :: (k -> Bool) -> Recognizer k a -> (Recognizer k a, [Signal a])
 forget chosen (Recognizer pressings) =
     (Recognizer (strictly kept), concat [map HoldEnded begun | Pressing _ (Held begun) <- forgotten])
-  where
-    (forgotten, kept) = partition (\(Pressing k _) -> chosen k) pressings
+    where
+        (forgotten, kept) = partition (\(Pressing k _) -> chosen k) pressings
 
 -- | A list evaluated to its end, so that a recognizer kept holds on to no
 -- more than its presses.
@@ -153,7 +154,8 @@ strictly xs = foldr seq xs xs
 settle :: Bound a -> Instant -> Stage a -> (Maybe (Stage a), [Signal a])
 settle bound now stage = case stage of
     Down since
-        | has Hold bound -> if now .-. since >= holdAfter then (Just (Held (to Hold bound)), map HoldBegan (to Hold bound)) else waiting
+        | has Hold bound ->
+            if now .-. since >= holdAfter then (Just (Held (to Hold bound)), map HoldBegan (to Hold bound)) else waiting
         | has Double bound && now .-. since < doubleWithin -> waiting
         | otherwise -> (Just Spent, map Made (to Tap bound))
     Lifted since
@@ -161,8 +163,8 @@ settle bound now stage = case stage of
         | otherwise -> (Nothing, map Made (to Tap bound))
     Held _ -> waiting
     Spent -> waiting
-  where
-    waiting = (Just stage, [])
+    where
+        waiting = (Just stage, [])
 
 -- | A key going down, its press before settled to that moment.
 press :: Bound a -> Instant -> Maybe (Stage a) -> (Maybe (Stage a), [Signal a])

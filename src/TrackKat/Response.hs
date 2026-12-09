@@ -1,30 +1,31 @@
 -- | Shaping the head pose for games: rejecting impossible jumps, smoothing,
 -- per-axis response curves, aiming, trimming where forward is, and turning
 -- leans to follow the view.
-module TrackKat.Response (
-    Curve (..),
-    Multiplier (..),
-    applyCurve,
-    reach,
-    yawRange,
-    pitchRange,
-    rollRange,
-    leanRange,
-    Smoothing (..),
-    tuned,
-    tuning,
-    Lean (..),
-    leanWithView,
-    Trim (..),
-    trimTo,
-    Aim (..),
-    Aiming (..),
-    aimGlide,
-    Response (..),
-    Shaper,
-    newShaper,
-    shape,
-) where
+module TrackKat.Response
+    ( Curve (..)
+    , Multiplier (..)
+    , applyCurve
+    , reach
+    , yawRange
+    , pitchRange
+    , rollRange
+    , leanRange
+    , Smoothing (..)
+    , tuned
+    , tuning
+    , Lean (..)
+    , leanWithView
+    , Trim (..)
+    , trimTo
+    , Aim (..)
+    , Aiming (..)
+    , aimGlide
+    , Response (..)
+    , Shaper
+    , newShaper
+    , shape
+    )
+where
 
 import TrackKat.Pose (HeadPose (..))
 import TrackKat.World (Instant, Seconds, World (..), inDegrees, inMillimetres, inSeconds, seconds, world, (.-.))
@@ -47,11 +48,11 @@ data Curve
 -- | A multiplier with a centre precision.
 data Multiplier = Multiplier
     { factor :: Double
-    -- ^ above 0
+      -- ^ above 0
     , precision :: Double
-    -- ^ 0 to 100: 0 is the multiplier alone, 100 is flat at centre
+      -- ^ 0 to 100: 0 is the multiplier alone, 100 is flat at centre
     , viewRange :: Double
-    -- ^ the end of the view's range, as one of the ranges below
+      -- ^ the end of the view's range, as one of the ranges below
     }
     deriving (Eq, Show)
 
@@ -78,21 +79,21 @@ reach m = viewRange m / factor m
 -- continues along its slope there.
 applyCurve :: Curve -> Double -> Double
 applyCurve (Points points) x = signum x * go (0, 0) points
-  where
-    a = abs x
-    go (x0, y0) ((x1, y1) : rest)
-        | a <= x1 || null rest = y0 + (a - x0) * slope x0 y0 x1 y1
-        | otherwise = go (x1, y1) rest
-    go _ [] = a
-    slope x0 y0 x1 y1 = if x1 == x0 then 0 else (y1 - y0) / (x1 - x0)
+    where
+        a = abs x
+        go (x0, y0) ((x1, y1) : rest)
+            | a <= x1 || null rest = y0 + (a - x0) * slope x0 y0 x1 y1
+            | otherwise = go (x1, y1) rest
+        go _ [] = a
+        slope x0 y0 x1 y1 = if x1 == x0 then 0 else (y1 - y0) / (x1 - x0)
 applyCurve (Expo e) x
     | a <= r = signum x * viewRange e * ((1 - k) * u + k * u ^ (3 :: Int))
     | otherwise = signum x * (viewRange e + (a - r) * factor e * (1 + 2 * k))
-  where
-    a = abs x
-    r = reach e
-    u = a / r
-    k = precision e / 100
+    where
+        a = abs x
+        r = reach e
+        u = a / r
+        k = precision e / 100
 
 -- | The 1€ filter's settings (Casiez, Roussel and Vogel, CHI 2012): how
 -- strongly to smooth a still head, and how quickly smoothing gives way as it
@@ -100,9 +101,9 @@ applyCurve (Expo e) x
 data Smoothing
     = Smoothing
         { minCutoff :: Double
-        -- ^ Hz; lower is smoother at rest
+          -- ^ Hz; lower is smoother at rest
         , beta :: Double
-        -- ^ added cutoff per unit/s of speed; higher lags less when moving
+          -- ^ added cutoff per unit/s of speed; higher lags less when moving
         }
     | NoSmoothing
     deriving (Eq, Show)
@@ -143,10 +144,10 @@ data Lean
 -- gain, into the movement.
 leanWithView :: HeadPose -> HeadPose
 leanWithView p = p{tx = tx p * c + tz p * s, tz = tz p * c - tx p * s}
-  where
-    -- Yaw is positive to the user's right, x to their left, z behind them.
-    c = cos (yaw p * pi / 180)
-    s = sin (yaw p * pi / 180)
+    where
+        -- Yaw is positive to the user's right, x to their left, z behind them.
+        c = cos (yaw p * pi / 180)
+        s = sin (yaw p * pi / 180)
 
 -- | Where forward is for the view: the view taken as forward, added to the
 -- view after the curves. Its turning is added before leaning follows the
@@ -261,12 +262,12 @@ data Axis = Axis !Double !Double
 -- | What shaping keeps from one frame to the next.
 data Shaper = Shaper
     { shLast :: !(Maybe (Instant, HeadPose))
-    -- ^ time and pose last accepted, before smoothing
+      -- ^ time and pose last accepted, before smoothing
     , shRejected :: !Int
-    -- ^ frames in a row rejected as impossible jumps
+      -- ^ frames in a row rejected as impossible jumps
     , shAxes :: !(Maybe [Axis])
-    -- ^ all evaluated, so that shaping whose output isn't used, as while
-    -- paused, doesn't hold on to every frame before
+      -- ^ all evaluated, so that shaping whose output isn't used, as while
+      -- paused, doesn't hold on to every frame before
     , shAim :: !Anchorage
     }
 
@@ -297,60 +298,71 @@ shape :: Response -> Trim -> Aiming -> Instant -> HeadPose -> Shaper -> (HeadPos
 shape r forward wanted seen pose s = case shLast s of
     Just (_, previous)
         | jump previous pose && shRejected s + 1 < jumpPersistence ->
-            (output (maybe (values previous) (map (\(Axis v _) -> v)) (shAxes s)) previous, s{shRejected = shRejected s + 1})
+            ( output (maybe (values previous) (map (\(Axis v _) -> v)) (shAxes s)) previous
+            , s{shRejected = shRejected s + 1}
+            )
     _ ->
         let axes = smoothAll (fst <$> shLast s) (shAxes s)
             smoothed = map (\(Axis v _) -> v) axes
          in (output smoothed pose, foldr seq (Shaper (Just (now, pose)) 0 (Just axes) (anchorage smoothed)) axes)
-  where
-    values p = [yaw p, pitch p, roll p, tx p, ty p, tz p]
-    jump a b =
-        or (zipWith3 (\limit u v -> abs (u - v) > limit) (replicate 3 maxStepDegrees ++ replicate 3 maxStepMm) (values a) (values b))
-    -- A frame no later than the last is taken as no time passing.
-    now = maybe seen (max seen . fst) (shLast s)
-    smoothAll lastTime axes = case (lastTime, axes) of
-        (Just t, Just old) -> zipWith3 (smooth (inSeconds (now .-. t))) smoothings old (values pose)
-        _ -> [Axis v 0 | v <- values pose]
-    smooth dt (Smoothing mc b) old v
-        | dt > 0 = oneEuro mc b dt old v
-        | otherwise = old
-    smooth _ NoSmoothing _ v = Axis v 0
-    smoothings = replicate 3 turningSmoothing ++ replicate 3 (smoothing r)
-    turningSmoothing = case shAim s of
-        Anchored _ _ -> aimSmoothing (aim r)
-        _ -> smoothing r
-    output smoothed fallback = case smoothed of
-        [y, p, ro, x, yy, z] ->
-            let Turning vy vp vr = turning (Turning y p ro)
-             in moveByTrim forward . leaning . turnByTrim forward $
-                    HeadPose
-                        { yaw = vy
-                        , pitch = vp
-                        , roll = vr
-                        , tx = applyCurve (xCurve r) x
-                        , ty = applyCurve (yCurve r) yy
-                        , tz = applyCurve (zCurve r) z
-                        }
-        _ -> fallback
-    leaning = case lean r of
-        LeanWithView -> leanWithView
-        LeanWithScreen -> id
-    -- The view's turning for the smoothed head's, as aiming stood before
-    -- this frame.
-    turning h = case shAim s of
-        Free -> curved h
-        Anchored h0 v0 -> v0 `plus` aimed (h `minus` h0)
-        Gliding since off -> curved h `plus` scaled (glideLeft (now .-. since)) off
-    curved (Turning y p ro) = Turning (applyCurve (yawCurve r) y) (applyCurve (pitchCurve r) p) (applyCurve (rollCurve r) ro)
-    aimed (Turning y p ro) = Turning (applyCurve (aimYaw (aim r)) y) (applyCurve (aimPitch (aim r)) p) (applyCurve (aimRoll (aim r)) ro)
-    -- How aiming stands after this frame.
-    anchorage smoothed = case (smoothed, wanted, shAim s) of
-        (y : p : ro : _, Aiming, Free) -> anchor (Turning y p ro)
-        (y : p : ro : _, Aiming, Gliding _ _) -> anchor (Turning y p ro)
-        (y : p : ro : _, NotAiming, Anchored _ _) -> let h = Turning y p ro in Gliding now (turning h `minus` curved h)
-        (_, NotAiming, Gliding since _) | now .-. since >= aimGlide -> Free
-        (_, _, unchanged) -> unchanged
-    anchor h = Anchored h (turning h)
+    where
+        values p = [yaw p, pitch p, roll p, tx p, ty p, tz p]
+        jump a b =
+            or
+                ( zipWith3
+                    (\limit u v -> abs (u - v) > limit)
+                    (replicate 3 maxStepDegrees ++ replicate 3 maxStepMm)
+                    (values a)
+                    (values b)
+                )
+        -- A frame no later than the last is taken as no time passing.
+        now = maybe seen (max seen . fst) (shLast s)
+        smoothAll lastTime axes = case (lastTime, axes) of
+            (Just t, Just old) -> zipWith3 (smooth (inSeconds (now .-. t))) smoothings old (values pose)
+            _ -> [Axis v 0 | v <- values pose]
+        smooth dt (Smoothing mc b) old v
+            | dt > 0 = oneEuro mc b dt old v
+            | otherwise = old
+        smooth _ NoSmoothing _ v = Axis v 0
+        smoothings = replicate 3 turningSmoothing ++ replicate 3 (smoothing r)
+        turningSmoothing = case shAim s of
+            Anchored _ _ -> aimSmoothing (aim r)
+            _ -> smoothing r
+        output smoothed fallback = case smoothed of
+            [y, p, ro, x, yy, z] ->
+                let Turning vy vp vr = turning (Turning y p ro)
+                 in moveByTrim forward . leaning . turnByTrim forward $
+                        HeadPose
+                            { yaw = vy
+                            , pitch = vp
+                            , roll = vr
+                            , tx = applyCurve (xCurve r) x
+                            , ty = applyCurve (yCurve r) yy
+                            , tz = applyCurve (zCurve r) z
+                            }
+            _ -> fallback
+        leaning = case lean r of
+            LeanWithView -> leanWithView
+            LeanWithScreen -> id
+        -- The view's turning for the smoothed head's, as aiming stood before
+        -- this frame.
+        turning h = case shAim s of
+            Free -> curved h
+            Anchored h0 v0 -> v0 `plus` aimed (h `minus` h0)
+            Gliding since off -> curved h `plus` scaled (glideLeft (now .-. since)) off
+        curved (Turning y p ro) =
+            Turning (applyCurve (yawCurve r) y) (applyCurve (pitchCurve r) p) (applyCurve (rollCurve r) ro)
+        aimed (Turning y p ro) =
+            Turning (applyCurve (aimYaw (aim r)) y) (applyCurve (aimPitch (aim r)) p) (applyCurve (aimRoll (aim r)) ro)
+        -- How aiming stands after this frame.
+        anchorage smoothed = case (smoothed, wanted, shAim s) of
+            (y : p : ro : _, Aiming, Free) -> anchor (Turning y p ro)
+            (y : p : ro : _, Aiming, Gliding _ _) -> anchor (Turning y p ro)
+            (y : p : ro : _, NotAiming, Anchored _ _) ->
+                let h = Turning y p ro in Gliding now (turning h `minus` curved h)
+            (_, NotAiming, Gliding since _) | now .-. since >= aimGlide -> Free
+            (_, _, unchanged) -> unchanged
+        anchor h = Anchored h (turning h)
 
 plus, minus :: Turning -> Turning -> Turning
 plus (Turning a b c) (Turning x y z) = Turning (a + x) (b + y) (c + z)
@@ -367,8 +379,8 @@ glideLeft since
     | u <= 0 = 1
     | u >= 1 = 0
     | otherwise = 1 - u * u * (3 - 2 * u)
-  where
-    u = inSeconds since / inSeconds aimGlide
+    where
+        u = inSeconds since / inSeconds aimGlide
 
 -- | One step of the 1€ filter, of so many seconds.
 oneEuro :: Double -> Double -> Double -> Axis -> Double -> Axis
@@ -376,7 +388,7 @@ oneEuro mc b dt (Axis previous rate) x =
     let rate' = lowPass (alpha derivativeCutoff) rate ((x - previous) / dt)
         cutoff = mc + b * abs rate'
      in Axis (lowPass (alpha cutoff) previous x) rate'
-  where
-    alpha cutoff = 1 / (1 + 1 / (2 * pi * cutoff * dt))
-    lowPass a old new = old + a * (new - old)
-    derivativeCutoff = 1
+    where
+        alpha cutoff = 1 / (1 + 1 / (2 * pi * cutoff * dt))
+        lowPass a old new = old + a * (new - old)
+        derivativeCutoff = 1

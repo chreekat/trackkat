@@ -35,7 +35,8 @@ makeResponse :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int H
 makeResponse kit report settings window = do
     r <- Response kit settings <$> newIORef False <*> newIORef ""
     -- Between the bindings and the calibration, at 96 dpi.
-    made <- makeGroup kit report "The response" "trackkat_response" ButtonFace window (10, 500, 700, 238) (responseProc r)
+    made <-
+        makeGroup kit report "The response" "trackkat_response" ButtonFace window (10, 500, 700, 238) (responseProc r)
     case made of
         Left e -> pure (Left e)
         Right w -> do
@@ -49,9 +50,9 @@ data Response = Response
     { responseKit :: Kit
     , responseSettings :: Settings
     , quiet :: IORef Bool
-    -- ^ whether the window, not the user, is changing a curve's controls
+      -- ^ whether the window, not the user, is changing a curve's controls
     , saidShown :: IORef String
-    -- ^ the settings message shown
+      -- ^ the settings message shown
     }
 
 responseProc :: Response -> WindowClosure
@@ -81,7 +82,8 @@ responseProc r w msg wp lp
                 | code == enChange && not quietNow -> do
                     noteChanged (responseSettings r) (axisSetting axis)
                     typed <- child w (partId axis MultiplierBox) >>= getText
-                    forM_ (typedMultiplier typed) $ \f -> precisionAt w axis >>= \p -> setMultiplier r w axis f p OnMultiplier
+                    forM_ (typedMultiplier typed) $ \f ->
+                        precisionAt w axis >>= \p -> setMultiplier r w axis f p OnMultiplier
                 | code == enKillFocus -> sync r w axis OnText >> saveSoon (responseSettings r) 1
             _
                 | ident == curvesAsTextId -> do
@@ -133,12 +135,13 @@ sync r w axis working = do
     let shown = curveShown axis text
     quietly r $ do
         when (working /= OnMultiplier) $ forM_ (multiplierShown shown) $ \m -> part MultiplierBox >>= (`setText` m)
-        when (working /= OnPrecision) $ part Slider >>= \s -> () <$ send s tbmSetPos 1 (fromIntegral (precisionShown shown))
+        when (working /= OnPrecision) $
+            part Slider >>= \s -> () <$ send s tbmSetPos 1 (fromIntegral (precisionShown shown))
         part Value >>= (`setText` show (precisionShown shown))
         part Note >>= (`setText` noteShown shown)
     part Plot >>= (`showInPlot` text)
-  where
-    part = child w . partId axis
+    where
+        part = child w . partId axis
 
 -- | Replace an axis's curve with a multiplier and curve the user set.
 setMultiplier :: Response -> HWND -> CurveAxis -> Double -> Int -> Working -> IO ()
@@ -150,7 +153,10 @@ setMultiplier r w axis f p working = do
 
 -- | The multiplier an axis's arrows or curve slider change.
 toChange :: HWND -> CurveAxis -> IO Double
-toChange w axis = multiplierToChange axis <$> (child w (partId axis MultiplierBox) >>= getText) <*> (child w (partId axis TextBox) >>= getText)
+toChange w axis =
+    multiplierToChange axis
+        <$> (child w (partId axis MultiplierBox) >>= getText)
+        <*> (child w (partId axis TextBox) >>= getText)
 
 -- | The curve an axis's slider is at.
 precisionAt :: HWND -> CurveAxis -> IO Int
@@ -166,9 +172,10 @@ showCurvesAsText :: HWND -> Bool -> IO ()
 showCurvesAsText w asText =
     forM_ [minBound .. maxBound] $ \axis -> do
         child w (partId axis TextBox) >>= (`showWindow` shown asText)
-        forM_ [Times, MultiplierBox, Arrows, CurveWord, Slider, Value] $ \p -> child w (partId axis p) >>= (`showWindow` shown (not asText))
-  where
-    shown on = fromIntegral (if on then sW_SHOW else sW_HIDE)
+        forM_ [Times, MultiplierBox, Arrows, CurveWord, Slider, Value] $ \p ->
+            child w (partId axis p) >>= (`showWindow` shown (not asText))
+    where
+        shown on = fromIntegral (if on then sW_SHOW else sW_HIDE)
 
 messageId, curvesAsTextId :: Int
 messageId = 701
@@ -184,10 +191,11 @@ partId axis p = 710 + 10 * fromEnum axis + fromEnum p
 -- | The axis and part of a control's ID, if it is one.
 whose :: Int -> Maybe (CurveAxis, Part)
 whose ident
-    | ident >= 710 && axis <= fromEnum (maxBound :: CurveAxis) && p <= fromEnum (maxBound :: Part) = Just (toEnum axis, toEnum p)
+    | ident >= 710 && axis <= fromEnum (maxBound :: CurveAxis) && p <= fromEnum (maxBound :: Part) =
+        Just (toEnum axis, toEnum p)
     | otherwise = Nothing
-  where
-    (axis, p) = (ident - 710) `divMod` 10
+    where
+        (axis, p) = (ident - 710) `divMod` 10
 
 -- | The settings message, Curves as text and each axis's curve, with their
 -- help, showing their settings.
@@ -197,9 +205,27 @@ build r w = do
     -- On the box's top edge, after its caption.
     caption <- measured (responseKit r) w $ \cv -> textWidth cv BoldFont "Response"
     let captionAt96 = (fromIntegral caption * 96 + kitDpi (responseKit r) `div` 2) `div` kitDpi (responseKit r)
-    message <- control (responseKit r) w "STATIC" "" (sS_NOPREFIX .|. ssEndEllipsis) (8 + captionAt96 + 10, 4, 330, 16) messageId SmallFont
+    message <-
+        control
+            (responseKit r)
+            w
+            "STATIC"
+            ""
+            (sS_NOPREFIX .|. ssEndEllipsis)
+            (8 + captionAt96 + 10, 4, 330, 16)
+            messageId
+            SmallFont
     tip tips message "Whether the last change was saved to trackkat.conf; changes apply at once"
-    asText <- control (responseKit r) w "BUTTON" "Curves as text" (wS_TABSTOP .|. bS_AUTOCHECKBOX) (582, 0, 104, 20) curvesAsTextId UiFont
+    asText <-
+        control
+            (responseKit r)
+            w
+            "BUTTON"
+            "Curves as text"
+            (wS_TABSTOP .|. bS_AUTOCHECKBOX)
+            (582, 0, 104, 20)
+            curvesAsTextId
+            UiFont
     tip tips asText "Edit the curves as text, as trackkat.conf has them, for any shape by points"
     forM_ [minBound .. maxBound] (makeCurve r w tips)
 

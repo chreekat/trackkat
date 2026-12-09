@@ -24,7 +24,15 @@ import TrackKat.UI.Window (bottomRowHeight, contentHeight, contentWidth)
 -- error code.
 makeBottomRow :: Kit -> (String -> IO ()) -> Settings -> IO () -> IO () -> HWND -> IO (Either Int HWND)
 makeBottomRow kit report settings quit editSettings window =
-    makeGroup kit report "The bottom row" "trackkat_bottom" ButtonFace window (0, contentHeight - bottomRowHeight, contentWidth, bottomRowHeight) (rowProc kit settings quit editSettings)
+    makeGroup
+        kit
+        report
+        "The bottom row"
+        "trackkat_bottom"
+        ButtonFace
+        window
+        (0, contentHeight - bottomRowHeight, contentWidth, bottomRowHeight)
+        (rowProc kit settings quit editSettings)
 
 rowProc :: Kit -> Settings -> IO () -> IO () -> WindowClosure
 rowProc kit settings quit editSettings w msg wp lp

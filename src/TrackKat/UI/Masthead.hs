@@ -1,15 +1,16 @@
 -- | What the masthead across the top of trackkat's window says. It is drawn by
 -- "TrackKat.Gui.Masthead".
-module TrackKat.UI.Masthead (
-    mastheadVersion,
-    MastheadSays (..),
-    Verdict (..),
-    mastheadSays,
-    mastheadTip,
-    CheckButton (..),
-    Clickable (..),
-    checkButton,
-) where
+module TrackKat.UI.Masthead
+    ( mastheadVersion
+    , MastheadSays (..)
+    , Verdict (..)
+    , mastheadSays
+    , mastheadTip
+    , CheckButton (..)
+    , Clickable (..)
+    , checkButton
+    )
+where
 
 import Data.List (isPrefixOf)
 import Data.Word (Word64)
@@ -19,11 +20,11 @@ import TrackKat.Display (Notice (..), Shown (..), UpdateButton (..), UpdateCheck
 -- | The build's number, leaving its commit to the title and the log window.
 mastheadVersion :: Shown -> String
 mastheadVersion s = go (shownVersion s)
-  where
-    go v@(c : rest)
-        | " (" `isPrefixOf` v = ""
-        | otherwise = c : go rest
-    go [] = []
+    where
+        go v@(c : rest)
+            | " (" `isPrefixOf` v = ""
+            | otherwise = c : go rest
+        go [] = []
 
 -- | What the masthead says after the version.
 data MastheadSays
@@ -65,11 +66,11 @@ data Clickable = Clickable | Unclickable
 -- isn't asked again and again.
 checkButton :: Word64 -> Shown -> CheckButton
 checkButton now s = CheckButton label clickable
-  where
-    label = case shownCheck s of
-        CheckRunning -> "Checking\8230"
-        CheckIdle -> "Check for updates"
-    rested = maybe True (\ended -> now >= ended + 60000) (shownLookEnded s)
-    clickable
-        | shownUpdateButton s == UpdateButtonEnabled && shownCheck s == CheckIdle && rested = Clickable
-        | otherwise = Unclickable
+    where
+        label = case shownCheck s of
+            CheckRunning -> "Checking\8230"
+            CheckIdle -> "Check for updates"
+        rested = maybe True (\ended -> now >= ended + 60000) (shownLookEnded s)
+        clickable
+            | shownUpdateButton s == UpdateButtonEnabled && shownCheck s == CheckIdle && rested = Clickable
+            | otherwise = Unclickable

@@ -47,18 +47,28 @@ simulations = group "Lights" $ do
         cold = map fst coldRows
         coldStart = firstTracked 0 cold
         coldUnmasked = firstTracked 0 (map fst (snd (coldWith NoMasking)))
-    checkShowing "the clip where the user's camera saw it" (show (map (project defaultIntrinsics (fidgeting 0)) [mLeft clipBent, mRight clipBent, mTop clipBent])) True
+    checkShowing
+        "the clip where the user's camera saw it"
+        (show (map (project defaultIntrinsics (fidgeting 0)) [mLeft clipBent, mRight clipBent, mTop clipBent]))
+        True
     checkShowing "with the fire lit, the clip found" (show coldStart ++ " s after a cold start, ignoring " ++ show (ignored coldRows)) $
         maybe False (< 3.5) coldStart && all nearFire (ignored coldRows) && length (ignored coldRows) == 1
     checkShowing "then followed" (show (summed (after 3.5 cold))) $ lostCount (after 3.5 cold) == 0
-    checkShowing "the masked fire reported" (show (take 1 (seens (after 3.5 cold)))) $ all ((> 0) . seenMasked) (seens (after 3.5 cold))
-    checkShowing "without the mask, found at once all the same: the three that are the clip, of the blobs in view" (show coldUnmasked) $ coldUnmasked == Just 0
+    checkShowing "the masked fire reported" (show (take 1 (seens (after 3.5 cold)))) $
+        all ((> 0) . seenMasked) (seens (after 3.5 cold))
+    checkShowing "without the mask, found at once all the same: the three that are the clip, of the blobs in view" (show coldUnmasked) $
+        coldUnmasked == Just 0
     let roles = [(role, distance (blobX b, blobY b) fireAt < 30) | (b, role) <- trackerBlobs coldTracker]
     checkShowing "the last frame's blobs: the reflectors, and the fire masked" (show roles) $
-        length [() | (ReflectorBlob, _) <- roles] == 3 && and [role == MaskedBlob | (role, True) <- roles] && all (\(role, byFire) -> byFire || role == ReflectorBlob) roles
+        length [() | (ReflectorBlob, _) <- roles] == 3
+            && and [role == MaskedBlob | (role, True) <- roles]
+            && all (\(role, byFire) -> byFire || role == ReflectorBlob) roles
 
     -- Lost for a second and a half with the fire lit, and found again.
-    let refinding = trackFramesEvents clipBent (withFire fireAt [(t, fidgeting t, lit (t < 3.5 || t > 5), True) | t <- at30 5.2])
+    let refinding =
+            trackFramesEvents
+                clipBent
+                (withFire fireAt [(t, fidgeting t, lit (t < 3.5 || t > 5), True) | t <- at30 5.2])
         refound = fmap (subtract 5) (firstTracked 5 (map fst (snd refinding)))
     checkShowing "found again with the fire lit after" (show refound ++ " s") $ maybe False (< 0.05) refound
 
@@ -74,20 +84,25 @@ simulations = group "Lights" $ do
         length passIgnored == 1 && all (\p -> distance p passFire < 10) passIgnored
     checkShowing "the head passing in front of the fire" (show (summed (after 3.4 passed), maximum (0 : map (length . seenMissing) (seens (after 3.4 passed))))) $
         lostCount (after 3.4 passed) == 0 && all (null . seenMissing) (seens (after 3.4 passed))
-    checkShowing "the fire not taken to have moved with the head" (show (moved passRows, forgotten passRows)) $ null (moved passRows) && null (forgotten passRows)
+    checkShowing "the fire not taken to have moved with the head" (show (moved passRows, forgotten passRows)) $
+        null (moved passRows) && null (forgotten passRows)
 
     -- The fire alone in view is learnt. Before it was, the fire and its
     -- flames were at times taken for the clip, as three big blobs; masked,
     -- never.
     let (_, outRows) = trackFramesEvents clipBent (withFire fireAt [(t, fidgeting t, (0, 0, 0), True) | t <- at30 5])
     checkShowing "the fire learnt alone" (show (ignored outRows)) $ map nearFire (ignored outRows) == [True]
-    checkShowing "the fire masked isn't taken for the clip" (show [(t, s) | ((t, _, Tracked{outSeen = s}, _), _) <- outRows, t > 3]) $ all isLost [o | ((t, _, o, _), _) <- outRows, t > 3.5]
+    checkShowing "the fire masked isn't taken for the clip" (show [(t, s) | ((t, _, Tracked{outSeen = s}, _), _) <- outRows, t > 3]) $
+        all isLost [o | ((t, _, o, _), _) <- outRows, t > 3.5]
 
     -- A head held still by the fire, from a cold start: its
     -- reflectors, still with the fire for as long as it takes to learn it,
     -- are learnt with it but found in it at once, and not announced; then,
     -- being matched, they are never masked.
-    let (_, stillRows) = trackFramesEvents clipBent (withFire fireAt [(t, raised (headSeen bentWorn 0 0 0), allLit, True) | t <- at30 6])
+    let (_, stillRows) =
+            trackFramesEvents
+                clipBent
+                (withFire fireAt [(t, raised (headSeen bentWorn 0 0 0), allLit, True) | t <- at30 6])
         stilled = map fst stillRows
     checkShowing "a still head isn't masked" (show (summed stilled, ignored stillRows)) $
         lostCount (after 3.5 stilled) == 0 && map nearFire (ignored stillRows) == [True]
@@ -120,7 +135,8 @@ simulations = group "Lights" $ do
             back = after (held + 3) (map fst heldRows)
         checkShowing ("held still for " ++ show (round held :: Int) ++ " s with " ++ name ++ ", no light learnt") (show (ignored heldRows, forgotten heldRows)) $
             null (ignored heldRows)
-        checkShowing ("held still with " ++ name ++ ", and afterwards followed") (show (summed back)) $ lostCount back == 0
+        checkShowing ("held still with " ++ name ++ ", and afterwards followed") (show (summed back)) $
+            lostCount back == 0
     let (_, mirrorRows) = trackNoisy clipBent 1 [(t, headSeen 60 0 0 0, allLit) | t <- between 0 held 10]
     checkShowing "held still on the mirror image" (show (length (filter isMirrored (map fst mirrorRows))) ++ ", no light learnt " ++ show (ignored mirrorRows)) $
         null (ignored mirrorRows)
@@ -128,7 +144,12 @@ simulations = group "Lights" $ do
     -- A lamp the size of a reflector is learnt as quickly as a fire while
     -- the clip is tracked elsewhere with all three reflectors in view.
     let lamp = ((156, 297), 10)
-        (_, lampRows) = trackFramesEvents clipBent [(t, fidgeting t, renderDiscs (lamp : pointDiscs defaultIntrinsics clipBent allLit (fidgeting t))) | t <- between 0 4 10]
+        (_, lampRows) =
+            trackFramesEvents
+                clipBent
+                [ (t, fidgeting t, renderDiscs (lamp : pointDiscs defaultIntrinsics clipBent allLit (fidgeting t)))
+                | t <- between 0 4 10
+                ]
     checkShowing "a lamp the size of a reflector learnt beside the tracked clip" (show [(t, p) | ((t, _, _, _), evs) <- lampRows, LightIgnored p _ <- evs]) $
         case [(t, p) | ((t, _, _, _), evs) <- lampRows, LightIgnored p _ <- evs] of
             [(t, p)] -> t < 3.5 && nearFire p
@@ -151,7 +172,10 @@ simulations = group "Lights" $ do
             wandering $
                 [(t, fidgeting t, clipLit allLit (fidgeting t)) | t <- between 0 3 30]
                     ++ [(t, fidgeting 0, []) | t <- between 3 (3 + gone) 1]
-                    ++ [(t, pose, discs) | t <- between (3 + gone) (3 + gone + lasting) 30, let (pose, discs) = back (t - 3 - gone)]
+                    ++ [ (t, pose, discs)
+                       | t <- between (3 + gone) (3 + gone + lasting) 30
+                       , let (pose, discs) = back (t - 3 - gone)
+                       ]
         nearer = let Pose r p = fidgeting 0 in Pose r (p ^+^ V3 0 0 (-300))
         glint t = ((300 + 120 * cos (2 * pi * t / 2), 250 + 40 * sin (2 * pi * t / 2)), 9)
         -- (how it is put back, the head and discs since it was, when all
@@ -164,9 +188,11 @@ simulations = group "Lights" $ do
     forM_ returns $ \(name, back, showing, lasting) -> do
         let (_, backRows) = trackFramesEvents clipBent (putBack back lasting)
             shown = 3 + gone + showing
-        checkShowing ("put back on after 15 minutes, held still with " ++ name ++ ", no light learnt") (show (ignored backRows)) $ null (ignored backRows)
+        checkShowing ("put back on after 15 minutes, held still with " ++ name ++ ", no light learnt") (show (ignored backRows)) $
+            null (ignored backRows)
         checkShowing ("put back on with " ++ name ++ ", and tracked") (show (fmap (subtract shown) (firstTracked shown (map fst backRows))) ++ " s after all three show, then followed " ++ show (summed (after (shown + 1) (map fst backRows)))) $
-            maybe False (< 1) (fmap (subtract shown) (firstTracked shown (map fst backRows))) && lostCount (after (shown + 1) (map fst backRows)) == 0
+            maybe False (< 1) (fmap (subtract shown) (firstTracked shown (map fst backRows)))
+                && lostCount (after (shown + 1) (map fst backRows)) == 0
 
     -- The clip lying still in view, as on the desk, beside a fire, at a
     -- pose a head can be at, then picked up and worn: it is tracked there,
@@ -174,10 +200,20 @@ simulations = group "Lights" $ do
     let lyingFor = 15
         lyingDown place =
             wandering $
-                [(t, fidgeting t, heads ++ occluded heads (fireDiscs fireAt i)) | (i, t) <- zip [0 ..] (between 0 3 30), let heads = clipLit allLit (fidgeting t)]
-                    ++ [(t, place, clipLit allLit place ++ fireDiscs fireAt i) | (i, t) <- zip [0 ..] (between 3 (3 + lyingFor) 10)]
-                    ++ [(t, fidgeting 0, fireDiscs fireAt i) | (i, t) <- zip [0 ..] (between (3 + lyingFor) (4 + lyingFor) 30)]
-                    ++ [(t, pose, heads ++ occluded heads (fireDiscs fireAt i)) | (i, t) <- zip [0 ..] (between (4 + lyingFor) (6 + lyingFor) 30), let pose = glancingAt (t - 4 - lyingFor); heads = clipLit allLit pose]
+                [ (t, fidgeting t, heads ++ occluded heads (fireDiscs fireAt i))
+                | (i, t) <- zip [0 ..] (between 0 3 30)
+                , let heads = clipLit allLit (fidgeting t)
+                ]
+                    ++ [ (t, place, clipLit allLit place ++ fireDiscs fireAt i)
+                       | (i, t) <- zip [0 ..] (between 3 (3 + lyingFor) 10)
+                       ]
+                    ++ [ (t, fidgeting 0, fireDiscs fireAt i)
+                       | (i, t) <- zip [0 ..] (between (3 + lyingFor) (4 + lyingFor) 30)
+                       ]
+                    ++ [ (t, pose, heads ++ occluded heads (fireDiscs fireAt i))
+                       | (i, t) <- zip [0 ..] (between (4 + lyingFor) (6 + lyingFor) 30)
+                       , let pose = glancingAt (t - 4 - lyingFor); heads = clipLit allLit pose
+                       ]
         wornAt = 4 + lyingFor
         (_, flat) = trackFramesEvents clipBent (lyingDown (Pose (rotYXZ 10 (-40) 0) (V3 120 200 650)))
         onDesk = after 3.5 (filter (\(t, _, _, _) -> t < 3 + lyingFor) (map fst flat))
@@ -190,11 +226,20 @@ simulations = group "Lights" $ do
     -- pair held still in view is learnt. Then the top reflector shows, the
     -- clip is found in what was learnt, and as the head turns, the lights
     -- are seen to move with it and are forgotten at once.
-    let coldPair = [(t, pose, l) | t <- at30 7, let (pose, l) = if t < 4 then (fidgeting 0, (1, 1, 0)) else if t < 5 then (fidgeting 0, allLit) else (glancingAt (t - 5), allLit)]
+    let coldPair =
+            [ (t, pose, l)
+            | t <- at30 7
+            , let (pose, l) =
+                    if t < 4
+                        then (fidgeting 0, (1, 1, 0))
+                        else if t < 5 then (fidgeting 0, allLit) else (glancingAt (t - 5), allLit)
+            ]
         (_, coldPairRows) = trackNoisy clipBent 1 coldPair
         coldPairTracked = map fst coldPairRows
     checkShowing "the lower pair learnt from a cold start" (show (ignored coldPairRows) ++ ", forgotten as it moves " ++ show (moved coldPairRows)) $
-        length (ignored coldPairRows) == 2 && length (moved coldPairRows) == 2 && all (\(t, _) -> t > 5 && t < 6) (moved coldPairRows)
+        length (ignored coldPairRows) == 2
+            && length (moved coldPairRows) == 2
+            && all (\(t, _) -> t > 5 && t < 6) (moved coldPairRows)
     checkShowing "the clip found in them and followed" (show (summed (after 4.5 coldPairTracked))) $
         lostCount (after 4.5 coldPairTracked) == 0
 
@@ -367,7 +412,12 @@ newtype Wobble = Wobble [Double]
 
 instance Arbitrary Wobble where
     arbitrary = Wobble <$> vectorOf 8 (choose (-1, 1))
-    shrink (Wobble wobble) = Wobble <$> shrinkTo (replicate 8 0) (\offs -> [before ++ [0] ++ rest | (before, _ : rest) <- zip (inits offs) (tails offs)]) wobble
+    shrink (Wobble wobble) =
+        Wobble
+            <$> shrinkTo
+                (replicate 8 0)
+                (\offs -> [before ++ [0] ++ rest | (before, _ : rest) <- zip (inits offs) (tails offs)])
+                wobble
 
 nudged :: (Double, Double) -> Double -> Double -> (Double, Double)
 nudged (x, y) dx dy = (x + dx, y + dy)
@@ -375,20 +425,25 @@ nudged (x, y) dx dy = (x + dx, y + dy)
 -- | A round blob of so many pixels.
 blobAt :: (Double, Double) -> Int -> Blob
 blobAt (x, y) size = Blob x y size (200 * size) spread spread 0
-  where
-    spread = fromIntegral size / (4 * pi)
+    where
+        spread = fromIntegral size / (4 * pi)
 
 -- | Learn from frames of blobs at their times, the clip unseen: the lights
 -- after them, and the news with its times.
 watched :: Lights -> [(Double, [Blob])] -> (Lights, [(Double, News)])
 watched ls frames = (ls', concat told)
-  where
-    (ls', told) = mapAccumL (\l (t, blobs) -> let (l', news) = learnLights (clockAt t) unseen blobs l in (l', map ((,) t) news)) ls frames
+    where
+        (ls', told) =
+            mapAccumL
+                (\l (t, blobs) -> let (l', news) = learnLights (clockAt t) unseen blobs l in (l', map ((,) t) news))
+                ls
+                frames
 
 -- | A lamp of so many pixels learnt, as the only light, from frames of it
 -- alone up to 'lampLearnt'.
 lampAt :: (Double, Double) -> Int -> Lights
-lampAt place size = fst (watched noLights [(fromIntegral i / 5, [blobAt place size]) | i <- [0 .. round (5 * lampLearnt) :: Int]])
+lampAt place size =
+    fst (watched noLights [(fromIntegral i / 5, [blobAt place size]) | i <- [0 .. round (5 * lampLearnt) :: Int]])
 
 -- | When 'lampAt' has learnt its lamp.
 lampLearnt :: Double
@@ -398,8 +453,15 @@ lampLearnt = inSeconds learnSeconds + 0.4
 -- of the clip: the lights after them, and the news with its times.
 viewed :: Lights -> [(Double, View, [Blob])] -> (Lights, [(Double, News)])
 viewed ls frames = (ls', concat told)
-  where
-    (ls', told) = mapAccumL (\l (t, view, blobs) -> let (l', news) = learnLightsBy ReflectorLeavingDark (clockAt t) view blobs l in (l', map ((,) t) news)) ls frames
+    where
+        (ls', told) =
+            mapAccumL
+                ( \l (t, view, blobs) ->
+                    let (l', news) = learnLightsBy ReflectorLeavingDark (clockAt t) view blobs l
+                     in (l', map ((,) t) news)
+                )
+                ls
+                frames
 
 -- | The clip tracked about a place, long enough to learn lights clear of,
 -- with the first so many of its reflectors in view, each lighting so many
@@ -411,8 +473,8 @@ clipAt place reflector inView =
         , viewDiscs = [(p, 15) | p <- spots]
         , viewUsual = Just reflector
         }
-  where
-    spots = [nudged place (20 * i) 0 | i <- [0, 1, 2]]
+    where
+        spots = [nudged place (20 * i) 0 | i <- [0, 1, 2]]
 
 -- | Seconds a blob that looks like a reflector must stay put to be learnt,
 -- the clip not tracked elsewhere.
@@ -463,7 +525,15 @@ newtype Passing = Passing [Bool]
 
 instance Arbitrary Passing where
     arbitrary = Passing <$> listOf1 (frequency [(3, pure True), (1, pure False)])
-    shrink (Passing tracked) = Passing <$> shrinkTo [True] (\ts -> [fewer | fewer <- shrinkList (const []) ts, not (null fewer)] ++ [before ++ [True] ++ rest | (before, False : rest) <- zip (inits ts) (tails ts)]) tracked
+    shrink (Passing tracked) =
+        Passing
+            <$> shrinkTo
+                [True]
+                ( \ts ->
+                    [fewer | fewer <- shrinkList (const []) ts, not (null fewer)]
+                        ++ [before ++ [True] ++ rest | (before, False : rest) <- zip (inits ts) (tails ts)]
+                )
+                tracked
 
 -- | Frames of blobs at their times, and the clip, if it is tracked in all
 -- of them, its reflectors' blobs among the frames'.
@@ -473,14 +543,20 @@ data Scene = Scene
     }
 
 instance Show Scene where
-    show scene = show (viewDiscs <$> sceneClip scene, [(t, [((blobX b, blobY b), blobPoints b) | b <- blobs]) | (t, blobs) <- sceneFrames scene])
+    show scene =
+        show
+            ( viewDiscs <$> sceneClip scene
+            , [(t, [((blobX b, blobY b), blobPoints b) | b <- blobs]) | (t, blobs) <- sceneFrames scene]
+            )
 
 -- | Each frame's time, the lights' areas before and after it, and its
 -- news.
 steps :: Scene -> [(Double, [((Double, Double), Double)], [((Double, Double), Double)], [News])]
 steps scene = snd (mapAccumL step' noLights (sceneFrames scene))
-  where
-    step' ls (t, blobs) = let (ls', news) = learnLights (clockAt t) (fromMaybe unseen (sceneClip scene)) blobs ls in (ls', (t, lightAreas ls, lightAreas ls', news))
+    where
+        step' ls (t, blobs) =
+            let (ls', news) = learnLights (clockAt t) (fromMaybe unseen (sceneClip scene)) blobs ls
+             in (ls', (t, lightAreas ls, lightAreas ls', news))
 
 -- | A few lamps, each lit in most frames, with a fragment beside it in
 -- some, and strays that come and go; perhaps the clip, tracked throughout;
@@ -494,22 +570,28 @@ instance Arbitrary Scene where
         gaps <- listOf (frequency [(30, pure 0.2), (1, pure 60)])
         frames <- mapM (frame lamps (fromMaybe [] clip)) (drop 1 (scanl (+) 0 gaps))
         pure (Scene (tracked <$> clip) frames)
-      where
-        frame lamps clip t = do
-            lit <- mapM (\lamp -> frequency [(9, core lamp), (1, pure [])]) lamps
-            strays <- scale (`div` 30) (listOf genSpot)
-            pure (t, map (uncurry blobAt) (concat lit ++ strays ++ clip))
-        core (place, size) = do
-            dx <- choose (-1, 1)
-            dy <- choose (-1, 1)
-            fragment <- frequency [(3, pure []), (1, (\fx fy -> [(nudged place fx fy, size `div` 4)]) <$> choose (-18, 18) <*> choose (-18, 18))]
-            pure ((nudged place dx dy, size) : fragment)
-        tracked clip =
-            View
-                { viewSights = [Just (Sight place (fromIntegral size) Whole) | (place, size) <- clip]
-                , viewDiscs = [(place, 15) | (place, _) <- clip]
-                , viewUsual = Just (maximum [fromIntegral size | (_, size) <- clip])
-                }
+        where
+            frame lamps clip t = do
+                lit <- mapM (\lamp -> frequency [(9, core lamp), (1, pure [])]) lamps
+                strays <- scale (`div` 30) (listOf genSpot)
+                pure (t, map (uncurry blobAt) (concat lit ++ strays ++ clip))
+            core (place, size) = do
+                dx <- choose (-1, 1)
+                dy <- choose (-1, 1)
+                fragment <-
+                    frequency
+                        [ (3, pure [])
+                        , ( 1
+                          , (\fx fy -> [(nudged place fx fy, size `div` 4)]) <$> choose (-18, 18) <*> choose (-18, 18)
+                          )
+                        ]
+                pure ((nudged place dx dy, size) : fragment)
+            tracked clip =
+                View
+                    { viewSights = [Just (Sight place (fromIntegral size) Whole) | (place, size) <- clip]
+                    , viewDiscs = [(place, 15) | (place, _) <- clip]
+                    , viewUsual = Just (maximum [fromIntegral size | (_, size) <- clip])
+                    }
     shrink =
         shrinkParts
             [ \scene -> [scene{sceneFrames = take k (sceneFrames scene)} | let n = length (sceneFrames scene), k <- [0 | n > 0] ++ [n `div` 2 | n > 1] ++ [n - 1 | n > 2]]

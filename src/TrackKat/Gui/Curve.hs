@@ -60,9 +60,15 @@ paint dc axis text w h = do
         Plotted p -> do
             mapM_ (\(a, b) -> polyline dc Dotted 1 dim [pixel a, pixel b]) (plotPlain p)
             polyline dc Solid s2 accent (map pixel (plotCurve p))
-            disc dc (case tracked shown of TrackedNow -> headTick; NotTrackedNow -> dim) 1 boxColour (pixel (plotHead p)) (scaled (canvasKit dc) 3)
-  where
-    pixel (a, b) = (fromIntegral a, fromIntegral b)
+            disc
+                dc
+                (case tracked shown of TrackedNow -> headTick; NotTrackedNow -> dim)
+                1
+                boxColour
+                (pixel (plotHead p))
+                (scaled (canvasKit dc) 3)
+    where
+        pixel (a, b) = (fromIntegral a, fromIntegral b)
 
 -- | A plot of an axis's curve in a window, at x, y at 96 dpi, with an ID.
 makePlot :: Kit -> HWND -> CurveAxis -> (Int, Int) -> Int -> IO HWND

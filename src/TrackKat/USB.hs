@@ -1,27 +1,28 @@
 -- | A deliberately tiny binding to the parts of libusb we need: open a device,
 -- claim interface 0, and do bulk transfers.
-module TrackKat.USB (
-    Context,
-    Handle,
-    USBError (..),
-    withContext,
-    openFirst,
-    DeviceInfo (..),
-    listDevices,
-    errorName,
-    claim,
-    release,
-    close,
-    bulkWrite,
-    bulkRead,
-    Stream,
-    withStream,
-    pump,
-    errNotFound,
-    errNotSupported,
-    errAccess,
-    errBusy,
-) where
+module TrackKat.USB
+    ( Context
+    , Handle
+    , USBError (..)
+    , withContext
+    , openFirst
+    , DeviceInfo (..)
+    , listDevices
+    , errorName
+    , claim
+    , release
+    , close
+    , bulkWrite
+    , bulkRead
+    , Stream
+    , withStream
+    , pump
+    , errNotFound
+    , errNotSupported
+    , errAccess
+    , errBusy
+    )
+where
 
 import Control.Exception (Exception, bracket, throwIO)
 import Control.Monad (unless, when)
@@ -69,33 +70,46 @@ errNotSupported = -12
 -- thread; only those that just look at or set memory are unsafe.
 foreign import ccall safe "libusb_init"
     c_init :: Ptr (Ptr CContext) -> IO CInt
+
 foreign import ccall safe "libusb_exit"
     c_exit :: Ptr CContext -> IO ()
+
 foreign import ccall unsafe "libusb_error_name"
     c_error_name :: CInt -> IO CString
+
 foreign import ccall safe "hts_open_first"
     c_open_first :: Ptr CContext -> Word16 -> Ptr Word16 -> CInt -> Ptr Word16 -> Ptr (Ptr CHandle) -> IO CInt
+
 foreign import ccall safe "hts_list"
     c_list :: Ptr CContext -> Ptr Word16 -> Ptr Word16 -> Ptr CInt -> CInt -> IO CInt
+
 foreign import ccall safe "libusb_close"
     c_close :: Ptr CHandle -> IO ()
+
 foreign import ccall safe "libusb_get_configuration"
     c_get_configuration :: Ptr CHandle -> Ptr CInt -> IO CInt
+
 foreign import ccall safe "libusb_set_configuration"
     c_set_configuration :: Ptr CHandle -> CInt -> IO CInt
+
 foreign import ccall unsafe "libusb_set_auto_detach_kernel_driver"
     c_set_auto_detach :: Ptr CHandle -> CInt -> IO CInt
+
 foreign import ccall safe "libusb_claim_interface"
     c_claim_interface :: Ptr CHandle -> CInt -> IO CInt
+
 foreign import ccall safe "libusb_release_interface"
     c_release_interface :: Ptr CHandle -> CInt -> IO CInt
 
 foreign import ccall safe "hts_stream_open"
     c_stream_open :: Ptr CContext -> Ptr CHandle -> CUChar -> CInt -> CInt -> Ptr CInt -> IO (Ptr CStream)
+
 foreign import ccall safe "hts_stream_close"
     c_stream_close :: Ptr CStream -> IO ()
+
 foreign import ccall safe "hts_stream_pump"
     c_stream_pump :: Ptr CStream -> CInt -> Ptr Word8 -> CInt -> IO CInt
+
 foreign import ccall safe "libusb_bulk_transfer"
     c_bulk_transfer :: Ptr CHandle -> CUChar -> Ptr Word8 -> CInt -> Ptr CInt -> CUInt -> IO CInt
 
@@ -114,10 +128,10 @@ errorName rc = c_error_name (fromIntegral rc) >>= peekCString
 -- | Run the action with a libusb session, ended however the action exits.
 withContext :: (Context -> IO a) -> IO a
 withContext = bracket acquire (\(Context p) -> c_exit p)
-  where
-    acquire = alloca $ \pp -> do
-        c_init pp >>= check "libusb_init"
-        Context <$> peek pp
+    where
+        acquire = alloca $ \pp -> do
+            c_init pp >>= check "libusb_init"
+            Context <$> peek pp
 
 -- | Open the first device with this vendor id and one of these product ids
 -- (earlier ids preferred). Returns the handle and the product id it matched.
@@ -135,7 +149,7 @@ data DeviceInfo = DeviceInfo
     { devVendor :: Word16
     , devProduct :: Word16
     , devOpenResult :: Int
-    -- ^ 0 if we could open it, else a libusb error
+      -- ^ 0 if we could open it, else a libusb error
     }
     deriving (Show)
 
@@ -152,8 +166,8 @@ listDevices (Context ctx) =
                     <$> peekArray k vids
                     <*> peekArray k pids
                     <*> (map fromIntegral <$> peekArray k rcs)
-  where
-    maxDevs = 256
+    where
+        maxDevs = 256
 
 -- | Select configuration 1 if needed and claim interface 0.
 claim :: Handle -> IO ()
@@ -198,11 +212,11 @@ newtype Stream = Stream (Ptr CStream)
 -- the action. Use the stream from one thread only.
 withStream :: Context -> Handle -> Word8 -> Int -> Int -> (Stream -> IO a) -> IO a
 withStream (Context ctx) (Handle h) ep n size = bracket open (\(Stream s) -> c_stream_close s)
-  where
-    open = alloca $ \rc -> do
-        s <- c_stream_open ctx h (fromIntegral ep) (fromIntegral n) (fromIntegral size) rc
-        when (s == nullPtr) $ peek rc >>= throwUSB "stream open"
-        pure (Stream s)
+    where
+        open = alloca $ \rc -> do
+            s <- c_stream_open ctx h (fromIntegral ep) (fromIntegral n) (fromIntegral size) rc
+            when (s == nullPtr) $ peek rc >>= throwUSB "stream open"
+            pure (Stream s)
 
 -- | Wait up to the timeout in milliseconds for data, and return what has
 -- arrived, possibly nothing.
@@ -212,5 +226,5 @@ pump (Stream s) timeoutMs =
         n <- c_stream_pump s (fromIntegral timeoutMs) buf (fromIntegral cap)
         when (n < 0) $ throwUSB "stream read" n
         B.packCStringLen (castPtr buf, fromIntegral n)
-  where
-    cap = 65536
+    where
+        cap = 65536

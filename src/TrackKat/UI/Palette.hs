@@ -1,19 +1,20 @@
 -- | The colours of the dark live view and the response plots, as
 -- cbits/gui.c's C_ colours.
-module TrackKat.UI.Palette (
-    backColour,
-    boxColour,
-    gridColour,
-    textColour,
-    dim,
-    accent,
-    accentFaint,
-    headTick,
-    green,
-    amber,
-    red,
-    grey,
-) where
+module TrackKat.UI.Palette
+    ( backColour
+    , boxColour
+    , gridColour
+    , textColour
+    , dim
+    , accent
+    , accentFaint
+    , headTick
+    , green
+    , amber
+    , red
+    , grey
+    )
+where
 
 import TrackKat.UI.Draw (Colour (..))
 

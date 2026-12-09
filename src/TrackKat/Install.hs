@@ -3,24 +3,25 @@
 -- | Installing trackkat for the user, keeping it up to date and
 -- uninstalling it, on Windows, as TrackKat.Release decides: see
 -- cbits/install.c.
-module TrackKat.Install (
-    Paths (..),
-    findPaths,
-    configFile,
-    versionExe,
-    installedVersions,
-    moveSettings,
-    installCopy,
-    register,
-    setStartup,
-    launch,
-    handOver,
-    waitForExit,
-    cleanUp,
-    checkForUpdate,
-    Uninstall (..),
-    uninstall,
-) where
+module TrackKat.Install
+    ( Paths (..)
+    , findPaths
+    , configFile
+    , versionExe
+    , installedVersions
+    , moveSettings
+    , installCopy
+    , register
+    , setStartup
+    , launch
+    , handOver
+    , waitForExit
+    , cleanUp
+    , checkForUpdate
+    , Uninstall (..)
+    , uninstall
+    )
+where
 
 import Control.Exception (IOException, try)
 import Control.Monad (filterM, forM, forM_, unless, when)
@@ -63,13 +64,13 @@ foreign import ccall safe "hts_sha256" c_sha256 :: CWString -> CString -> IO CIn
 -- | Where trackkat is, and where it installs and keeps things.
 data Paths = Paths
     { exeDir :: FilePath
-    -- ^ the folder of the trackkat.exe running
+      -- ^ the folder of the trackkat.exe running
     , installRoot :: FilePath
-    -- ^ @%LOCALAPPDATA%\\Programs\\trackkat@, a folder per version
+      -- ^ @%LOCALAPPDATA%\\Programs\\trackkat@, a folder per version
     , settingsDir :: FilePath
-    -- ^ @%APPDATA%\\trackkat@, for settings, calibration and NPClient's log
+      -- ^ @%APPDATA%\\trackkat@, for settings, calibration and NPClient's log
     , shortcut :: FilePath
-    -- ^ the Start menu's shortcut
+      -- ^ the Start menu's shortcut
     }
 
 -- | Ask Windows where this trackkat is and where its folders are.
@@ -114,18 +115,18 @@ moveSettings say p =
     try (createDirectoryIfMissing True (settingsDir p)) >>= \case
         Left e -> say ("Can't make the settings folder: " ++ show (e :: IOException))
         Right () -> move
-  where
-    move = forM_ settingsFiles $ \f -> do
-        let beside = exeDir p </> f
-            there = settingsDir p </> f
-        found <- leftover <$> doesFileExist beside <*> doesFileExist there
-        case found of
-            Nothing -> pure ()
-            Just IgnoreBeside -> say (beside ++ " is no longer used; trackkat uses " ++ there ++ ".")
-            Just MoveToSettings ->
-                try (copyFileWithMetadata beside there >> removeFile beside) >>= \case
-                    Right () -> say ("Moved " ++ beside ++ " to " ++ there ++ ".")
-                    Left e -> say ("Can't move " ++ beside ++ " to " ++ there ++ ": " ++ show (e :: IOException))
+    where
+        move = forM_ settingsFiles $ \f -> do
+            let beside = exeDir p </> f
+                there = settingsDir p </> f
+            found <- leftover <$> doesFileExist beside <*> doesFileExist there
+            case found of
+                Nothing -> pure ()
+                Just IgnoreBeside -> say (beside ++ " is no longer used; trackkat uses " ++ there ++ ".")
+                Just MoveToSettings ->
+                    try (copyFileWithMetadata beside there >> removeFile beside) >>= \case
+                        Right () -> say ("Moved " ++ beside ++ " to " ++ there ++ ".")
+                        Left e -> say ("Can't move " ++ beside ++ " to " ++ there ++ ": " ++ show (e :: IOException))
 
 -- | Copy this copy of trackkat, of the given version, into the install
 -- root, unless that version is installed already, calling off the removal
@@ -148,7 +149,10 @@ installCopy p v = do
                         there <- doesFileExist (exeDir p </> f)
                         when there $ copyFileWithMetadata (exeDir p </> f) (partial </> f)
                         pure (f, there)
-                    case [f | (f, False) <- copied, f `elem` ["trackkat.exe", "NPClient.dll", "NPClient64.dll", "libusb-1.0.dll"]] of
+                    case [ f
+                         | (f, False) <- copied
+                         , f `elem` ["trackkat.exe", "NPClient.dll", "NPClient64.dll", "libusb-1.0.dll"]
+                         ] of
                         [] -> renameDirectory partial dest >> pure (Right dest)
                         missing -> do
                             removePathForcibly partial
@@ -231,7 +235,8 @@ cleanUp say p place = do
         pure (name, World.seconds (realToFrac (diffUTCTime now changed)))
     left <- forM (staleFolders place entries) $ \name -> do
         gone <- deleteFolder (installRoot p </> name)
-        when (gone && not (partialSuffix `isSuffixOf` name)) $ say ("Removed trackkat " ++ name ++ ", which is no longer used.")
+        when (gone && not (partialSuffix `isSuffixOf` name)) $
+            say ("Removed trackkat " ++ name ++ ", which is no longer used.")
         pure (not gone)
     pure (or left)
 
@@ -242,12 +247,12 @@ deleteFolder dir =
     try (listDirectory dir) >>= \case
         Left e -> const (pure False) (e :: IOException)
         Right files -> go (deletionOrder files)
-  where
-    go [] = either (\e -> const False (e :: IOException)) (const True) <$> try (removeDirectory dir)
-    go (f : fs) =
-        try (removePathForcibly (dir </> f)) >>= \case
-            Left e -> const (pure False) (e :: IOException)
-            Right () -> go fs
+    where
+        go [] = either (\e -> const False (e :: IOException)) (const True) <$> try (removeDirectory dir)
+        go (f : fs) =
+            try (removePathForcibly (dir </> f)) >>= \case
+                Left e -> const (pure False) (e :: IOException)
+                Right () -> go fs
 
 -- | The metadata of the latest release, unless TRACKKAT_UPDATE_URL names
 -- other metadata: for testing, perhaps a file, whose zip is then a file
@@ -280,18 +285,27 @@ checkForUpdate p self = do
                                     failing $
                                         sha256 zipFile `andThen` \digest ->
                                             if not (sameDigest digest (releaseSha256 r))
-                                                then pure (Left ("the download's SHA-256 is " ++ digest ++ ", not " ++ releaseSha256 r))
+                                                then
+                                                    pure
+                                                        ( Left
+                                                            ( "the download's SHA-256 is "
+                                                                ++ digest
+                                                                ++ ", not "
+                                                                ++ releaseSha256 r
+                                                            )
+                                                        )
                                                 else
                                                     io (createDirectoryIfMissing True (installRoot p) >> removePathForcibly partial) `andThen` \() ->
                                                         extractRelease zipFile partial `andThen` \() ->
-                                                            io (renameDirectory partial dest) `andThen` \() -> pure (Right (Just v))
+                                                            io (renameDirectory partial dest) `andThen` \() ->
+                                                                pure (Right (Just v))
                             _ <- try (removeFile zipFile) :: IO (Either IOException ())
                             pure result
-  where
-    either' e k = either (pure . Left) k e
-    readTextFile f = io (readText f)
-    failed = either (Left . LookFailed) Right
-    failing = fmap failed
+    where
+        either' e k = either (pure . Left) k e
+        readTextFile f = io (readText f)
+        failed = either (Left . LookFailed) Right
+        failing = fmap failed
 
 andThen :: IO (Either e a) -> (a -> IO (Either e b)) -> IO (Either e b)
 andThen m k = m >>= either (pure . Left) k
@@ -346,7 +360,8 @@ uninstall how = do
         _ <- try (removeFile (shortcut p)) :: IO (Either IOException ())
         _ <- c_remove_uninstall_entry
         _ <- withCWString runName (`c_remove_run` 0)
-        games <- allocaArray 1024 $ \buf -> c_get_npclient_path buf 1024 >>= \found -> if found /= 0 then Just <$> peekCWString buf else pure Nothing
+        games <- allocaArray 1024 $ \buf ->
+            c_get_npclient_path buf 1024 >>= \found -> if found /= 0 then Just <$> peekCWString buf else pure Nothing
         when (maybe False (\g -> inside (installRoot p) g || inside (exeDir p) g) games) $ () <$ c_remove_npclient_path
         names <- either (\e -> const [] (e :: IOException)) id <$> try (listDirectory (installRoot p))
         mapM_ (\n -> deleteAll (installRoot p </> n)) names
@@ -359,12 +374,17 @@ uninstall how = do
             if not rest
                 then pure False
                 else do
-                    _ <- withCWString pendingUninstall $ \n -> withCWString (cmd ("rd /s /q " ++ root)) $ \c -> c_set_run n c 1
+                    _ <- withCWString pendingUninstall $ \n -> withCWString (cmd ("rd /s /q " ++ root)) $ \c ->
+                        c_set_run n c 1
                     any (not . inside (exeDir p)) <$> filesUnder (installRoot p)
         unless keepSettings $ () <$ (try (removePathForcibly (settingsDir p)) :: IO (Either IOException ()))
         let done =
                 "trackkat is uninstalled."
-                    ++ (if lockedByGames then " Some of its files are in use, by a game perhaps; Windows removes them when you next log in." else "")
+                    ++ ( if lockedByGames
+                            then
+                                " Some of its files are in use, by a game perhaps; Windows removes them when you next log in."
+                            else ""
+                       )
                     ++ (if keepSettings then " Your settings are kept in " ++ settingsDir p ++ "." else "")
         putStrLn done
         case how of
@@ -373,23 +393,26 @@ uninstall how = do
         -- What this process holds, its trackkat.exe and the DLLs it loaded,
         -- goes a few seconds on, once it has quit.
         when rest $ () <$ start comspec (cmd ("ping -n 4 127.0.0.1 >nul & rd /s /q " ++ root))
-  where
-    ask text kind = withCWString text $ \t -> c_ask t kind
-    inside dir path = map toLower (addTrailingPathSeparator (normalise dir)) `isPrefixOf` map toLower (addTrailingPathSeparator (normalise path))
-    deleteAll dir = do
-        isDir <- doesDirectoryExist dir
-        if not isDir
-            then () <$ (try (removeFile dir) :: IO (Either IOException ()))
-            else do
-                files <- either (\e -> const [] (e :: IOException)) id <$> try (listDirectory dir)
-                forM_ (deletionOrder files) $ \f -> try (removePathForcibly (dir </> f)) :: IO (Either IOException ())
-                () <$ (try (removeDirectory dir) :: IO (Either IOException ()))
-    filesUnder dir = do
-        entries <- either (\e -> const [] (e :: IOException)) id <$> try (listDirectory dir)
-        concat
-            <$> forM
-                entries
-                ( \e -> do
-                    isDir <- doesDirectoryExist (dir </> e)
-                    if isDir then filesUnder (dir </> e) else pure [normalise (dir </> e)]
-                )
+    where
+        ask text kind = withCWString text $ \t -> c_ask t kind
+        inside dir path =
+            map toLower (addTrailingPathSeparator (normalise dir))
+                `isPrefixOf` map toLower (addTrailingPathSeparator (normalise path))
+        deleteAll dir = do
+            isDir <- doesDirectoryExist dir
+            if not isDir
+                then () <$ (try (removeFile dir) :: IO (Either IOException ()))
+                else do
+                    files <- either (\e -> const [] (e :: IOException)) id <$> try (listDirectory dir)
+                    forM_ (deletionOrder files) $ \f ->
+                        try (removePathForcibly (dir </> f)) :: IO (Either IOException ())
+                    () <$ (try (removeDirectory dir) :: IO (Either IOException ()))
+        filesUnder dir = do
+            entries <- either (\e -> const [] (e :: IOException)) id <$> try (listDirectory dir)
+            concat
+                <$> forM
+                    entries
+                    ( \e -> do
+                        isDir <- doesDirectoryExist (dir </> e)
+                        if isDir then filesUnder (dir </> e) else pure [normalise (dir </> e)]
+                    )

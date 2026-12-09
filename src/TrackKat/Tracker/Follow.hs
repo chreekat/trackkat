@@ -1,17 +1,18 @@
 -- | The ways of making out the clip near where a pose predicts its
 -- reflectors ('followed'), and for how long a pose is told that the frame
 -- doesn't fix ('partlySeen').
-module TrackKat.Tracker.Follow (
-    followed,
-    followTries,
-    rankWindow,
+module TrackKat.Tracker.Follow
+    ( followed
+    , followTries
+    , rankWindow
 
-    -- * How the reflectors show
-    Showing (..),
-    showing,
-    showingSeconds,
-    partlySeen,
-) where
+      -- * How the reflectors show
+    , Showing (..)
+    , showing
+    , showingSeconds
+    , partlySeen
+    )
+where
 
 import Data.Foldable (toList)
 import Data.Maybe (catMaybes)
@@ -49,24 +50,37 @@ rankWindow = 30
 -- solved only if looked at, and nothing if no pose fits.
 followed :: Known -> Instant -> Recent -> Shown -> [(Three (Maybe Sight), Score, Maybe Candidate)]
 followed known now r shown = [(matchSights c, atBestAnywhere expect (matchSights c), solved c) | c <- tried]
-  where
-    k = knownCamera known
-    m = knownClip known
-    pivot = reachPivot (knownReach known)
-    from = recentPose r
-    dt = now .-. recentTime r
-    expect = expecting known now from
-    z = expectMetres expect
-    -- How far the clip's whole picture shifts as the head moves and
-    -- turns about its pivot at its usual speeds, in pixels.
-    shiftSpread = focal k / (1000 * z) * sqrt (moveSpread dt ^ (2 :: Int) + (turnSpread dt * pi / 180 * norm pivot) ^ (2 :: Int))
-    tried = case matches expect shiftSpread (shownVisible shown) of
-        best : rest -> best : take (followTries - 1) (takeWhile (\c -> nats (matchRank c) >= nats (matchRank best) - rankWindow) rest)
-        [] -> []
-    solved c = do
-        (pose, fit) <- solveNear k m pivot from (catMaybes (toList (observe <$> reflectors <*> expectSizes expect <*> matchSights c)))
-        Just (Candidate pose fit (matchSights c) (matchUnused c) (length (shownMasked shown)) ByPrediction)
-    observe which size = fmap (\s -> Observation which (sightWeight (sizeAt z size) s) (sightAt s))
+    where
+        k = knownCamera known
+        m = knownClip known
+        pivot = reachPivot (knownReach known)
+        from = recentPose r
+        dt = now .-. recentTime r
+        expect = expecting known now from
+        z = expectMetres expect
+        -- How far the clip's whole picture shifts as the head moves and
+        -- turns about its pivot at its usual speeds, in pixels.
+        shiftSpread =
+            focal k
+                / (1000 * z)
+                * sqrt (moveSpread dt ^ (2 :: Int) + (turnSpread dt * pi / 180 * norm pivot) ^ (2 :: Int))
+        tried = case matches expect shiftSpread (shownVisible shown) of
+            best : rest ->
+                best
+                    : take
+                        (followTries - 1)
+                        (takeWhile (\c -> nats (matchRank c) >= nats (matchRank best) - rankWindow) rest)
+            [] -> []
+        solved c = do
+            (pose, fit) <-
+                solveNear
+                    k
+                    m
+                    pivot
+                    from
+                    (catMaybes (toList (observe <$> reflectors <*> expectSizes expect <*> matchSights c)))
+            Just (Candidate pose fit (matchSights c) (matchUnused c) (length (shownMasked shown)) ByPrediction)
+        observe which size = fmap (\s -> Observation which (sightWeight (sizeAt z size) s) (sightAt s))
 
 -- | How a match shows the reflectors: all three; one perhaps behind
 -- another, sharing a blob no bigger than that one alone (see
@@ -79,7 +93,10 @@ data Showing = AllShowing | OneBehind | OneOut
 showing :: Expect -> Three (Maybe Sight) -> Showing
 showing expect sights = case sequenceA sights of
     Nothing -> OneOut
-    Just three -> case [(sightPixels s, sizeAt (expectMetres expect) size) | (size, s) <- toList ((,) <$> expectSizes expect <*> three), sightKind s == Merged] of
+    Just three -> case [ (sightPixels s, sizeAt (expectMetres expect) size)
+                       | (size, s) <- toList ((,) <$> expectSizes expect <*> three)
+                       , sightKind s == Merged
+                       ] of
         [(a, ea), (b, eb)] | not (bigEnoughForTwo (a + b) ea eb) -> OneBehind
         _ -> AllShowing
 
@@ -104,6 +121,6 @@ partlySeen expect now allSeen =
         (Name "partly seen" "a reflector has been out of sight for too long")
         (\sights -> since <= inSeconds (allowed sights))
         (\sights -> Measure since AtMost (inSeconds (allowed sights)) "s")
-  where
-    since = maybe (1 / 0) (\seen -> inSeconds (now .-. seen)) allSeen
-    allowed = showingSeconds . showing expect
+    where
+        since = maybe (1 / 0) (\seen -> inSeconds (now .-. seen)) allSeen
+        allowed = showingSeconds . showing expect

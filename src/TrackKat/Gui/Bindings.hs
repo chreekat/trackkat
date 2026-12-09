@@ -53,16 +53,24 @@ makeBindings :: Kit -> (String -> IO ()) -> Settings -> HWND -> IO (Either Int H
 makeBindings kit report settings window = do
     b <- Bindings kit report settings <$> newIORef False <*> newIORef False
     -- Under the live view, at 96 dpi.
-    makeGroup kit report "The control bindings" "trackkat_bindings" ButtonFace window (10, 354, 700, 146) (bindingsProc b)
+    makeGroup
+        kit
+        report
+        "The control bindings"
+        "trackkat_bindings"
+        ButtonFace
+        window
+        (10, 354, 700, 146)
+        (bindingsProc b)
 
 data Bindings = Bindings
     { bindingsKit :: Kit
     , bindingsReport :: String -> IO ()
     , bindingsSettings :: Settings
     , quiet :: IORef Bool
-    -- ^ whether a box's text is being set from the settings, not the user
+      -- ^ whether a box's text is being set from the settings, not the user
     , swallowing :: IORef Bool
-    -- ^ whether the key chosen is still to come up
+      -- ^ whether the key chosen is still to come up
     }
 
 -- | The binding lists, in the order of their columns.
@@ -123,10 +131,10 @@ bindingsProc b w msg wp lp
         drawItemWindow item >>= getText >>= drawHeading (bindingsKit b) item
         pure 1
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    ident = fromIntegral (wp .&. 0xFFFF)
-    control' = wordPtrToPtr (fromIntegral lp)
-    face = fromIntegral cOLOR_BTNFACE
+    where
+        ident = fromIntegral (wp .&. 0xFFFF)
+        control' = wordPtrToPtr (fromIntegral lp)
+        face = fromIntegral cOLOR_BTNFACE
 
 -- | Each list's heading, box and Add button, the box showing its setting,
 -- with their help, and the box around them, its help the bindings' too.
@@ -136,8 +144,33 @@ build b w = do
     tip tips w bindingsTip
     forM_ lists $ \k -> do
         let x = 12 + column k * 173
-        heading <- control kit w "STATIC" (map toUpper (setting k)) (ssOwnerDraw .|. ssNotify) (x, 20, 155, 20) (headingId k) BoldFont
-        box <- createWindow 0 "EDIT" "" (wS_CHILD .|. wS_VISIBLE .|. wS_CLIPSIBLINGS .|. wS_TABSTOP .|. esMultiline .|. esAutoVScroll .|. esAutoHScroll .|. esWantReturn) (s x, s 44, s 155, s 64) (Just w) (boxId k)
+        heading <-
+            control
+                kit
+                w
+                "STATIC"
+                (map toUpper (setting k))
+                (ssOwnerDraw .|. ssNotify)
+                (x, 20, 155, 20)
+                (headingId k)
+                BoldFont
+        box <-
+            createWindow
+                0
+                "EDIT"
+                ""
+                ( wS_CHILD
+                    .|. wS_VISIBLE
+                    .|. wS_CLIPSIBLINGS
+                    .|. wS_TABSTOP
+                    .|. esMultiline
+                    .|. esAutoVScroll
+                    .|. esAutoHScroll
+                    .|. esWantReturn
+                )
+                (s x, s 44, s 155, s 64)
+                (Just w)
+                (boxId k)
         _ <- send box wM_SETFONT (pointerParam (fontHandle kit SmallFont)) 0
         subclass (bindingsReport b) "A binding list" box listBox
         addButton <- control kit w "BUTTON" "Add\8230" (wS_TABSTOP .|. bS_PUSHBUTTON) (x, 112, 100, 24) (addId k) UiFont
@@ -146,9 +179,9 @@ build b w = do
         addField (bindingsSettings b) (listField b w k)
     -- Last, beneath the rest.
     void (control kit w "BUTTON" "Control bindings" bsGroupBox (0, 0, 700, 146) 0 BoldFont)
-  where
-    kit = bindingsKit b
-    s = scaled kit . fromIntegral
+    where
+        kit = bindingsKit b
+        s = scaled kit . fromIntegral
 
 -- | The setting a list's box shows, one binding to a line.
 listField :: Bindings -> HWND -> Hotkey -> Field
@@ -158,8 +191,8 @@ listField b w k =
         , showValue = \v -> box >>= \c -> quietly b (setText c (listToBox v))
         , valueShown = box >>= fmap boxToList . getText
         }
-  where
-    box = child w (boxId k)
+    where
+        box = child w (boxId k)
 
 quietly :: Bindings -> IO () -> IO ()
 quietly b = bracket_ (writeIORef (quiet b) True) (writeIORef (quiet b) False)
@@ -298,8 +331,17 @@ clickAway bindings m = do
             parent <- c_GetParent focus
             isBox <- (/= Nothing) . listOf boxId <$> c_GetDlgCtrlID focus
             when (parent == bindings && isBox) $ c_GetAncestor bindings gaRoot >>= setFocus
-  where
-    buttonsDown = [wM_LBUTTONDOWN, wM_RBUTTONDOWN, wM_MBUTTONDOWN, wmXButtonDown, wM_NCLBUTTONDOWN, wM_NCRBUTTONDOWN, wM_NCMBUTTONDOWN, wmNcXButtonDown]
+    where
+        buttonsDown =
+            [ wM_LBUTTONDOWN
+            , wM_RBUTTONDOWN
+            , wM_MBUTTONDOWN
+            , wmXButtonDown
+            , wM_NCLBUTTONDOWN
+            , wM_NCRBUTTONDOWN
+            , wM_NCMBUTTONDOWN
+            , wmNcXButtonDown
+            ]
 
 invalidate :: HWND -> IO ()
 invalidate c = void (c_InvalidateRect c nullPtr True)

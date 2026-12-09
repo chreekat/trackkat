@@ -29,7 +29,11 @@ tests = group "Pose" $ do
             ]
     forM_ poses $ \(y, p, r, dt) -> do
         let truth = Pose (rotYXZ y p r) (V3 0 0 700 ^+^ dt)
-            img = (project defaultIntrinsics truth (mLeft trackClip), project defaultIntrinsics truth (mRight trackClip), project defaultIntrinsics truth (mTop trackClip))
+            img =
+                ( project defaultIntrinsics truth (mLeft trackClip)
+                , project defaultIntrinsics truth (mRight trackClip)
+                , project defaultIntrinsics truth (mTop trackClip)
+                )
             -- Start from a pose a few degrees and mm off, as frame-to-frame tracking would.
             guess = Pose (rotYXZ (y + 3) (p - 2) (r + 2)) (V3 0 0 710 ^+^ dt)
         case solvePose defaultIntrinsics trackClip (Just guess) img of
@@ -41,12 +45,19 @@ tests = group "Pose" $ do
                 check
                     ("angles " ++ show (y, p, r) ++ " got " ++ show hp)
                     (all (< 0.01) [abs (yaw hp - y), abs (pitch hp - p), abs (roll hp - r)])
-                checkShowing "translation" (show hp) (all (< 0.1) [abs (tx hp - ex), abs (ty hp - ey), abs (tz hp - ez)])
+                checkShowing
+                    "translation"
+                    (show hp)
+                    (all (< 0.1) [abs (tx hp - ex), abs (ty hp - ey), abs (tz hp - ez)])
 
     -- With no previous pose, start from "facing the camera"; fine for modest angles.
     forM_ [(15, 5, 0), (-10, -10, 5)] $ \(y, p, r) -> do
         let truth = Pose (rotYXZ y p r) (V3 40 (-30) 650)
-            img = (project defaultIntrinsics truth (mLeft trackClip), project defaultIntrinsics truth (mRight trackClip), project defaultIntrinsics truth (mTop trackClip))
+            img =
+                ( project defaultIntrinsics truth (mLeft trackClip)
+                , project defaultIntrinsics truth (mRight trackClip)
+                , project defaultIntrinsics truth (mTop trackClip)
+                )
         case solvePose defaultIntrinsics trackClip Nothing img of
             Just (sol, _) ->
                 let hp = relativePose cameraLevel neck reference sol
@@ -59,7 +70,11 @@ tests = group "Pose" $ do
     -- the right one of the two mirror-image solutions.
     forM_ [(0, 0, 0), (12, -8, 0), (-10, 10, 5)] $ \(y, p, r) -> do
         let truth = Pose (rotYXZ y p r) (V3 20 (-150) 700)
-            img = (project defaultIntrinsics truth (mLeft headset), project defaultIntrinsics truth (mRight headset), project defaultIntrinsics truth (mTop headset))
+            img =
+                ( project defaultIntrinsics truth (mLeft headset)
+                , project defaultIntrinsics truth (mRight headset)
+                , project defaultIntrinsics truth (mTop headset)
+                )
         case solvePose defaultIntrinsics headset Nothing img of
             Just (sol, _) ->
                 let hp = relativePose cameraLevel neck reference sol
@@ -76,7 +91,11 @@ tests = group "Pose" $ do
         seenFrom rLevel tLevel = Pose (tilt `mulMM` rLevel) (mulMV tilt tLevel)
         neutral = seenFrom identity (V3 0 0 700)
         observe truth =
-            let img = (project defaultIntrinsics truth (mLeft headset), project defaultIntrinsics truth (mRight headset), project defaultIntrinsics truth (mTop headset))
+            let img =
+                    ( project defaultIntrinsics truth (mLeft headset)
+                    , project defaultIntrinsics truth (mRight headset)
+                    , project defaultIntrinsics truth (mTop headset)
+                    )
              in fst <$> solvePose defaultIntrinsics headset (Just truth) img
         relativeRot pose = poseR pose `mulMM` transpose (poseR neutral)
         calibratedFrom = levelFromTurns . map relativeRot <=< traverse observe
@@ -88,7 +107,10 @@ tests = group "Pose" $ do
             Nothing -> check ("level from turning " ++ how) False
             Just level -> do
                 let (down, right) = cameraTilt level
-                checkShowing ("camera tilt from turning " ++ how) (show (down, right)) (abs (down - 13) < 0.01 && abs (right - 4) < 0.01)
+                checkShowing
+                    ("camera tilt from turning " ++ how)
+                    (show (down, right))
+                    (abs (down - 13) < 0.01 && abs (right - 4) < 0.01)
     case calibratedFrom (sweep 0 (-40) 40) of
         Nothing -> check "level from turning" False
         Just level ->
@@ -103,9 +125,11 @@ tests = group "Pose" $ do
     check "too little turning" $ isNothing (levelFromTurns [identity, rotYXZ 2 0 0])
     -- Five seconds at 120 frames a second of a head held still, nodded 3
     -- degrees from where it was recentered, is no turning at all.
-    check "a head held still is too little turning" $ isNothing (calibratedFrom (replicate 600 (seenFrom (rotYXZ 0 3 0) (V3 0 0 700))))
+    check "a head held still is too little turning" $
+        isNothing (calibratedFrom (replicate 600 (seenFrom (rotYXZ 0 3 0) (V3 0 0 700))))
 
-    check "identify" $ identify trackClip id [(297, 154), (254, 122), (249, 154)] == Just ((249, 154), (297, 154), (254, 122))
+    check "identify" $
+        identify trackClip id [(297, 154), (254, 122), (249, 154)] == Just ((249, 154), (297, 154), (254, 122))
 
     -- The clip's sides are the wearer's; the model's are the camera's.
     case clipShape 70 100 120 of
@@ -203,14 +227,14 @@ properties =
         , testProperty "which blob is which reflector doesn't depend on the order blobs come in" $
             \(AClip m) (InPicture a) (InPicture b) (InPicture c) -> forAnyOrder [a, b, c] $ \shuffled ->
                 identify m id shuffled === identify m (id :: (Double, Double) -> (Double, Double)) [a, b, c]
-        , -- Solving stops once a step gains less than a hundredth of a
+          -- Solving stops once a step gains less than a hundredth of a
           -- pixel, squared, so the pose it stops at shows the reflectors
           -- within that of where they were seen; how near the true pose
           -- that is depends on how squarely the triangle faces the camera,
           -- and is some hundredths of a degree and tenths of a mm at
           -- worst. A degree and a mm tell it from any other pose that
           -- fits: the mirror image is tens of degrees away.
-          testProperty "a clip seen from a pose near it is solved to that pose" $
+        , testProperty "a clip seen from a pose near it is solved to that pose" $
             \(ClipFacing m placing) (Nudge nudge) ->
                 let truth = placed placing
                     seen = (project defaultIntrinsics truth (mLeft m), project defaultIntrinsics truth (mRight m), project defaultIntrinsics truth (mTop m))
@@ -219,10 +243,10 @@ properties =
                         Just (solved, misfit) ->
                             let (turn, move) = poseChange (V3 0 0 0) truth solved
                              in counterexample (show (misfit, turn, move)) (misfit < 0.01 && turn < 1 && move < 1)
-        , -- Synth works out the centre of tape's light its own way (see
+          -- Synth works out the centre of tape's light its own way (see
           -- Note [Simulated frames] in "TrackKat.Synth"); 'centroidNoise'
           -- allows for the tracker's model of the tabs being off from it.
-          testProperty "tape on tabs shows where its model has it, and is solved nearer its pose than taken for points" $
+        , testProperty "tape on tabs shows where its model has it, and is solved nearer its pose than taken for points" $
             \(HeadTurned (y, p, r)) ->
                 let truth = headSeen bentWorn y p r
                     shown = [at | (at, _) <- tapeDiscs defaultIntrinsics tapeClip allLit truth]
@@ -316,7 +340,13 @@ data ClipSeen = ClipSeen Model Placing
 
 instance Arbitrary ClipSeen where
     arbitrary = elements clips >>= \m -> ClipSeen m <$> genSeen 180 trackedRange m
-    shrink = shrinkTo (ClipSeen trackClip (squarelyAhead trackedRange)) (\(ClipSeen m placing) -> [ClipSeen m' placing | m' <- earlier clips m, inView m' placing] ++ (ClipSeen m <$> shrinkSeen trackedRange m placing))
+    shrink =
+        shrinkTo
+            (ClipSeen trackClip (squarelyAhead trackedRange))
+            ( \(ClipSeen m placing) ->
+                [ClipSeen m' placing | m' <- earlier clips m, inView m' placing]
+                    ++ (ClipSeen m <$> shrinkSeen trackedRange m placing)
+            )
 
 -- | One of 'clips' as 'ClipSeen' has it, turned up to 25 degrees from
 -- squarely facing the camera.
@@ -325,7 +355,13 @@ data ClipFacing = ClipFacing Model Placing
 
 instance Arbitrary ClipFacing where
     arbitrary = elements clips >>= \m -> ClipFacing m <$> genSeen 25 trackedRange m
-    shrink = shrinkTo (ClipFacing trackClip (squarelyAhead trackedRange)) (\(ClipFacing m placing) -> [ClipFacing m' placing | m' <- earlier clips m, inView m' placing] ++ (ClipFacing m <$> shrinkSeen trackedRange m placing))
+    shrink =
+        shrinkTo
+            (ClipFacing trackClip (squarelyAhead trackedRange))
+            ( \(ClipFacing m placing) ->
+                [ClipFacing m' placing | m' <- earlier clips m, inView m' placing]
+                    ++ (ClipFacing m <$> shrinkSeen trackedRange m placing)
+            )
 
 -- | The user's clip, its reflectors tape on curved tabs.
 tapeClip :: Model
@@ -393,9 +429,9 @@ instance Arbitrary Mount where
 -- rows are level right, down and forward (see 'levelFromUp').
 levelTurn :: V3 -> M33
 levelTurn up = M33 (cross down forward) down forward
-  where
-    down = (-1) *^ normalize up
-    forward = normalize (V3 0 0 1 ^-^ (dot (V3 0 0 1) down *^ down))
+    where
+        down = (-1) *^ normalize up
+        forward = normalize (V3 0 0 1 ^-^ (dot (V3 0 0 1) down *^ down))
 
 -- | How far a guess is from a pose: up to 3 degrees and 10 mm each way, as
 -- a pose is from the frame before's.
@@ -422,13 +458,13 @@ instance Arbitrary Sides where
         c <- choose (abs (a - b) + 0.01 * (a + b), 0.99 * (a + b))
         pure (Sides (a, b, c))
     shrink (Sides sides) = Sides <$> shrinkTo (10, 10, 10) wholes sides
-      where
-        wholes (a, b, c) =
-            [ (a', b', c')
-            | (a', b', c') <- [(whole a, b, c), (a, whole b, c), (a, b, whole c)]
-            , c' > abs (a' - b') + 0.01 * (a' + b') && c' < 0.99 * (a' + b')
-            ]
-        whole x = fromIntegral (round x :: Int)
+        where
+            wholes (a, b, c) =
+                [ (a', b', c')
+                | (a', b', c') <- [(whole a, b, c), (a, whole b, c), (a, b, whole c)]
+                , c' > abs (a' - b') + 0.01 * (a' + b') && c' < 0.99 * (a' + b')
+                ]
+            whole x = fromIntegral (round x :: Int)
 
 -- | How many times the other two sides together a side too long for a
 -- triangle is.

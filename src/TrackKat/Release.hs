@@ -9,45 +9,47 @@
 -- install root, one folder per version, named by its numbers (@0.1.123@).
 -- A folder so named is complete: releases are unpacked beside it, under the
 -- name with 'partialSuffix', and renamed when done.
-module TrackKat.Release (
-    -- * Versions
-    Version,
-    versionNumbers,
-    parseVersion,
-    renderVersion,
-    describeVersion,
-    versionFolder,
-    folderVersion,
+module TrackKat.Release
+    ( -- * Versions
+      Version
+    , versionNumbers
+    , parseVersion
+    , renderVersion
+    , describeVersion
+    , versionFolder
+    , folderVersion
 
-    -- * Release metadata
-    Release (..),
-    parseRelease,
-    Location (..),
-    parseLocation,
-    releaseLocation,
-    sameDigest,
-    LookFailure (..),
-    httpFailure,
-    windowsFailure,
+      -- * Release metadata
+    , Release (..)
+    , parseRelease
+    , Location (..)
+    , parseLocation
+    , releaseLocation
+    , sameDigest
+    , LookFailure (..)
+    , httpFailure
+    , windowsFailure
 
-    -- * Files
-    releaseFiles,
-    deletionOrder,
-    settingsFiles,
-    partialSuffix,
-    extractRelease,
+      -- * Files
+    , releaseFiles
+    , deletionOrder
+    , settingsFiles
+    , partialSuffix
+    , extractRelease
 
-    -- * Decisions
-    Placement (..),
-    placement,
-    Offer (..),
-    offer,
-    newerInstalled,
-    staleFolders,
-    Leftover (..),
-    leftover,
-) where
+      -- * Decisions
+    , Placement (..)
+    , placement
+    , Offer (..)
+    , offer
+    , newerInstalled
+    , staleFolders
+    , Leftover (..)
+    , leftover
+    )
+where
 
+import Codec.Archive.Zip (Entry (..), fromEntry, toArchiveOrFail, zEntries)
 import Control.Exception (IOException, try)
 import Control.Monad (forM_, unless)
 import qualified Data.ByteString as B
@@ -58,8 +60,6 @@ import Data.Maybe (listToMaybe)
 import Data.Ord (Down (..))
 import System.Directory (createDirectory)
 import System.FilePath (dropTrailingPathSeparator, equalFilePath, isAbsolute, splitFileName, takeDirectory, (</>))
-
-import Codec.Archive.Zip (Entry (..), fromEntry, toArchiveOrFail, zEntries)
 
 import TrackKat.Number (parseNatural, renderNatural)
 import TrackKat.World (Seconds, seconds)
@@ -83,14 +83,14 @@ versionNumbers (Version ns _) = ns
 parseVersion :: String -> Maybe Version
 parseVersion s = case break (== '+') s of
     (numbers, rest) -> Version <$> traverse number (splitOn '.' numbers) <*> build rest
-  where
-    number n
-        | length n <= 9 = fromInteger <$> parseNatural n
-        | otherwise = Nothing
-    build "" = Just Nothing
-    build ('+' : b)
-        | not (null b), all (\c -> isAlphaNum c || c `elem` ".-") b = Just (Just b)
-    build _ = Nothing
+    where
+        number n
+            | length n <= 9 = fromInteger <$> parseNatural n
+            | otherwise = Nothing
+        build "" = Just Nothing
+        build ('+' : b)
+            | not (null b), all (\c -> isAlphaNum c || c `elem` ".-") b = Just (Just b)
+        build _ = Nothing
 
 -- | A version as 'parseVersion' reads it.
 renderVersion :: Version -> String
@@ -183,8 +183,8 @@ httpFailure :: String -> Int -> LookFailure
 httpFailure url status
     | status == 404 || (status >= 500 && status <= 599) = Unavailable described
     | otherwise = LookFailed described
-  where
-    described = url ++ ": HTTP status " ++ show status
+    where
+        described = url ++ ": HTTP status " ++ show status
 
 -- | What a WinHTTP error means, for a URL: the server's name not found, or
 -- no connection to it made or kept, is 'Offline'; others 'LookFailed'.
@@ -192,11 +192,11 @@ windowsFailure :: String -> Int -> LookFailure
 windowsFailure url code
     | code `elem` unreachable = Offline described
     | otherwise = LookFailed described
-  where
-    -- timed out, name not resolved, can't connect, connection aborted or
-    -- reset
-    unreachable = [12002, 12007, 12029, 12030, 12031]
-    described = url ++ ": Windows error " ++ show code
+    where
+        -- timed out, name not resolved, can't connect, connection aborted or
+        -- reset
+        unreachable = [12002, 12007, 12029, 12030, 12031]
+        described = url ++ ": Windows error " ++ show code
 
 -- | The files of a release, as its zip has them and as installing copies
 -- them from a folder it was unzipped to. CI checks the zip against this.
@@ -218,12 +218,12 @@ releaseFiles =
 -- which hands over to the newest.
 deletionOrder :: [FilePath] -> [FilePath]
 deletionOrder = sortOn rank
-  where
-    rank f = case map toLower f of
-        "npclient64.dll" -> 0 :: Int
-        "npclient.dll" -> 1
-        "trackkat.exe" -> 3
-        _ -> 2
+    where
+        rank f = case map toLower f of
+            "npclient64.dll" -> 0 :: Int
+            "npclient.dll" -> 1
+            "trackkat.exe" -> 3
+            _ -> 2
 
 -- | The files trackkat keeps settings and what it learns in, in
 -- @%APPDATA%\\trackkat@.
@@ -254,13 +254,14 @@ extractRelease zipFile dest =
                             try
                                 ( do
                                     createDirectory dest
-                                    forM_ (zEntries archive) $ \e -> BL.writeFile (dest </> eRelativePath e) (fromEntry e)
+                                    forM_ (zEntries archive) $ \e ->
+                                        BL.writeFile (dest </> eRelativePath e) (fromEntry e)
                                 )
                                 >>= \case
                                     Left e -> pure (Left (show (e :: IOException)))
                                     Right () -> pure (Right ())
-  where
-    plainName n = not (null n) && n `notElem` [".", ".."] && all (`notElem` "/\\:") n
+    where
+        plainName n = not (null n) && n `notElem` [".", ".."] && all (`notElem` "/\\:") n
 
 -- | Where trackkat runs from: an installed version's folder, or anywhere
 -- else.
@@ -274,8 +275,8 @@ placement root dir
     , Just v <- folderVersion name =
         Installed v
     | otherwise = Portable
-  where
-    (parent, name) = splitFileName (dropTrailingPathSeparator dir)
+    where
+        (parent, name) = splitFileName (dropTrailingPathSeparator dir)
 
 -- | What trackkat's window offers.
 data Offer
@@ -316,11 +317,11 @@ newest = listToMaybe . sortOn Down
 staleFolders :: Placement -> [(String, Seconds)] -> [String]
 staleFolders Portable _ = []
 staleFolders (Installed own) entries = [n | (n, untouched) <- entries, stale n untouched]
-  where
-    -- Unpacking younger than an hour may be another trackkat's, installing.
-    stale n untouched
-        | partialSuffix `isSuffixOf` n = untouched >= seconds 3600
-        | otherwise = maybe False (< own) (folderVersion n)
+    where
+        -- Unpacking younger than an hour may be another trackkat's, installing.
+        stale n untouched
+            | partialSuffix `isSuffixOf` n = untouched >= seconds 3600
+            | otherwise = maybe False (< own) (folderVersion n)
 
 -- | What to do with a settings file found beside trackkat.exe, as older
 -- versions kept them.
@@ -346,48 +347,62 @@ parseJson :: String -> Maybe Json
 parseJson s = case value (dropWhile isSpace s) of
     Just (j, rest) | all isSpace rest -> Just j
     _ -> Nothing
-  where
-    value = \case
-        '{' : rest -> members [] (skip rest)
-        '[' : rest -> elements [] (skip rest)
-        '"' : rest -> (\(str, r) -> (JString str, r)) <$> string rest
-        't' : 'r' : 'u' : 'e' : rest -> Just (JBool True, rest)
-        'f' : 'a' : 'l' : 's' : 'e' : rest -> Just (JBool False, rest)
-        'n' : 'u' : 'l' : 'l' : rest -> Just (JNull, rest)
-        str@(c : _) | c == '-' || isDigit c -> let (n, rest) = span (`elem` "+-.eE0123456789") str in Just (JNumber n, rest)
-        _ -> Nothing
-    skip = dropWhile isSpace
-    members acc = \case
-        '}' : rest | null acc -> Just (JObject [], rest)
-        '"' : rest -> do
-            (k, r1) <- string rest
-            r2 <- case skip r1 of
-                ':' : r -> Just (skip r)
-                _ -> Nothing
-            (v, r3) <- value r2
-            case skip r3 of
-                ',' : r -> members ((k, v) : acc) (skip r)
-                '}' : r -> Just (JObject (reverse ((k, v) : acc)), r)
-                _ -> Nothing
-        _ -> Nothing
-    elements acc = \case
-        ']' : rest | null acc -> Just (JArray [], rest)
-        str -> do
-            (v, r1) <- value str
-            case skip r1 of
-                ',' : r -> elements (v : acc) (skip r)
-                ']' : r -> Just (JArray (reverse (v : acc)), r)
-                _ -> Nothing
-    string = go []
-      where
-        go acc = \case
-            '"' : rest -> Just (reverse acc, rest)
-            '\\' : c : rest -> case c of
-                'u' | (h, rest') <- splitAt 4 rest, length h == 4, all isHexDigit h -> go (chr (foldl (\n d -> n * 16 + digitToInt d) 0 h) : acc) rest'
-                _ -> (\e -> go (e : acc) rest) =<< lookup c escapes
-            c : rest | c >= ' ' -> go (c : acc) rest
+    where
+        value = \case
+            '{' : rest -> members [] (skip rest)
+            '[' : rest -> elements [] (skip rest)
+            '"' : rest -> (\(str, r) -> (JString str, r)) <$> string rest
+            't' : 'r' : 'u' : 'e' : rest -> Just (JBool True, rest)
+            'f' : 'a' : 'l' : 's' : 'e' : rest -> Just (JBool False, rest)
+            'n' : 'u' : 'l' : 'l' : rest -> Just (JNull, rest)
+            str@(c : _)
+                | c == '-' || isDigit c -> let (n, rest) = span (`elem` "+-.eE0123456789") str in Just (JNumber n, rest)
             _ -> Nothing
-        escapes = [('"', '"'), ('\\', '\\'), ('/', '/'), ('b', '\b'), ('f', '\f'), ('n', '\n'), ('r', '\r'), ('t', '\t')]
+        skip = dropWhile isSpace
+        members acc = \case
+            '}' : rest | null acc -> Just (JObject [], rest)
+            '"' : rest -> do
+                (k, r1) <- string rest
+                r2 <- case skip r1 of
+                    ':' : r -> Just (skip r)
+                    _ -> Nothing
+                (v, r3) <- value r2
+                case skip r3 of
+                    ',' : r -> members ((k, v) : acc) (skip r)
+                    '}' : r -> Just (JObject (reverse ((k, v) : acc)), r)
+                    _ -> Nothing
+            _ -> Nothing
+        elements acc = \case
+            ']' : rest | null acc -> Just (JArray [], rest)
+            str -> do
+                (v, r1) <- value str
+                case skip r1 of
+                    ',' : r -> elements (v : acc) (skip r)
+                    ']' : r -> Just (JArray (reverse (v : acc)), r)
+                    _ -> Nothing
+        string = go []
+            where
+                go acc = \case
+                    '"' : rest -> Just (reverse acc, rest)
+                    '\\' : c : rest -> case c of
+                        'u'
+                            | (h, rest') <- splitAt 4 rest
+                            , length h == 4
+                            , all isHexDigit h ->
+                                go (chr (foldl (\n d -> n * 16 + digitToInt d) 0 h) : acc) rest'
+                        _ -> (\e -> go (e : acc) rest) =<< lookup c escapes
+                    c : rest | c >= ' ' -> go (c : acc) rest
+                    _ -> Nothing
+                escapes =
+                    [ ('"', '"')
+                    , ('\\', '\\')
+                    , ('/', '/')
+                    , ('b', '\b')
+                    , ('f', '\f')
+                    , ('n', '\n')
+                    , ('r', '\r')
+                    , ('t', '\t')
+                    ]
 
 splitOn :: Char -> String -> [String]
 splitOn c str = case break (== c) str of

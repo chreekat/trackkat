@@ -16,7 +16,18 @@ import Foreign.Ptr (Ptr, nullPtr, wordPtrToPtr)
 import Graphics.Win32.GDI.Types (HWND)
 import Graphics.Win32.Message (wM_CLOSE, wM_COMMAND, wM_GETMINMAXINFO, wM_SIZE, wM_VSCROLL)
 import Graphics.Win32.Misc (iDCANCEL, iDOK)
-import Graphics.Win32.Window (WindowClosure, adjustWindowRect, defWindowProc, getClientRect, getParent, getWindowRect, sW_HIDE, wS_MAXIMIZEBOX, wS_OVERLAPPEDWINDOW, wS_VSCROLL)
+import Graphics.Win32.Window
+    ( WindowClosure
+    , adjustWindowRect
+    , defWindowProc
+    , getClientRect
+    , getParent
+    , getWindowRect
+    , sW_HIDE
+    , wS_MAXIMIZEBOX
+    , wS_OVERLAPPEDWINDOW
+    , wS_VSCROLL
+    )
 import System.Win32.Info (sM_CXVSCROLL)
 import System.Win32.Types (BOOL, INT, WPARAM)
 
@@ -39,9 +50,9 @@ foreign import ccall unsafe "windows.h GetClassNameW" c_GetClassName :: HWND -> 
 -- | How the window is scrolled.
 data Scrolling = Scrolling
     { scrollOffset :: IORef Int
-    -- ^ how far its content is scrolled up, in pixels
+      -- ^ how far its content is scrolled up, in pixels
     , fitting :: IORef Bool
-    -- ^ whether 'fit' is under way, and the window's sizing is its own
+      -- ^ whether 'fit' is under way, and the window's sizing is its own
     }
 
 -- | Make the window, hidden, named for the version shown, reporting what
@@ -50,9 +61,16 @@ makeMain :: Kit -> (String -> IO ()) -> IO () -> IO (Either Int HWND)
 makeMain kit report save = do
     sc <- Scrolling <$> newIORef 0 <*> newIORef False
     version <- shownVersion <$> snapshot
-    ownWindow report "The window" "trackkat_window" ("trackkat " ++ version) (wS_OVERLAPPEDWINDOW .&. complement wS_MAXIMIZEBOX) (s contentWidth, s contentHeight) (mainProc kit save sc)
-  where
-    s = scaled kit . fromIntegral
+    ownWindow
+        report
+        "The window"
+        "trackkat_window"
+        ("trackkat " ++ version)
+        (wS_OVERLAPPEDWINDOW .&. complement wS_MAXIMIZEBOX)
+        (s contentWidth, s contentHeight)
+        (mainProc kit save sc)
+    where
+        s = scaled kit . fromIntegral
 
 mainProc :: Kit -> IO () -> Scrolling -> WindowClosure
 mainProc kit save sc w msg wp lp
@@ -98,8 +116,8 @@ windowProc kit sc w msg wp lp
     | msg == wM_CLOSE = hide
     | msg == wM_COMMAND && wp .&. 0xFFFF == fromIntegral iDCANCEL = hide
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    hide = showWindow w (fromIntegral sW_HIDE) >> pure 0
+    where
+        hide = showWindow w (fromIntegral sW_HIDE) >> pure 0
 
 -- | What a scroll bar's message asks, given where its box is dragged.
 barScroll :: WPARAM -> Int -> Maybe Scroll
@@ -137,8 +155,8 @@ fit kit sc w = do
         when (fromIntegral right /= s contentWidth) $ do
             (l, t, r, b) <- getWindowRect w
             resizeWindow w (fromIntegral (r - l) + s contentWidth - fromIntegral right, fromIntegral (b - t))
-  where
-    s = scaled kit . fromIntegral
+    where
+        s = scaled kit . fromIntegral
 
 -- | Keep the window as wide as its content and scroll bar, if it has one,
 -- and no taller than its content, in a MINMAXINFO.
@@ -150,5 +168,5 @@ limit kit w info = do
     let width = fromIntegral (r - l) + bar
     setMinTrackSize info width (fromIntegral (scaled kit 240))
     setMaxTrackSize info width (fromIntegral (b - t))
-  where
-    s = fromIntegral . scaled kit . fromIntegral
+    where
+        s = fromIntegral . scaled kit . fromIntegral

@@ -3,31 +3,32 @@
 
 -- | trackkat.exe's Windows plumbing: see cbits/windows.c, cbits/trackir.c
 -- and cbits/joystick.c.
-module TrackKat.Windows (
-    ConsoleOutput (..),
-    consoleOutput,
-    openShared,
-    publish,
-    recenterCount,
-    gamesTracking,
-    trackingGameName,
-    singleInstance,
-    setNPClientPath,
-    findTrackIRFolder,
-    StandInProblem (..),
-    startTrackIRStandIn,
-    takeTrackIRGame,
-    scrambledGameName,
-    trackIRServed,
-    gameProcess,
-    windowProcess,
-    Watched (..),
-    startHotkeys,
-    rebindHotkeys,
-    takeKeyEdges,
-    JoystickEvent (..),
-    takeJoystickEvents,
-) where
+module TrackKat.Windows
+    ( ConsoleOutput (..)
+    , consoleOutput
+    , openShared
+    , publish
+    , recenterCount
+    , gamesTracking
+    , trackingGameName
+    , singleInstance
+    , setNPClientPath
+    , findTrackIRFolder
+    , StandInProblem (..)
+    , startTrackIRStandIn
+    , takeTrackIRGame
+    , scrambledGameName
+    , trackIRServed
+    , gameProcess
+    , windowProcess
+    , Watched (..)
+    , startHotkeys
+    , rebindHotkeys
+    , takeKeyEdges
+    , JoystickEvent (..)
+    , takeJoystickEvents
+    )
+where
 
 import Data.Bits (shiftL, shiftR, (.&.), (.|.))
 import Data.List (isSuffixOf)
@@ -56,16 +57,20 @@ foreign import ccall unsafe "hts_single_instance" c_single_instance :: IO CInt
 foreign import ccall safe "hts_set_npclient_path" c_set_npclient_path :: CWString -> IO CInt
 foreign import ccall safe "hts_find_trackir_dir" c_find_trackir_dir :: CWString -> CInt -> IO CInt
 foreign import ccall safe "hts_trackir_start" c_trackir_start :: CULong -> CULLong -> CULLong -> CInt -> CInt -> IO CInt
+
 foreign import ccall unsafe "hts_trackir_served"
     c_trackir_served :: Ptr CULong -> Ptr CULLong -> Ptr CULLong -> Ptr CInt -> Ptr CInt -> IO CLong
+
 foreign import ccall unsafe "hts_process_started" c_process_started :: CULong -> Ptr CULLong -> IO CInt
 foreign import ccall unsafe "hts_window_process" c_window_process :: CULLong -> IO CULong
 foreign import ccall unsafe "hts_trackir_take_game" c_trackir_take_game :: IO CInt
 foreign import ccall unsafe "hts_scrambled_game" c_scrambled_game :: CInt -> IO CString
 foreign import ccall unsafe "hts_watch" c_watch :: CInt -> Ptr CInt -> Ptr CWString -> Ptr CInt -> Ptr CInt -> IO ()
 foreign import ccall safe "hts_hotkeys_start" c_hotkeys_start :: Ptr CInt -> Ptr CInt -> IO CInt
+
 foreign import ccall unsafe "hts_key_edge"
     c_key_edge :: Ptr CInt -> CWString -> CInt -> Ptr CInt -> Ptr CInt -> Ptr CDouble -> IO CInt
+
 foreign import ccall unsafe "hts_joystick_event" c_joystick_event :: CWString -> CInt -> Ptr CInt -> Ptr CInt -> IO CInt
 
 -- | Where what trackkat.exe prints goes. A GUI program, it has no console
@@ -115,8 +120,8 @@ trackingGameName :: IO (Maybe String)
 trackingGameName = allocaArray size $ \buf -> do
     found <- c_tracking_game_name buf (fromIntegral size)
     if found /= 0 then Just <$> peekCWString buf else pure Nothing
-  where
-    size = 64
+    where
+        size = 64
 
 -- | Claim the right to be the one running trackkat; False if another is.
 singleInstance :: IO Bool
@@ -135,8 +140,8 @@ findTrackIRFolder :: IO (Maybe FilePath)
 findTrackIRFolder = allocaArray size $ \buf -> do
     found <- c_find_trackir_dir buf (fromIntegral size)
     if found /= 0 then Just <$> peekCWString buf else pure Nothing
-  where
-    size = 260
+    where
+        size = 260
 
 -- | Why trackkat can't stand in for NaturalPoint's software.
 data StandInProblem
@@ -154,16 +159,16 @@ startTrackIRStandIn served =
         0 -> pure (Right ())
         -1 -> pure (Left TrackIRSoftwareRunning)
         e -> pure (Left (StandInFailed (fromIntegral e)))
-  where
-    start = case served of
-        Nothing -> c_trackir_start 0 0 0 (-1) 0
-        Just g ->
-            c_trackir_start
-                (fromIntegral (servedProcess g))
-                (maybe 0 fromIntegral (servedStarted g))
-                (fromIntegral (servedWindow g))
-                (maybe (-1) fromIntegral (servedProfile g))
-                (case servedTracking g of TrackingStarted -> 1; TrackingStopped -> 0)
+    where
+        start = case served of
+            Nothing -> c_trackir_start 0 0 0 (-1) 0
+            Just g ->
+                c_trackir_start
+                    (fromIntegral (servedProcess g))
+                    (maybe 0 fromIntegral (servedStarted g))
+                    (fromIntegral (servedWindow g))
+                    (maybe (-1) fromIntegral (servedProfile g))
+                    (case servedTracking g of TrackingStarted -> 1; TrackingStopped -> 0)
 
 -- | The game the stand-in for NaturalPoint's software serves, if any, with
 -- a count that changes whenever it does.
@@ -200,7 +205,8 @@ gameProcess pid = alloca $ \started ->
 
 -- | The process a window belongs to, if the window is open.
 windowProcess :: Word64 -> IO (Maybe Int)
-windowProcess window = (\p -> if p == 0 then Nothing else Just (fromIntegral p)) <$> c_window_process (fromIntegral window)
+windowProcess window =
+    (\p -> if p == 0 then Nothing else Just (fromIntegral p)) <$> c_window_process (fromIntegral window)
 
 -- | The profile ID a game has given NaturalPoint's NPClient since the last
 -- call, with the game's name if its data is scrambled.
@@ -242,20 +248,20 @@ rebindHotkeys keys =
                 withArray (map index keys) $ \indexes ->
                     withArray (map button keys) $ \buttons ->
                         c_watch (fromIntegral n) codes namesP indexes buttons
-  where
-    -- As hts_watch in cbits/windows.c takes them.
-    code (Key mods key) = fromIntegral (modifierMask mods `shiftL` 16 .|. virtualKey key)
-    code JoystickButton{} = 0
-    name (Key _ _) = Nothing
-    name (JoystickButton (Joystick j _) _) = Just j
-    index (Key _ _) = 0
-    index (JoystickButton (Joystick _ i) _) = fromIntegral i
-    button (Key _ _) = 0
-    button (JoystickButton _ b) = fromIntegral b
-    -- Each name as a C string, or null for none, while the action runs.
-    withNames :: [Maybe String] -> ([CWString] -> IO a) -> IO a
-    withNames [] act = act []
-    withNames (m : ms) act = maybe ($ nullPtr) withCWString m $ \p -> withNames ms (act . (p :))
+    where
+        -- As hts_watch in cbits/windows.c takes them.
+        code (Key mods key) = fromIntegral (modifierMask mods `shiftL` 16 .|. virtualKey key)
+        code JoystickButton{} = 0
+        name (Key _ _) = Nothing
+        name (JoystickButton (Joystick j _) _) = Just j
+        index (Key _ _) = 0
+        index (JoystickButton (Joystick _ i) _) = fromIntegral i
+        button (Key _ _) = 0
+        button (JoystickButton _ b) = fromIntegral b
+        -- Each name as a C string, or null for none, while the action runs.
+        withNames :: [Maybe String] -> ([CWString] -> IO a) -> IO a
+        withNames [] act = act []
+        withNames (m : ms) act = maybe ($ nullPtr) withCWString m $ \p -> withNames ms (act . (p :))
 
 -- | The watched keys' and buttons' presses and releases since the last
 -- call, oldest first, given the moment now, which each is timed back from.
@@ -276,12 +282,18 @@ takeKeyEdges now = alloca $ \code -> allocaArray nameLength $ \name -> alloca $ 
             key <-
                 if c /= (0 :: Int)
                     then pure (keyFromCodes (c `shiftR` 16) (c .&. 0xFFFF))
-                    else fmap Just (JoystickButton <$> (Joystick <$> peekCWString name <*> (fromIntegral <$> peek index)) <*> (fromIntegral <$> peek button))
+                    else
+                        fmap
+                            Just
+                            ( JoystickButton
+                                <$> (Joystick <$> peekCWString name <*> (fromIntegral <$> peek index))
+                                <*> (fromIntegral <$> peek button)
+                            )
             maybe id ((:) . KeyEdge (now .+^ seconds (negate ago)) way) key <$> next
     next
-  where
-    -- As JOYSTICK_NAME_LEN in cbits/joystick.h.
-    nameLength = 128
+    where
+        -- As JOYSTICK_NAME_LEN in cbits/joystick.h.
+        nameLength = 128
 
 -- | Joystick events since the last call, oldest first.
 takeJoystickEvents :: IO [JoystickEvent]
@@ -295,6 +307,6 @@ takeJoystickEvents = allocaArray nameLength $ \name -> alloca $ \index -> alloca
                 3 -> (:) <$> (Pressed <$> joystick <*> (fromIntegral <$> peek button)) <*> next
                 _ -> pure []
     next
-  where
-    -- As JOYSTICK_NAME_LEN in cbits/joystick.h.
-    nameLength = 128
+    where
+        -- As JOYSTICK_NAME_LEN in cbits/joystick.h.
+        nameLength = 128

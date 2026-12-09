@@ -27,11 +27,30 @@ tests = group "Match" $ do
     -- A match's rank is what its terms come to: what the frame shows of
     -- each reflector, the shift taken out, and the shift.
     let face = headSeen bentWorn 0 0 0
-        found = matches (expectedAt face) 5 ((findBlobs . renderDiscs) (((340, 288), 3) : pointDiscs defaultIntrinsics clipBent allLit (headSeen bentWorn 3 1 0)))
+        found =
+            matches
+                (expectedAt face)
+                5
+                ( (findBlobs . renderDiscs)
+                    (((340, 288), 3) : pointDiscs defaultIntrinsics clipBent allLit (headSeen bentWorn 3 1 0))
+                )
     checkShowing "a match's terms are its rank" (show (map (Term.renderFindings . matchJudged) (take 1 found))) $
         not (null found)
             && and [abs (sum (map (nats . findingScore) (matchJudged m)) - nats (matchRank m)) < 1e-9 | m <- found]
-            && map (map (brief . findingName) . matchJudged) (take 1 found) == [["left shows", "left place", "left size", "right shows", "right place", "right size", "top shows", "top place", "top size", "alike", "shift"]]
+            && map (map (brief . findingName) . matchJudged) (take 1 found)
+                == [ [ "left shows"
+                     , "left place"
+                     , "left size"
+                     , "right shows"
+                     , "right place"
+                     , "right size"
+                     , "top shows"
+                     , "top place"
+                     , "top size"
+                     , "alike"
+                     , "shift"
+                     ]
+                   ]
     tree properties
 
 -- | What is expected of the clip's reflectors at a pose, nothing learnt
@@ -93,7 +112,7 @@ properties =
 data SeenClip = SeenClip
     { scenePlacing :: Placing
     , sceneOff :: [(Double, Double)]
-    -- ^ how far off each reflector's blob is; none for not at all
+      -- ^ how far off each reflector's blob is; none for not at all
     , sceneSizes :: [Int]
     , sceneStrays :: [((Double, Double), Int)]
     }
@@ -108,10 +127,14 @@ predicted scene = map (project defaultIntrinsics (scenePose scene)) [mLeft clipB
 
 blobsOf :: SeenClip -> [Blob]
 blobsOf scene =
-    zipWith3 (\(u, v) (du, dv) size -> blob (u + du, v + dv) size) (predicted scene) (sceneOff scene ++ repeat (0, 0)) (sceneSizes scene)
+    zipWith3
+        (\(u, v) (du, dv) size -> blob (u + du, v + dv) size)
+        (predicted scene)
+        (sceneOff scene ++ repeat (0, 0))
+        (sceneSizes scene)
         ++ map (uncurry blob) (sceneStrays scene)
-  where
-    blob (x, y) size = Blob x y size (200 * size) (fromIntegral size / (4 * pi)) (fromIntegral size / (4 * pi)) 0
+    where
+        blob (x, y) size = Blob x y size (200 * size) (fromIntegral size / (4 * pi)) (fromIntegral size / (4 * pi)) 0
 
 -- | One of a scene's reflectors as two blobs: which, the bigger blob's
 -- share of its pixels, which way the smaller is from the bigger, in
@@ -128,7 +151,12 @@ data Broken = Broken
     deriving (Eq, Show)
 
 instance Arbitrary Broken where
-    arbitrary = Broken <$> chooseInt (0, 2) <*> choose (0.5, 0.8) <*> choose (0, 2 * pi) <*> oneof [choose (0.1, 0.99), choose (1.01, 1.4)]
+    arbitrary =
+        Broken
+            <$> chooseInt (0, 2)
+            <*> choose (0.5, 0.8)
+            <*> choose (0, 2 * pi)
+            <*> oneof [choose (0.1, 0.99), choose (1.01, 1.4)]
     shrink =
         shrinkTo
             (Broken 0 0.5 0 0.5)
@@ -142,18 +170,21 @@ instance Arbitrary Broken where
 brokenIn :: Broken -> SeenClip -> SeenClip
 brokenIn (Broken which share angle reach) scene =
     scene
-        { sceneOff = [if i == which then (negate smaller * apart * cos angle, negate smaller * apart * sin angle) else (0, 0) | i <- [0 .. 2]]
+        { sceneOff =
+            [ if i == which then (negate smaller * apart * cos angle, negate smaller * apart * sin angle) else (0, 0)
+            | i <- [0 .. 2]
+            ]
         , sceneSizes = [if i == which then big else size | (i, size) <- zip [0 ..] (sceneSizes scene)]
         , sceneStrays = [((u + bigger * apart * cos angle, v + bigger * apart * sin angle), small)]
         }
-  where
-    whole = sceneSizes scene !! which
-    big = round (share * fromIntegral whole) :: Int
-    small = whole - big
-    bigger = fromIntegral big / fromIntegral whole :: Double
-    smaller = 1 - bigger
-    apart = reach * sqrt (fromIntegral whole / pi) / bigger
-    (u, v) = predicted scene !! which
+    where
+        whole = sceneSizes scene !! which
+        big = round (share * fromIntegral whole) :: Int
+        small = whole - big
+        bigger = fromIntegral big / fromIntegral whole :: Double
+        smaller = 1 - bigger
+        apart = reach * sqrt (fromIntegral whole / pi) / bigger
+        (u, v) = predicted scene !! which
 
 -- | A clip seen whole with its reflectors well apart in the picture, each
 -- blob within 3 pixels of where its reflector is, and up to four strays
@@ -167,7 +198,12 @@ instance Arbitrary SeenClip where
         off <- vectorOf 3 ((,) <$> choose (-3, 3) <*> choose (-3, 3))
         sizes <- vectorOf 3 (chooseInt (30, 300))
         count <- chooseInt (0, 4)
-        strays <- vectorOf count (((,) <$> ((,) <$> choose (0, 640) <*> choose (0, 480)) <*> chooseInt (30, 300)) `suchThat` (\stray -> laidOut (SeenClip placing [] [] [stray])))
+        strays <-
+            vectorOf
+                count
+                ( ((,) <$> ((,) <$> choose (0, 640) <*> choose (0, 480)) <*> chooseInt (30, 300))
+                    `suchThat` (\stray -> laidOut (SeenClip placing [] [] [stray]))
+                )
         pure (SeenClip placing off sizes strays)
     shrink =
         shrinkParts
@@ -187,13 +223,19 @@ newtype AsExpected = AsExpected SeenClip
 instance Arbitrary AsExpected where
     arbitrary = do
         scene <- arbitrary
-        off <- vectorOf 3 ((\far turn -> (spread * sqrt far * cos turn, spread * sqrt far * sin turn)) <$> choose (0, 1) <*> choose (0, 2 * pi))
+        off <-
+            vectorOf
+                3
+                ( (\far turn -> (spread * sqrt far * cos turn, spread * sqrt far * sin turn))
+                    <$> choose (0, 1)
+                    <*> choose (0, 2 * pi)
+                )
         least <- chooseInt (30, floor (300 / sameSizeFactor world))
         others <- vectorOf 2 (chooseInt (least, floor (fromIntegral least * sameSizeFactor world)))
         sizes <- shuffle (least : others)
         pure (AsExpected scene{sceneOff = off, sceneSizes = sizes})
-      where
-        spread = inPixels (centroidNoise world)
+        where
+            spread = inPixels (centroidNoise world)
     shrink (AsExpected scene) = AsExpected <$> shrink scene
 
 -- | Whether a scene's reflectors are 40 pixels or more apart in the
@@ -202,5 +244,5 @@ laidOut :: SeenClip -> Bool
 laidOut scene =
     and [distance a b >= 40 | (i, a) <- zip [0 :: Int ..] places, (j, b) <- zip [0 ..] places, i < j]
         && and [distance at place >= 60 | (at, _) <- sceneStrays scene, place <- places]
-  where
-    places = predicted scene
+    where
+        places = predicted scene

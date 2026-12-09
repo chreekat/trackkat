@@ -34,9 +34,17 @@ tests :: TestTree
 tests = group "Choose" $ do
     -- Three blobs that no pose of the clip puts its reflectors on, with
     -- nothing else known: likelier three strays than the clip.
-    let unlike = snd (makeOut knowing (clockAt 0) noTrail (sortBlobs noMask [roundBlob place 106 | place <- [(272, 394), (394, 279), (328, 410)]]))
+    let unlike =
+            snd
+                ( makeOut
+                    knowing
+                    (clockAt 0)
+                    noTrail
+                    (sortBlobs noMask [roundBlob place 106 | place <- [(272, 394), (394, 279), (328, 410)]])
+                )
     checkShowing "three blobs no pose of the clip fits aren't found as it, for where they are" (either (\(why, rivals) -> explainWhy why ++ explainRivals rivals) (const "found") unlike) $ case unlike of
-        Left (Why Afresh (Unfit [found]), Rival OutOfView _ : _) -> brief (findingName found) `elem` ["left place", "right place", "top place"]
+        Left (Why Afresh (Unfit [found]), Rival OutOfView _ : _) ->
+            brief (findingName found) `elem` ["left place", "right place", "top place"]
         _ -> False
     tree properties
 
@@ -177,7 +185,8 @@ sameMade (Right (Chosen way _ _ _, a)) (Right (Chosen way' _ _ _, b)) =
         , closeV 1e-6 (poseT (sightingPose a)) (poseT (sightingPose b))
         , sightingStrays a === sightingStrays b
         ]
-sameMade (Left (why, _)) (Left (why', _)) = counterexample (explainWhy why ++ " and " ++ explainWhy why') (sameWhy why why')
+sameMade (Left (why, _)) (Left (why', _)) =
+    counterexample (explainWhy why ++ " and " ++ explainWhy why') (sameWhy why why')
 sameMade _ _ = counterexample "one lost, one not" False
 
 -- | The clip at a pose where each reflector shows as a blob of its own,

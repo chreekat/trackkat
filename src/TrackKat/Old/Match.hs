@@ -5,20 +5,21 @@
 -- (they are tape, dim when seen at a slant), two can run together
 -- into one blob, one can break into two pieces, and other bright things
 -- can show up as extra blobs. See Note [Matching blobs].
-module TrackKat.Old.Match (
-    Three (..),
-    reflectors,
-    Size (..),
-    noSize,
-    Kind (..),
-    Sight (..),
-    Match (..),
-    matchScore,
-    sizeScore,
-    unseenScore,
-    matches,
-    bigEnoughForTwo,
-) where
+module TrackKat.Old.Match
+    ( Three (..)
+    , reflectors
+    , Size (..)
+    , noSize
+    , Kind (..)
+    , Sight (..)
+    , Match (..)
+    , matchScore
+    , sizeScore
+    , unseenScore
+    , matches
+    , bigEnoughForTwo
+    )
+where
 
 import Data.Foldable (toList)
 import Data.List (sortOn)
@@ -35,10 +36,10 @@ import TrackKat.World (World (..), inPixels, world)
 -- at 1 m (a blob's area goes with the inverse square of distance).
 data Size = Size
     { sizeLatest :: !Double
-    -- ^ in the last frame it was seen in
+      -- ^ in the last frame it was seen in
     , sizeUsual :: !Double
-    -- ^ the most it has been lately, faded since: no less than the latest
-    -- when that was seen, and nothing only if the reflector never was
+      -- ^ the most it has been lately, faded since: no less than the latest
+      -- when that was seen, and nothing only if the reflector never was
     }
     deriving (Eq, Show)
 
@@ -110,59 +111,68 @@ unseenScore = Score (negate (missingCost / squaredPixelsPerNat))
 -- each.
 matches :: Intrinsics -> Model -> Pose -> Three Size -> [Blob] -> [Match]
 matches k m pose sizes blobs = sortOn matchCost (separate ++ merged)
-  where
-    indexed = zip [0 :: Int ..] (take maxBlobs blobs)
-    metres = norm (poseT pose) / 1000
-    expected = fmap (\s -> sizeLatest s / (metres * metres)) sizes
-    predicted = fmap (seenAt k m pose) reflectors
-    singles = [([i], Sight (blobX b, blobY b) (pixels b) Whole) | (i, b) <- indexed]
-    pieces = [([i, j], rejoin a b) | (i, a) <- indexed, (j, b) <- indexed, i < j, together a b]
-    units = singles ++ pieces
-    -- Each reflector's few best candidates, by distance and size.
-    options = (\e q -> take 4 (sortOn (\(_, s) -> distance2 q (sightAt s) + sizeCost e (sightPixels s)) units)) <$> expected <*> predicted
-    unused used = length blobs - length used
-    usual = fmap (\s -> sizeUsual s / (metres * metres)) sizes
-    -- A reflector can go unseen, or share a blob, only if no blob left over
-    -- is half its usual size or more: that would be the reflector, seen far
-    -- from where it was predicted.
-    missingPlausible used size Nothing = size <= 0 || and [wholeFactor * pixels b < size | (i, b) <- indexed, i `notElem` used]
-    missingPlausible _ _ (Just _) = True
-    separate =
-        [ judged apartTerm (Apart (shiftedCost placed) (sum sized) (missingCost * fromIntegral (3 - length seen))) (fmap (fmap snd) chosen) (unused used)
-        | chosen <- traverse (Nothing :) (fmap (map Just) options)
-        , let seen = catMaybes (toList chosen)
-        , length seen >= 2
-        , let used = concatMap fst seen
-        , distinct used
-        , and (missingPlausible used <$> usual <*> chosen)
-        , let placed = catMaybes (toList ((\q -> fmap (\(_, s) -> (q, sightAt s))) <$> predicted <*> chosen))
-              sized = catMaybes (toList ((\e -> fmap (\(_, s) -> sizeCost e (sightPixels s))) <$> expected <*> chosen))
-        ]
-    merged =
-        [ judged sharingTerm sharing (place (Just si) (Just sj) (Just third)) (unused (i : thirdUsed))
-        | (qi, qj, qk, ei, ej, ek, ui, uj, otherOptions, place) <- pairs
-        , distance2 qi qj <= reach ei ej ^ (2 :: Int)
-        , (i, b) <- take 2 (sortOn (\(_, b) -> distance2 (between qi qj ei ej) (blobX b, blobY b)) indexed)
-        , let (si, sj) = splitMerged b qi qj ei ej
-        , (thirdUsed, third) <- take 1 [o | o@(us, _) <- otherOptions, i `notElem` us]
-        , missingPlausible (i : thirdUsed) ui Nothing && missingPlausible (i : thirdUsed) uj Nothing
-        , let sharing =
-                Sharing
-                    (shiftedCost [(qi, sightAt si), (qj, sightAt sj), (qk, sightAt third)])
-                    (sizeCost (ei + ej) (pixels b))
-                    (sizeCost ek (sightPixels third))
-        ]
-    Three qL qR qT = predicted
-    Three eL eR eT = expected
-    Three oL oR oT = options
-    Three uL uR uT = usual
-    pairs =
-        [ (qL, qR, qT, eL, eR, eT, uL, uR, oT, \a b c -> Three a b c)
-        , (qL, qT, qR, eL, eT, eR, uL, uT, oR, \a b c -> Three a c b)
-        , (qR, qT, qL, eR, eT, eL, uR, uT, oL, \a b c -> Three c a b)
-        ]
-    between (ui, vi) (uj, vj) ei ej =
-        let f = share ei ej in (f * ui + (1 - f) * uj, f * vi + (1 - f) * vj)
+    where
+        indexed = zip [0 :: Int ..] (take maxBlobs blobs)
+        metres = norm (poseT pose) / 1000
+        expected = fmap (\s -> sizeLatest s / (metres * metres)) sizes
+        predicted = fmap (seenAt k m pose) reflectors
+        singles = [([i], Sight (blobX b, blobY b) (pixels b) Whole) | (i, b) <- indexed]
+        pieces = [([i, j], rejoin a b) | (i, a) <- indexed, (j, b) <- indexed, i < j, together a b]
+        units = singles ++ pieces
+        -- Each reflector's few best candidates, by distance and size.
+        options =
+            (\e q -> take 4 (sortOn (\(_, s) -> distance2 q (sightAt s) + sizeCost e (sightPixels s)) units))
+                <$> expected
+                <*> predicted
+        unused used = length blobs - length used
+        usual = fmap (\s -> sizeUsual s / (metres * metres)) sizes
+        -- A reflector can go unseen, or share a blob, only if no blob left over
+        -- is half its usual size or more: that would be the reflector, seen far
+        -- from where it was predicted.
+        missingPlausible used size Nothing =
+            size <= 0 || and [wholeFactor * pixels b < size | (i, b) <- indexed, i `notElem` used]
+        missingPlausible _ _ (Just _) = True
+        separate =
+            [ judged
+                apartTerm
+                (Apart (shiftedCost placed) (sum sized) (missingCost * fromIntegral (3 - length seen)))
+                (fmap (fmap snd) chosen)
+                (unused used)
+            | chosen <- traverse (Nothing :) (fmap (map Just) options)
+            , let seen = catMaybes (toList chosen)
+            , length seen >= 2
+            , let used = concatMap fst seen
+            , distinct used
+            , and (missingPlausible used <$> usual <*> chosen)
+            , let placed = catMaybes (toList ((\q -> fmap (\(_, s) -> (q, sightAt s))) <$> predicted <*> chosen))
+                  sized =
+                    catMaybes (toList ((\e -> fmap (\(_, s) -> sizeCost e (sightPixels s))) <$> expected <*> chosen))
+            ]
+        merged =
+            [ judged sharingTerm sharing (place (Just si) (Just sj) (Just third)) (unused (i : thirdUsed))
+            | (qi, qj, qk, ei, ej, ek, ui, uj, otherOptions, place) <- pairs
+            , distance2 qi qj <= reach ei ej ^ (2 :: Int)
+            , (i, b) <- take 2 (sortOn (\(_, b) -> distance2 (between qi qj ei ej) (blobX b, blobY b)) indexed)
+            , let (si, sj) = splitMerged b qi qj ei ej
+            , (thirdUsed, third) <- take 1 [o | o@(us, _) <- otherOptions, i `notElem` us]
+            , missingPlausible (i : thirdUsed) ui Nothing && missingPlausible (i : thirdUsed) uj Nothing
+            , let sharing =
+                    Sharing
+                        (shiftedCost [(qi, sightAt si), (qj, sightAt sj), (qk, sightAt third)])
+                        (sizeCost (ei + ej) (pixels b))
+                        (sizeCost ek (sightPixels third))
+            ]
+        Three qL qR qT = predicted
+        Three eL eR eT = expected
+        Three oL oR oT = options
+        Three uL uR uT = usual
+        pairs =
+            [ (qL, qR, qT, eL, eR, eT, uL, uR, oT, \a b c -> Three a b c)
+            , (qL, qT, qR, eL, eT, eR, uL, uT, oR, \a b c -> Three a c b)
+            , (qR, qT, qL, eR, eT, eL, uR, uT, oL, \a b c -> Three c a b)
+            ]
+        between (ui, vi) (uj, vj) ei ej =
+            let f = share ei ej in (f * ui + (1 - f) * uj, f * vi + (1 - f) * vj)
 
 -- | The costs, in squared pixels, of a match with each reflector seen
 -- apart or not at all: of the places, of the sizes, and of any unseen.
@@ -190,7 +200,9 @@ apartTerm =
 sharingTerm :: Term Sharing
 sharingTerm =
     ( squaredPixels (Name "places" "the reflectors aren't where they were expected") (\(Sharing places _ _) -> places)
-        <> squaredPixels (Name "shared size" "two reflectors run together aren't the size of both") (\(Sharing _ shared _) -> shared)
+        <> squaredPixels
+            (Name "shared size" "two reflectors run together aren't the size of both")
+            (\(Sharing _ shared _) -> shared)
     )
         <> squaredPixels (Name "third size" "the third reflector isn't the size it was") (\(Sharing _ _ third) -> third)
 
@@ -232,10 +244,10 @@ sizeCost expected actual
 -- their mean offset, plus a tenth of that offset's square.
 shiftedCost :: [((Double, Double), (Double, Double))] -> Double
 shiftedCost pts = sum [distance2 (u - du, v - dv) (pu, pv) | ((pu, pv), (u, v)) <- pts] + 0.1 * (du * du + dv * dv)
-  where
-    n = fromIntegral (max 1 (length pts))
-    du = sum [u - pu | ((pu, _), (u, _)) <- pts] / n
-    dv = sum [v - pv | ((_, pv), (_, v)) <- pts] / n
+    where
+        n = fromIntegral (max 1 (length pts))
+        du = sum [u - pu | ((pu, _), (u, _)) <- pts] / n
+        dv = sum [v - pv | ((_, pv), (_, v)) <- pts] / n
 
 distinct :: [Int] -> Bool
 distinct (x : xs) = x `notElem` xs && distinct xs
@@ -255,11 +267,11 @@ together a b = distance2 (blobX a, blobY a) (blobX b, blobY b) <= 4 * (pixels a 
 -- | Two blobs taken as one: their brightness-weighted centroid.
 rejoin :: Blob -> Blob -> Sight
 rejoin a b = Sight ((wa * blobX a + wb * blobX b) / w, (wa * blobY a + wb * blobY b) / w) (pixels a + pixels b) Rejoined
-  where
-    weightOf x = if blobWeight x > 0 then fromIntegral (blobWeight x) else pixels x
-    wa = weightOf a
-    wb = weightOf b
-    w = wa + wb
+    where
+        weightOf x = if blobWeight x > 0 then fromIntegral (blobWeight x) else pixels x
+        wa = weightOf a
+        wb = weightOf b
+        w = wa + wb
 
 -- | How close together two reflectors must be predicted, in pixels, to be
 -- seen as one blob: they touch when as close as the sum of their radii
@@ -267,8 +279,8 @@ rejoin a b = Sight ((wa * blobX a + wb * blobX b) / w, (wa * blobY a + wb * blob
 -- much again allows for movement.
 reach :: Double -> Double -> Double
 reach ei ej = 1.5 * (radius ei + radius ej)
-  where
-    radius e = if e > 0 then sqrt (e / pi) else 10
+    where
+        radius e = if e > 0 then sqrt (e / pi) else 10
 
 -- | Whether a blob is big enough to be two reflectors of the given expected
 -- sizes (0 for unknown) together: nearer, on the log scale that sizes are
@@ -306,15 +318,15 @@ share ei ej
 -- along the axis follows the prediction.
 splitMerged :: Blob -> (Double, Double) -> (Double, Double) -> Double -> Double -> (Sight, Sight)
 splitMerged b (ui, vi) (uj, vj) ei ej = (Sight (at (1 - f)) (f * area) Merged, Sight (at (-f)) ((1 - f) * area) Merged)
-  where
-    area = pixels b
-    known = ei > 0 && ej > 0
-    f = share ei ej
-    (ai, aj) = if known then (ei, ej) else (area / 2, area / 2)
-    disc a = a / (4 * pi) + 1 / 12
-    (major, _, angle) = blobAxes b
-    own = f * disc ai + (1 - f) * disc aj
-    apart = sqrt (max 0 (major - own) / (f * (1 - f)))
-    (ax, ay) = (cos angle, sin angle)
-    direction = if (ui - uj) * ax + (vi - vj) * ay < 0 then -1 else 1
-    at t = (blobX b + direction * t * apart * ax, blobY b + direction * t * apart * ay)
+    where
+        area = pixels b
+        known = ei > 0 && ej > 0
+        f = share ei ej
+        (ai, aj) = if known then (ei, ej) else (area / 2, area / 2)
+        disc a = a / (4 * pi) + 1 / 12
+        (major, _, angle) = blobAxes b
+        own = f * disc ai + (1 - f) * disc aj
+        apart = sqrt (max 0 (major - own) / (f * (1 - f)))
+        (ax, ay) = (cos angle, sin angle)
+        direction = if (ui - uj) * ax + (vi - vj) * ay < 0 then -1 else 1
+        at t = (blobX b + direction * t * apart * ax, blobY b + direction * t * apart * ay)

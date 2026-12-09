@@ -2,23 +2,24 @@
 -- moves, to report; nothing applies it.
 --
 -- See Note [Clip shape from movement].
-module TrackKat.Shape (
-    ShapeLearner,
-    newShapeLearner,
-    watchShape,
-    shapeLostSight,
-    shapeWindows,
-    ShapeEstimate (..),
-    shapeEstimate,
-    sureEstimate,
-    Confidence (..),
-    confidence,
-    Difference (..),
-    difference,
-    describeShape,
-    describeShapeBriefly,
-    describeShapeSoFar,
-) where
+module TrackKat.Shape
+    ( ShapeLearner
+    , newShapeLearner
+    , watchShape
+    , shapeLostSight
+    , shapeWindows
+    , ShapeEstimate (..)
+    , shapeEstimate
+    , sureEstimate
+    , Confidence (..)
+    , confidence
+    , Difference (..)
+    , difference
+    , describeShape
+    , describeShapeBriefly
+    , describeShapeSoFar
+    )
+where
 
 import Text.Printf (printf)
 
@@ -26,7 +27,24 @@ import TrackKat.Calibration (neckCanBeAt)
 import TrackKat.Config (wornDistances)
 import TrackKat.Linear
 import TrackKat.Pose
-import TrackKat.Term (Bound (..), Finding (..), Measure (..), Name (..), Tally, Term, Verdict (..), about, accepts, atMost, gate, impossible, noTally, possible, rejections, tally)
+import TrackKat.Term
+    ( Bound (..)
+    , Finding (..)
+    , Measure (..)
+    , Name (..)
+    , Tally
+    , Term
+    , Verdict (..)
+    , about
+    , accepts
+    , atMost
+    , gate
+    , impossible
+    , noTally
+    , possible
+    , rejections
+    , tally
+    )
 import TrackKat.World (Instant, Seconds, World (..), inMillimetres, inSeconds, seconds, times, world, (.-.))
 
 -- Note [Clip shape from movement]
@@ -85,19 +103,19 @@ data ShapeLearner = ShapeLearner
     { slModel :: !Model
     , slBlock :: !(Maybe Block)
     , slBefore :: !(Maybe Pose)
-    -- ^ the mean pose of the block before the last
+      -- ^ the mean pose of the block before the last
     , slLast :: !(Maybe (Instant, Pose))
-    -- ^ the last block's end and mean pose, which becomes a sample when
-    -- the next block ends
+      -- ^ the last block's end and mean pose, which becomes a sample when
+      -- the next block ends
     , slWindow :: !(Maybe Window)
     , slGroups :: ![Evidence]
-    -- ^ 'groups' of them, all evaluated
+      -- ^ 'groups' of them, all evaluated
     , slTaken :: !Int
-    -- ^ windows taken, which picks the group for the next
+      -- ^ windows taken, which picks the group for the next
     , slTold :: !(Maybe (Double, Double))
-    -- ^ the distances to the top last reported
+      -- ^ the distances to the top last reported
     , slWindows :: !Tally
-    -- ^ windows of turning taken, and those not, by what rejected them
+      -- ^ windows of turning taken, and those not, by what rejected them
     }
 
 -- | Consecutive poses, to be taken as their mean.
@@ -105,9 +123,9 @@ data Block = Block
     { bCount :: !Int
     , bFirst :: !Pose
     , bTurns :: !V3
-    -- ^ sum of the turns from the first pose
+      -- ^ sum of the turns from the first pose
     , bMoves :: !V3
-    -- ^ sum of the translations
+      -- ^ sum of the translations
     }
 
 -- | A mean pose, and how it would turn and move with the top reflector
@@ -131,7 +149,8 @@ noEvidence :: Evidence
 noEvidence = Evidence 0 0 0 0 0 0
 
 addEvidence :: Evidence -> Evidence -> Evidence
-addEvidence (Evidence a b c d e f) (Evidence a' b' c' d' e' f') = Evidence (a + a') (b + b') (c + c') (d + d') (e + e') (f + f')
+addEvidence (Evidence a b c d e f) (Evidence a' b' c' d' e' f') =
+    Evidence (a + a') (b + b') (c + c') (d + d') (e + e') (f + f')
 
 scaleEvidence :: Double -> Evidence -> Evidence
 scaleEvidence k (Evidence a b c d e f) = Evidence (k * a) (k * b) (k * c) (k * d) (k * e) (k * f)
@@ -198,8 +217,8 @@ addToBlock (Pose r t) b =
 
 blockMean :: Block -> Pose
 blockMean b = Pose (rodrigues (k *^ bTurns b) `mulMM` poseR (bFirst b)) (k *^ bMoves b)
-  where
-    k = 1 / fromIntegral (bCount b)
+    where
+        k = 1 / fromIntegral (bCount b)
 
 -- | The mean of some poses, whose turns from the first are small.
 meanPose :: [Pose] -> Pose
@@ -219,10 +238,13 @@ addSample pivot at s sl = case slWindow sl of
 -- | Add a window's evidence to its group, fading the older.
 taken :: ShapeLearner -> Evidence -> ShapeLearner
 taken sl e = sl{slGroups = foldr seq added added, slTaken = slTaken sl + 1}
-  where
-    total = sum (map eWindows (slGroups sl))
-    fade = if total + 1 > memory then (memory - 1) / total else 1
-    added = [scaleEvidence fade g `addEvidence` (if i == slTaken sl `mod` groups then e else noEvidence) | (i, g) <- zip [0 ..] (slGroups sl)]
+    where
+        total = sum (map eWindows (slGroups sl))
+        fade = if total + 1 > memory then (memory - 1) / total else 1
+        added =
+            [ scaleEvidence fade g `addEvidence` (if i == slTaken sl `mod` groups then e else noEvidence)
+            | (i, g) <- zip [0 ..] (slGroups sl)
+            ]
 
 -- | The estimate, if it is newly sure or has moved by 'newsMM' since it
 -- was told, marked as told.
@@ -232,8 +254,8 @@ news sl = case shapeEstimate sl of
         | confidence est == Sure
         , maybe True (\(a, b) -> max (abs (a - lt)) (abs (b - rt)) >= newsMM) (slTold sl) ->
             (sl{slTold = Just (lt, rt)}, Just est)
-      where
-        (_, lt, rt) = wornDistances (estimatedModel est)
+        where
+            (_, lt, rt) = wornDistances (estimatedModel est)
     _ -> (sl, Nothing)
 
 -- | How far, in mm, the estimate moves before it is told again.
@@ -250,27 +272,29 @@ shapeLostSight sl = sl{slBlock = Nothing, slBefore = Nothing, slLast = Nothing, 
 -- the crossbar.
 moveAxes :: Model -> (V3, V3)
 moveAxes m = (along, normalize (up ^-^ (dot up along *^ along)))
-  where
-    along = normalize (mRight m ^-^ mLeft m)
-    up = mTop m ^-^ (0.5 *^ (mLeft m ^+^ mRight m))
+    where
+        along = normalize (mRight m ^-^ mLeft m)
+        up = mTop m ^-^ (0.5 *^ (mLeft m ^+^ mRight m))
 
 -- | The model with its top reflector moved by so many mm along each of
 -- 'moveAxes'.
 moveTop :: Model -> (Double, Double) -> Model
 moveTop m (du, dv) = m{mTop = mTop m ^+^ (du *^ u) ^+^ (dv *^ v)}
-  where
-    (u, v) = moveAxes m
+    where
+        (u, v) = moveAxes m
 
 -- | A sample of a pose, its derivatives taken at the given pose nearby:
 -- how the pose would turn and move, with the reflectors appearing where
 -- they do, if the top reflector were moved.
 sampleAt :: Intrinsics -> Model -> Pose -> Pose -> Maybe Sample
 sampleAt k m pose near = do
-    let appear model p = concat [let (u, v) = seenAt k model p which in [u, v] | which <- [LeftReflector, RightReflector, TopReflector]]
+    let appear model p =
+            concat
+                [let (u, v) = seenAt k model p which in [u, v] | which <- [LeftReflector, RightReflector, TopReflector]]
         base = appear m near
         derivative f h = map (/ h) (zipWith (-) (appear' f) base)
-          where
-            appear' (model, p) = appear model p
+            where
+                appear' (model, p) = appear model p
         steps = [(i, if i < 3 then 1e-6 else 1e-3) | i <- [0 .. 5 :: Int]]
         byPose = [derivative (m, perturbed near [if j == i then h else 0 | j <- [0 .. 5]]) h | (i, h) <- steps]
         jacobian = foldr (zipWith (:)) (replicate 6 []) byPose
@@ -278,7 +302,8 @@ sampleAt k m pose near = do
     du <- solveLinear jacobian (map negate (byShape (1e-3, 0)))
     dv <- solveLinear jacobian (map negate (byShape (0, 1e-3)))
     case (du, dv) of
-        ([a, b, c, x, y, z], [a', b', c', x', y', z']) -> Just (Sample pose (V3 a b c) (V3 x y z) (V3 a' b' c') (V3 x' y' z'))
+        ([a, b, c, x, y, z], [a', b', c', x', y', z']) ->
+            Just (Sample pose (V3 a b c) (V3 x y z) (V3 a' b' c') (V3 x' y' z'))
         _ -> Nothing
 
 -- | A pose turned by a rotation vector and moved, as the solver steps.
@@ -305,90 +330,96 @@ windowEvidence m pivot samples
         normal@(_, _, fit) <- reduced (stillRows (moveColumns p))
         let found = (sqrt (fit / n), p)
         pure (if accepts explained found then Right (toEvidence normal) else Left (rejections explained found))
-  where
-    turned :: Term Double
-    turned =
-        gate
-            (Name "turn" "the head turned too little")
-            (\turn -> not (turn < windowSpan * pi / 180))
-            (\turn -> Measure (turn * 180 / pi) AtLeast windowSpan "degrees")
-    unsolved = Name "no still point" "no point of the head stayed still"
-    -- The window's still point, and the RMS distance, mm, it moved: within
-    -- 'windowFit', and where a neck can be.
-    explained :: Term (Double, V3)
-    explained =
-        atMost (Name "fit" "the body moved while the head turned") "mm" windowFit fst
-            <> about snd (neckCanBeAt "window's pivot" m)
-    n = fromIntegral (length samples)
-    span' = case reverse samples of
-        Sample first _ _ _ _ : _ -> maximum [norm (rotationVector (r `mulMM` transpose (poseR first))) | Sample (Pose r _) _ _ _ _ <- samples]
-        [] -> 0
-    hold = 1e-4
-    components (V3 x y z) = [x, y, z]
-    vec xs = case xs of
-        [x, y, z] -> V3 x y z
-        _ -> V3 0 0 0
-    rowsOf (M33 a b c) = map components [a, b, c]
-    -- Rows of the equations, the unknowns p, c, d, with the right-hand
-    -- side; and the hold on p.
-    stillRows columns =
-        concat
-            [ zipWith3 (\rotation unit (move, target) -> (rotation ++ unit ++ move, negate target)) (rowsOf r) [[-1, 0, 0], [0, -1, 0], [0, 0, -1]] (zip (columns s) (components t))
-            | s@(Sample (Pose r t) _ _ _ _) <- samples
-            ]
-            ++ [ (map (sqrt hold *) unit ++ [0, 0, 0, 0, 0], sqrt hold * x)
-               | (unit, x) <- zip [[1, 0, 0], [0, 1, 0], [0, 0, 1]] (components pivot)
-               ]
-    -- How the camera position of p moves per mm of each move: turning it
-    -- about the camera's origin, and moving it.
-    moveColumns p (Sample (Pose r _) wu tu wv tv) =
-        let q = mulMV r p
-         in zipWith (\a b -> [a, b]) (components (cross wu q ^+^ tu)) (components (cross wv q ^+^ tv))
-    normalOf rows =
-        let columns = transpose' (map fst rows)
-            targets = map snd rows
-         in ( [[sum (zipWith (*) a b) | b <- columns] | a <- columns]
-            , [sum (zipWith (*) a targets) | a <- columns]
-            , sum (map (^ (2 :: Int)) targets)
-            )
-    transpose' = foldr (zipWith (:)) (repeat [])
-    -- p and c with no move.
-    leastSquares rows = let (a, b, _) = normalOf rows in solveLinear (map (take 6) (take 6 a)) (take 6 b)
-    -- The normal equations for d, p and c eliminated: H d = g, and the
-    -- sum of squares with no move.
-    reduced rows = do
-        let (a, b, yy) = normalOf rows
-            axx = map (take 6) (take 6 a)
-            axd = map (drop 6) (take 6 a)
-            add = map (drop 6) (drop 6 a)
-            bx = take 6 b
-            bd = drop 6 b
-            column j = map (!! j) axd
-        s0 <- solveLinear axx (column 0)
-        s1 <- solveLinear axx (column 1)
-        sx <- solveLinear axx bx
-        let dot' xs ys = sum (zipWith (*) xs ys)
-            h i j = add !! i !! j - dot' (column i) (if j == 0 then s0 else s1)
-            g i = bd !! i - dot' (column i) sx
-        pure ((h 0 0, h 0 1, h 1 1), (g 0, g 1), yy - dot' bx sx)
-    toEvidence ((huu, huv, hvv), (gu, gv), _) = Evidence huu huv hvv gu gv 1
+    where
+        turned :: Term Double
+        turned =
+            gate
+                (Name "turn" "the head turned too little")
+                (\turn -> not (turn < windowSpan * pi / 180))
+                (\turn -> Measure (turn * 180 / pi) AtLeast windowSpan "degrees")
+        unsolved = Name "no still point" "no point of the head stayed still"
+        -- The window's still point, and the RMS distance, mm, it moved: within
+        -- 'windowFit', and where a neck can be.
+        explained :: Term (Double, V3)
+        explained =
+            atMost (Name "fit" "the body moved while the head turned") "mm" windowFit fst
+                <> about snd (neckCanBeAt "window's pivot" m)
+        n = fromIntegral (length samples)
+        span' = case reverse samples of
+            Sample first _ _ _ _ : _ ->
+                maximum
+                    [norm (rotationVector (r `mulMM` transpose (poseR first))) | Sample (Pose r _) _ _ _ _ <- samples]
+            [] -> 0
+        hold = 1e-4
+        components (V3 x y z) = [x, y, z]
+        vec xs = case xs of
+            [x, y, z] -> V3 x y z
+            _ -> V3 0 0 0
+        rowsOf (M33 a b c) = map components [a, b, c]
+        -- Rows of the equations, the unknowns p, c, d, with the right-hand
+        -- side; and the hold on p.
+        stillRows columns =
+            concat
+                [ zipWith3
+                    (\rotation unit (move, target) -> (rotation ++ unit ++ move, negate target))
+                    (rowsOf r)
+                    [[-1, 0, 0], [0, -1, 0], [0, 0, -1]]
+                    (zip (columns s) (components t))
+                | s@(Sample (Pose r t) _ _ _ _) <- samples
+                ]
+                ++ [ (map (sqrt hold *) unit ++ [0, 0, 0, 0, 0], sqrt hold * x)
+                   | (unit, x) <- zip [[1, 0, 0], [0, 1, 0], [0, 0, 1]] (components pivot)
+                   ]
+        -- How the camera position of p moves per mm of each move: turning it
+        -- about the camera's origin, and moving it.
+        moveColumns p (Sample (Pose r _) wu tu wv tv) =
+            let q = mulMV r p
+             in zipWith (\a b -> [a, b]) (components (cross wu q ^+^ tu)) (components (cross wv q ^+^ tv))
+        normalOf rows =
+            let columns = transpose' (map fst rows)
+                targets = map snd rows
+             in ( [[sum (zipWith (*) a b) | b <- columns] | a <- columns]
+                , [sum (zipWith (*) a targets) | a <- columns]
+                , sum (map (^ (2 :: Int)) targets)
+                )
+        transpose' = foldr (zipWith (:)) (repeat [])
+        -- p and c with no move.
+        leastSquares rows = let (a, b, _) = normalOf rows in solveLinear (map (take 6) (take 6 a)) (take 6 b)
+        -- The normal equations for d, p and c eliminated: H d = g, and the
+        -- sum of squares with no move.
+        reduced rows = do
+            let (a, b, yy) = normalOf rows
+                axx = map (take 6) (take 6 a)
+                axd = map (drop 6) (take 6 a)
+                add = map (drop 6) (drop 6 a)
+                bx = take 6 b
+                bd = drop 6 b
+                column j = map (!! j) axd
+            s0 <- solveLinear axx (column 0)
+            s1 <- solveLinear axx (column 1)
+            sx <- solveLinear axx bx
+            let dot' xs ys = sum (zipWith (*) xs ys)
+                h i j = add !! i !! j - dot' (column i) (if j == 0 then s0 else s1)
+                g i = bd !! i - dot' (column i) sx
+            pure ((h 0 0, h 0 1, h 1 1), (g 0, g 1), yy - dot' bx sx)
+        toEvidence ((huu, huv, hvv), (gu, gv), _) = Evidence huu huv hvv gu gv 1
 
 -- | The move the evidence says, if it says one.
 solveEvidence :: Evidence -> Maybe (Double, Double)
 solveEvidence (Evidence a b c u v _)
     | det <= 1e-9 * max 1 (a * c) = Nothing
     | otherwise = Just ((c * u - b * v) / det, (a * v - b * u) / det)
-  where
-    det = a * c - b * b
+    where
+        det = a * c - b * b
 
 -- | The clip's shape as estimated so far.
 data ShapeEstimate = ShapeEstimate
     { estimatedModel :: Model
     , configuredModel :: Model
     , estimateSpread :: Double
-    -- ^ mm: the standard error of the distances to the top, the larger
+      -- ^ mm: the standard error of the distances to the top, the larger
     , estimateMinutes :: Double
-    -- ^ minutes of turning it is from, older ones faded
+      -- ^ minutes of turning it is from, older ones faded
     }
     deriving (Show)
 
@@ -400,7 +431,8 @@ shapeEstimate sl = do
         m = slModel sl
         spread = case traverse distancesOf (slGroups sl) of
             Just ds ->
-                let se f = let xs = map f ds; mu = sum xs / g in sqrt (sum [(x - mu) ^ (2 :: Int) | x <- xs] / (g - 1) / g)
+                let se f =
+                        let xs = map f ds; mu = sum xs / g in sqrt (sum [(x - mu) ^ (2 :: Int) | x <- xs] / (g - 1) / g)
                  in max (se fst) (se snd)
             Nothing -> 1 / 0
         g = fromIntegral groups
@@ -435,10 +467,10 @@ difference :: ShapeEstimate -> Difference
 difference est
     | off >= max 2 (4 * estimateSpread est) = Different
     | otherwise = AsConfigured
-  where
-    (_, lt, rt) = wornDistances (estimatedModel est)
-    (_, lt0, rt0) = wornDistances (configuredModel est)
-    off = max (abs (lt - lt0)) (abs (rt - rt0))
+    where
+        (_, lt, rt) = wornDistances (estimatedModel est)
+        (_, lt0, rt0) = wornDistances (configuredModel est)
+        off = max (abs (lt - lt0)) (abs (rt - rt0))
 
 -- | Distances as the clip setting takes them, to the mm.
 renderDistances :: Model -> String
@@ -466,13 +498,17 @@ describeShape est = case difference est of
             "Clip shape estimate: %s mm, from %s of turning: as configured."
             (renderDistances (estimatedModel est))
             (renderMinutes (estimateMinutes est))
-  where
-    (lr, _, _) = wornDistances (configuredModel est)
+    where
+        (lr, _, _) = wornDistances (configuredModel est)
 
 -- | The estimate as the window's calibration area shows it, on one line.
 describeShapeBriefly :: ShapeEstimate -> String
 describeShapeBriefly est = case difference est of
-    Different -> printf "Clip shape: %s mm, not the %s set." (renderDistances (estimatedModel est)) (renderDistances (configuredModel est))
+    Different ->
+        printf
+            "Clip shape: %s mm, not the %s set."
+            (renderDistances (estimatedModel est))
+            (renderDistances (configuredModel est))
     AsConfigured -> printf "Clip shape: %s mm, as set." (renderDistances (configuredModel est))
 
 -- | How the estimate stands, sure or not, for a replay's end.

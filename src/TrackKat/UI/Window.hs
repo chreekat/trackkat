@@ -1,12 +1,13 @@
 -- | trackkat's window as a whole: its content's size, and how it scrolls
 -- when the window is shorter.
-module TrackKat.UI.Window (
-    contentWidth,
-    contentHeight,
-    bottomRowHeight,
-    Scroll (..),
-    scrolled,
-) where
+module TrackKat.UI.Window
+    ( contentWidth
+    , contentHeight
+    , bottomRowHeight
+    , Scroll (..)
+    , scrolled
+    )
+where
 
 import TrackKat.UI.Draw (scaledAt)
 
@@ -39,14 +40,14 @@ data Scroll
 -- once a scroll takes it on from where it was.
 scrolled :: Int -> Int -> Int -> Scroll -> Int
 scrolled dpi height from how = max 0 (min (s contentHeight - height) to)
-  where
-    s = scaledAt dpi
-    to = case how of
-        LineUp -> from - s 24
-        LineDown -> from + s 24
-        PageUp -> from - height
-        PageDown -> from + height
-        ToTop -> 0
-        ToBottom -> s contentHeight
-        ScrollTo at -> at
-        Wheel delta -> from - delta * s 72 `quot` 120
+    where
+        s = scaledAt dpi
+        to = case how of
+            LineUp -> from - s 24
+            LineDown -> from + s 24
+            PageUp -> from - height
+            PageDown -> from + height
+            ToTop -> 0
+            ToBottom -> s contentHeight
+            ScrollTo at -> at
+            Wheel delta -> from - delta * s 72 `quot` 120

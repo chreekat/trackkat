@@ -2,14 +2,15 @@
 -- sight, the clip that is in the camera's view or away.
 --
 -- See Note [Coming and going].
-module TrackKat.Tracker.Presence (
-    Presence (..),
-    Comings (..),
-    passing,
-    usually,
-    reflectorComings,
-    clipComings,
-) where
+module TrackKat.Tracker.Presence
+    ( Presence (..)
+    , Comings (..)
+    , passing
+    , usually
+    , reflectorComings
+    , clipComings
+    )
+where
 
 import TrackKat.World (Seconds, World (..), inSeconds, world)
 
@@ -52,13 +53,13 @@ passing comings dt from to = log $ case (from, to) of
     (Present, Gone) -> away * (1 - kept)
     (Gone, Present) -> there * (1 - kept)
     (Gone, Gone) -> away + there * kept
-  where
-    leaving = 1 / inSeconds (staysFor comings)
-    returning = 1 / inSeconds (awayFor comings)
-    there = returning / (leaving + returning)
-    away = leaving / (leaving + returning)
-    -- How much of where it was is still told so long after.
-    kept = exp (negate ((leaving + returning) * max 0 (inSeconds dt)))
+    where
+        leaving = 1 / inSeconds (staysFor comings)
+        returning = 1 / inSeconds (awayFor comings)
+        there = returning / (leaving + returning)
+        away = leaving / (leaving + returning)
+        -- How much of where it was is still told so long after.
+        kept = exp (negate ((leaving + returning) * max 0 (inSeconds dt)))
 
 -- | The log of the chance that something is in a state, with nothing known
 -- of how it was: the share of the time it is.
@@ -66,9 +67,9 @@ usually :: Comings -> Presence -> Double
 usually comings to = log $ case to of
     Present -> stay / (stay + gone)
     Gone -> gone / (stay + gone)
-  where
-    stay = inSeconds (staysFor comings)
-    gone = inSeconds (awayFor comings)
+    where
+        stay = inSeconds (staysFor comings)
+        gone = inSeconds (awayFor comings)
 
 -- | How one of the clip's reflectors comes and goes, the clip in view: the
 -- world's 'reflectorShowsFor' and 'reflectorHidesFor'.

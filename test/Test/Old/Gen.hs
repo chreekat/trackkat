@@ -1,11 +1,12 @@
 -- | What is made up for properties of the old tracker alone, beside what
 -- "Test.Gen" makes up for both.
-module Test.Old.Gen (
-    genSizes,
-    shrinkSizes,
-    Sizes (..),
-    shrinks,
-) where
+module Test.Old.Gen
+    ( genSizes
+    , shrinkSizes
+    , Sizes (..)
+    , shrinks
+    )
+where
 
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.QuickCheck
@@ -21,16 +22,19 @@ import TrackKat.Old.Tracker.Outcome (Way (..))
 -- down to a twentieth of it, as when it has faded out of sight.
 genSizes :: Double -> Gen (Three Size)
 genSizes most = oneof [pure (pure noSize), genThree size]
-  where
-    size = do
-        latest <- choose (1, most)
-        Size latest . (latest *) <$> choose (0.05, 2)
+    where
+        size = do
+            latest <- choose (1, most)
+            Size latest . (latest *) <$> choose (0.05, 2)
 
 -- | None seen yet, and each with its usual size its latest.
 shrinkSizes :: Three Size -> [Three Size]
 shrinkSizes sizes =
     [pure noSize | any ((> 0) . sizeUsual) sizes]
-        ++ [settled | let settled = (\s -> s{sizeUsual = sizeLatest s}) <$> sizes, or ((/=) <$> (sizeUsual <$> sizes) <*> (sizeUsual <$> settled))]
+        ++ [ settled
+           | let settled = (\s -> s{sizeUsual = sizeLatest s}) <$> sizes
+           , or ((/=) <$> (sizeUsual <$> sizes) <*> (sizeUsual <$> settled))
+           ]
 
 -- | The sizes the reflectors have had, each seen at up to 3000 pixels at
 -- 1 m (see 'genSizes').

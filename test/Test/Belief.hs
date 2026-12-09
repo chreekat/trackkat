@@ -15,9 +15,9 @@ tests :: TestTree
 tests =
     testGroup
         "Belief"
-        [ testProperty "knowing nothing, each pose is as likely the mirror image as not" $
-            once $
-                isBelief unknown .&&. trackedMirrorChance unknown === chance 0.5 .&&. referenceMirrorChance unknown === chance 0.5
+        [ testProperty "knowing nothing, each pose is as likely the mirror image as not"
+            $ once
+            $ isBelief unknown .&&. trackedMirrorChance unknown === chance 0.5 .&&. referenceMirrorChance unknown === chance 0.5
         , testProperty "normalising makes a belief of any weights, none below the least chance's share of them" $
             \(Weights b) ->
                 isBelief (normalise b) .&&. property (all (>= least / (sum (chances b) + 4 * least)) (chances (normalise b)))
@@ -104,7 +104,9 @@ chances (Belief tt tm mt mm) = [tt, tm, mt, mm]
 
 -- | That a belief's probabilities are probabilities, and add up to one.
 isBelief :: Belief -> Property
-isBelief b = counterexample (show b ++ " isn't a belief") (all (\p -> p >= 0 && p <= 1 + 1e-12) (chances b)) .&&. close 1e-12 (sum (chances b)) 1
+isBelief b =
+    counterexample (show b ++ " isn't a belief") (all (\p -> p >= 0 && p <= 1 + 1e-12) (chances b))
+        .&&. close 1e-12 (sum (chances b)) 1
 
 closeBelief :: Belief -> Belief -> Property
 closeBelief a b = conjoin (zipWith (close 1e-12) (chances a) (chances b))
@@ -116,7 +118,8 @@ newtype Weights = Weights Belief
 
 instance Arbitrary Weights where
     arbitrary = Weights <$> genWeights
-    shrink (Weights b) = Weights <$> shrinkTo unknown (\w -> [w{referenceMirrored = 0}, w{trackedMirrored = 0}, w{bothMirrored = 0}]) b
+    shrink (Weights b) =
+        Weights <$> shrinkTo unknown (\w -> [w{referenceMirrored = 0}, w{trackedMirrored = 0}, w{bothMirrored = 0}]) b
 
 -- | A belief with every combination clear of the least chance, by enough
 -- that some evidence keeps it so.
@@ -125,8 +128,8 @@ newtype ClearBelief = ClearBelief Belief
 
 instance Arbitrary ClearBelief where
     arbitrary = ClearBelief . shares <$> (Belief <$> weight <*> weight <*> weight <*> weight)
-      where
-        weight = choose (0.5, 1)
+        where
+            weight = choose (0.5, 1)
     shrink (ClearBelief b) = ClearBelief <$> shrinkBelief b
 
 -- | Evidence for the mirror image, as log odds.

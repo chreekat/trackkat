@@ -37,11 +37,15 @@ tests = group "Head view" $ do
     check "turning right turns the face to the right, as in a mirror" $
         across > 0
     check "reflectors out of sight are named by the wearer's sides, top first" $
-        map unseenReflectors [[], [TopReflector], [LeftReflector, TopReflector], [LeftReflector, RightReflector, TopReflector]]
+        map
+            unseenReflectors
+            [[], [TopReflector], [LeftReflector, TopReflector], [LeftReflector, RightReflector, TopReflector]]
             == ["", "top reflector not seen", "top and right reflectors not seen", ""]
     check "without tracking, or the clip, the head views say which" $
-        map (\v -> filter (`elem` ["No tracking", "Clip out of sight"]) (saysIn v scene{shownCamera = Searching})) [VirtualView, PhysicalView]
-            == [["No tracking"], ["No tracking"]]
+        map
+            (\v -> filter (`elem` ["No tracking", "Clip out of sight"]) (saysIn v scene{shownCamera = Searching}))
+            [VirtualView, PhysicalView]
+                == [["No tracking"], ["No tracking"]]
             && "Clip out of sight" `elem` says scene{shownSighting = OutOfSight 2 still}
     check "the camera view says when there is no camera, and nothing of the clip" $
         "No camera" `elem` saysIn CameraView scene{shownCamera = Searching}
@@ -53,14 +57,19 @@ tests = group "Head view" $ do
         "The clip shows once trackkat has learned your neck." `elem` says scene{shownClip = Nothing}
             && "top reflector not seen" `elem` says scene{shownSighting = seen [TopReflector]}
     check "a reflector out of sight is drawn hollow" $
-        map (\m -> hollow scene{shownSighting = seen m}) [[], [TopReflector], [LeftReflector, TopReflector]] == [0, 1, 2]
+        map (\m -> hollow scene{shownSighting = seen m}) [[], [TopReflector], [LeftReflector, TopReflector]]
+            == [0, 1, 2]
     tree . testProperty "the clip on a head turned no way is in the box, however far it is from the neck" $
         forAll ((,,) <$> reflector <*> reflector <*> reflector) $ \(l, r, t) ->
             forAll ((\x y z -> still{tx = x, ty = y, tz = z}) <$> mm <*> mm <*> mm) $ \at ->
-                let dots = [p | Disc c _ _ p _ <- shapes scene{shownSighting = InSight at [], shownClip = Just (l, r, t)}, c == RGB 90 170 255]
+                let dots =
+                        [ p
+                        | Disc c _ _ p _ <- shapes scene{shownSighting = InSight at [], shownClip = Just (l, r, t)}
+                        , c == RGB 90 170 255
+                        ]
                  in length dots == 3 && all (\(x, y) -> x >= 0 && x < 176 && y >= 0 && y < 176) dots
-  where
-    thd (_, _, c) = c
-    flatten = concatMap (\case Clipped _ ss -> flatten ss; sh -> [sh])
-    mm = choose (-300, 300) :: Gen Double
-    reflector = V3 <$> choose (-400, 400) <*> choose (-400, 400) <*> choose (-400, 400)
+    where
+        thd (_, _, c) = c
+        flatten = concatMap (\case Clipped _ ss -> flatten ss; sh -> [sh])
+        mm = choose (-300, 300) :: Gen Double
+        reflector = V3 <$> choose (-400, 400) <*> choose (-400, 400) <*> choose (-400, 400)

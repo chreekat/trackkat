@@ -1,12 +1,13 @@
 -- | Telling a user, now and then, why the clip stays out of sight.
-module TrackKat.Tracker.Absence (
-    Absence,
-    noAbsence,
-    absence,
-    Telling,
-    noTelling,
-    telling,
-) where
+module TrackKat.Tracker.Absence
+    ( Absence
+    , noAbsence
+    , absence
+    , Telling
+    , noTelling
+    , telling
+    )
+where
 
 import Data.Maybe (fromMaybe)
 
@@ -49,7 +50,13 @@ absence now outcome = telling sameWhy describeWhy now $ case outcome of
 -- saying why they aren't taken for it. It is told once each time the clip
 -- goes out of sight, and again if the reason changes, but never within
 -- 'absenceQuiet' of the last time.
-telling :: (why -> why -> Bool) -> (why -> String) -> Instant -> Maybe (Int, why) -> Telling why -> (Telling why, Maybe String)
+telling
+    :: (why -> why -> Bool)
+    -> (why -> String)
+    -> Instant
+    -> Maybe (Int, why)
+    -> Telling why
+    -> (Telling why, Maybe String)
 telling _ _ _ Nothing (Telling _ told) = (Telling Nothing told, Nothing)
 telling same describe now (Just (n, why)) (Telling since told)
     | n >= 3 && now .-. began > absenceSeconds && due =
@@ -57,8 +64,8 @@ telling same describe now (Just (n, why)) (Telling since told)
         , Just ("The clip is out of sight, though " ++ show n ++ " lights are in view: " ++ describe why ++ ".")
         )
     | otherwise = (began `seq` Telling (Just began) told, Nothing)
-  where
-    began = fromMaybe now since
-    due = case told of
-        Nothing -> True
-        Just (at, was) -> now .-. at >= absenceQuiet && (at < began || not (same was why))
+    where
+        began = fromMaybe now since
+        due = case told of
+            Nothing -> True
+            Just (at, was) -> now .-. at >= absenceQuiet && (at < began || not (same was why))

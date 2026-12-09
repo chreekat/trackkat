@@ -2,13 +2,14 @@
 -- that face it, and that the head isn't in front of.
 --
 -- See Note [Seeing the reflectors].
-module TrackKat.Visibility (
-    HeadShape (..),
-    usualHead,
-    Sighted (..),
-    sighted,
-    behindHead,
-) where
+module TrackKat.Visibility
+    ( HeadShape (..)
+    , usualHead
+    , Sighted (..)
+    , sighted
+    , behindHead
+    )
+where
 
 import TrackKat.Linear
 import TrackKat.Pose
@@ -74,10 +75,10 @@ sighted shape pivot m pose which
     | tapeFacesAway m pose which = FacingAway
     | behindHead shape pivot identity pose (at which) = BehindHead
     | otherwise = InSight
-  where
-    at LeftReflector = mLeft m
-    at RightReflector = mRight m
-    at TopReflector = mTop m
+    where
+        at LeftReflector = mLeft m
+        at RightReflector = mRight m
+        at TopReflector = mTop m
 
 -- | Whether a point, in the model's axes, is behind the head at a pose:
 -- given the head's shape, the pivot (in the model's axes), and the turn from
@@ -86,27 +87,27 @@ behindHead :: HeadShape -> V3 -> M33 -> Pose -> V3 -> Bool
 behindHead (HeadShape centre (V3 a0 b0 c0)) pivot toModel (Pose r t) p = case entry of
     Just enters -> enters < distance - surfaceMM
     Nothing -> False
-  where
-    -- In the head's axes, about its centre, scaled so that the head is a
-    -- unit sphere: the camera, and the way to the point.
-    toHead v = mulMV (transpose toModel) v
-    centreModel = pivot ^+^ mulMV toModel centre
-    -- No bigger than to reach the middle of the clip, the model's origin.
-    reach = norm (scaledBy a0 b0 c0 (toHead ((-1) *^ centreModel)))
-    shrink = min 1 reach
-    (a, b, c) = (shrink * a0, shrink * b0, shrink * c0)
-    scaledBy x0 y0 z0 (V3 x y z) = V3 (x / x0) (y / y0) (z / z0)
-    scaled = scaledBy a b c
-    cameraModel = mulMV (transpose r) ((-1) *^ t)
-    distance = norm (p ^-^ cameraModel)
-    way = (1 / distance) *^ (p ^-^ cameraModel)
-    o = scaled (toHead (cameraModel ^-^ centreModel))
-    d = scaled (toHead way)
-    -- Where, in mm from the camera, the line of sight enters the head.
-    qa = dot d d
-    qb = 2 * dot o d
-    qc = dot o o - 1
-    disc = qb * qb - 4 * qa * qc
-    entry
-        | disc < 0 = Nothing
-        | otherwise = Just ((negate qb - sqrt disc) / (2 * qa))
+    where
+        -- In the head's axes, about its centre, scaled so that the head is a
+        -- unit sphere: the camera, and the way to the point.
+        toHead v = mulMV (transpose toModel) v
+        centreModel = pivot ^+^ mulMV toModel centre
+        -- No bigger than to reach the middle of the clip, the model's origin.
+        reach = norm (scaledBy a0 b0 c0 (toHead ((-1) *^ centreModel)))
+        shrink = min 1 reach
+        (a, b, c) = (shrink * a0, shrink * b0, shrink * c0)
+        scaledBy x0 y0 z0 (V3 x y z) = V3 (x / x0) (y / y0) (z / z0)
+        scaled = scaledBy a b c
+        cameraModel = mulMV (transpose r) ((-1) *^ t)
+        distance = norm (p ^-^ cameraModel)
+        way = (1 / distance) *^ (p ^-^ cameraModel)
+        o = scaled (toHead (cameraModel ^-^ centreModel))
+        d = scaled (toHead way)
+        -- Where, in mm from the camera, the line of sight enters the head.
+        qa = dot d d
+        qb = 2 * dot o d
+        qc = dot o o - 1
+        disc = qb * qb - 4 * qa * qc
+        entry
+            | disc < 0 = Nothing
+            | otherwise = Just ((negate qb - sqrt disc) / (2 * qa))

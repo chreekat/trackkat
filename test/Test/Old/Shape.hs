@@ -23,12 +23,17 @@ simulations = group "Shape" $ do
     -- taken for tape on tabs, both come to about what tracking points
     -- drawn as discs leaves.
     let tabTurning t = (50 * sin (2 * pi * t / 4), 15 * sin (2 * pi * t / 2.7))
-        tabFrames = [(t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose)) | t <- at120 8, let (y, p) = tabTurning t; pose = headSeen bentWorn y p 0]
+        tabFrames =
+            [ (t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose))
+            | t <- at120 8
+            , let (y, p) = tabTurning t; pose = headSeen bentWorn y p 0
+            ]
         asPoints = trackFrames clipBent tabFrames
         asTabs = trackFrames (clipModel (clip defaultConfig)) tabFrames
         ((pointsTurn, pointsMoved), _) = turnError asPoints
         ((tabsTurn, tabsMoved), _) = turnError asTabs
-    checkShowing "tape on tabs taken for points, off by" (show (turnError asPoints)) $ lostCount asPoints == 0 && pointsMoved > 5
+    checkShowing "tape on tabs taken for points, off by" (show (turnError asPoints)) $
+        lostCount asPoints == 0 && pointsMoved > 5
     checkShowing "tape on tabs followed, off by" (show (turnError asTabs)) $
         lostCount asTabs == 0 && tabsMoved < 0.3 * pointsMoved && tabsTurn < 0.75 * pointsTurn
 
@@ -59,7 +64,11 @@ simulations = group "Shape" $ do
     -- Through the tracker, from curved tabs: learnt from clear poses only,
     -- and found as configured, or found to be so when configured with the
     -- post straight.
-    let shapeFrames = [(t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose)) | t <- at120 100, let pose = headSeen bentWorn (glanceYaw t) (glancePitch t) (glanceRoll t)]
+    let shapeFrames =
+            [ (t, pose, renderDiscs (tapeDiscs defaultIntrinsics (clipModel (clip defaultConfig)) allLit pose))
+            | t <- at120 100
+            , let pose = headSeen bentWorn (glanceYaw t) (glancePitch t) (glanceRoll t)
+            ]
         straightened = maybe (error "shape") clipModel (clipShape 70 116 116)
     forM_ [("as configured", configured, AsConfigured), ("configured straight", straightened, Different)] $ \(name, m, want) -> do
         let (shapeTracker, shapeRows) = trackFramesEvents m shapeFrames
@@ -67,5 +76,9 @@ simulations = group "Shape" $ do
             estimated = shapeEstimate (trackerShape shapeTracker)
             (_, gotLt, gotRt) = maybe (0, 0, 0) (wornDistances . estimatedModel) estimated
         checkShowing ("the clip's shape through the tracker, " ++ name) (describeShapeSoFar (trackerShape shapeTracker)) $
-            fmap confidence estimated == Just Sure && fmap difference estimated == Just want && abs (gotLt - 110) < 1.5 && abs (gotRt - 110) < 1.5
-        checkShowing ("the clip's shape through the tracker, " ++ name ++ ", told as " ++ show want) (show (map describeShape shapesTold)) $ not (null shapesTold) && all ((== want) . difference) shapesTold
+            fmap confidence estimated == Just Sure
+                && fmap difference estimated == Just want
+                && abs (gotLt - 110) < 1.5
+                && abs (gotRt - 110) < 1.5
+        checkShowing ("the clip's shape through the tracker, " ++ name ++ ", told as " ++ show want) (show (map describeShape shapesTold)) $
+            not (null shapesTold) && all ((== want) . difference) shapesTold

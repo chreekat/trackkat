@@ -1,23 +1,24 @@
 -- | How likely the tracked pose and the pose recentered on each are the
 -- head's or its mirror image: the belief "TrackKat.Branch" keeps, and what
 -- happens to it. See Note [Which pose is the head's] there.
-module TrackKat.Belief (
-    Chance,
-    chance,
-    inChance,
-    Belief (..),
-    unknown,
-    trackedMirrorChance,
-    referenceMirrorChance,
-    leastChance,
-    normalise,
-    crossed,
-    evidence,
-    weighed,
-    agreed,
-    swapTracked,
-    swapReference,
-) where
+module TrackKat.Belief
+    ( Chance
+    , chance
+    , inChance
+    , Belief (..)
+    , unknown
+    , trackedMirrorChance
+    , referenceMirrorChance
+    , leastChance
+    , normalise
+    , crossed
+    , evidence
+    , weighed
+    , agreed
+    , swapTracked
+    , swapReference
+    )
+where
 
 import TrackKat.Term (LogOdds (..), Score (..))
 
@@ -71,27 +72,27 @@ leastChance = Chance 1e-3
 -- scaled to add up to one.
 normalise :: Belief -> Belief
 normalise b = Belief (f bothTrue) (f referenceMirrored) (f trackedMirrored) (f bothMirrored)
-  where
-    floored = Belief (g bothTrue) (g referenceMirrored) (g trackedMirrored) (g bothMirrored)
-    g sel = max (inChance leastChance) (sel b)
-    total = bothTrue floored + referenceMirrored floored + trackedMirrored floored + bothMirrored floored
-    f sel = sel floored / total
+    where
+        floored = Belief (g bothTrue) (g referenceMirrored) (g trackedMirrored) (g bothMirrored)
+        g sel = max (inChance leastChance) (sel b)
+        total = bothTrue floored + referenceMirrored floored + trackedMirrored floored + bothMirrored floored
+        f sel = sel floored / total
 
 -- | The tracked pose's truth becomes, with the given chance, the opposite
 -- of what it was.
 crossed :: Chance -> Belief -> Belief
 crossed (Chance crossing) (Belief tt tm mt mm) =
     Belief (stay tt mt) (stay tm mm) (stay mt tt) (stay mm tm)
-  where
-    stay same other = (1 - crossing) * same + crossing * other
+    where
+        stay same other = (1 - crossing) * same + crossing * other
 
 -- | The belief given something so much likelier if the tracked pose is
 -- the mirror image than if it is the head's: the odds for the mirror
 -- image multiplied by e to that power.
 evidence :: LogOdds -> Belief -> Belief
 evidence (LogOdds logOdds) (Belief tt tm mt mm) = normalise (Belief tt tm (e * mt) (e * mm))
-  where
-    e = exp logOdds
+    where
+        e = exp logOdds
 
 -- | The belief given something that scores the first if the tracked pose
 -- and the reference are alike, both the head's or both the mirror image,
@@ -99,11 +100,15 @@ evidence (LogOdds logOdds) (Belief tt tm mt mm) = normalise (Belief tt tm (e * m
 -- which no belief allows for.
 weighed :: Score -> Score -> Belief -> Belief
 weighed (Score ifAlike) (Score ifUnalike) b =
-    Belief (alike * bothTrue b / total) (unalike * referenceMirrored b / total) (unalike * trackedMirrored b / total) (alike * bothMirrored b / total)
-  where
-    alike = exp ifAlike
-    unalike = exp ifUnalike
-    total = alike * (bothTrue b + bothMirrored b) + unalike * (referenceMirrored b + trackedMirrored b)
+    Belief
+        (alike * bothTrue b / total)
+        (unalike * referenceMirrored b / total)
+        (unalike * trackedMirrored b / total)
+        (alike * bothMirrored b / total)
+    where
+        alike = exp ifAlike
+        unalike = exp ifUnalike
+        total = alike * (bothTrue b + bothMirrored b) + unalike * (referenceMirrored b + trackedMirrored b)
 
 -- | The tracked pose became the reference: they are the head's, or the
 -- mirror image, together.

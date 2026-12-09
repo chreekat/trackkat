@@ -19,7 +19,8 @@ tests = group "Term" $ do
         both = small <> positive <> likely <> dear
     let explained h = [(brief name, s) | (name, s) <- Term.explain both h]
     checkShowing "terms add up" (show (explained (4, 3))) $
-        explained (4, 3) == [("small", Score 0), ("positive", Score 0), ("likely", Score (-1.125)), ("dear", Score (-3))]
+        explained (4, 3)
+                == [("small", Score 0), ("positive", Score 0), ("likely", Score (-1.125)), ("dear", Score (-3))]
             && Term.score both (4, 3) == Score (-4.125)
             && Term.accepts both (4, 3)
             && Term.verdict both (4, 3) == Accepted (Score (-4.125))
@@ -28,11 +29,19 @@ tests = group "Term" $ do
             && Term.isImpossible (Term.score both (12, 3))
             && Term.rejectedBy (Term.verdict both (12, 3)) == ["small"]
             && map findingMeasure (Term.rejections both (12, 3)) == [Just (Measure 12 AtMost 10 "mm")]
-    check "each gate that rejects is told" $ Term.rejectedBy (Term.verdict (small <> positive <> Term.within (Name "low" "low", Name "high" "high") "" (0, 1) snd) (12, 3)) == ["small", "high"]
+    check "each gate that rejects is told" $
+        Term.rejectedBy
+            ( Term.verdict
+                (small <> positive <> Term.within (Name "low" "low", Name "high" "high") "" (0, 1) snd)
+                (12, 3)
+            )
+            == ["small", "high"]
     check "no terms accept anything" $ Term.verdict (mempty :: Term ()) () == Accepted Term.possible
-    check "a term for a part judges the whole" $ Term.rejectedBy (Term.verdict (Term.about (\x -> (x, 0)) small) (11 :: Double)) == ["small"]
+    check "a term for a part judges the whole" $
+        Term.rejectedBy (Term.verdict (Term.about (\x -> (x, 0)) small) (11 :: Double)) == ["small"]
     checkShowing "findings read as figures against limits" (Term.renderFindings (Term.findings both (400.3, 3))) $
-        Term.renderFindings (Term.findings both (400.3, 3)) == "small 400.3 mm > 10 mm, positive 400.3 mm >= 0 mm, likely 3 degrees (spread 2) (-1.125 nats), dear (-3 nats)"
+        Term.renderFindings (Term.findings both (400.3, 3))
+            == "small 400.3 mm > 10 mm, positive 400.3 mm >= 0 mm, likely 3 degrees (spread 2) (-1.125 nats), dear (-3 nats)"
     let counted = foldr Term.tally Term.noTally [Term.verdict both h | h <- [(4, 3), (12, 3), (-1, 0), (11, 0), (5, 5)]]
     checkShowing "verdicts are counted by what rejected" (Term.renderTally counted) $
         Term.tallyCounts counted == [("taken", 2), ("small", 2), ("positive", 1)]
@@ -131,9 +140,9 @@ sameScore :: [Finding] -> Score -> Score -> Property
 sameScore found a b =
     counterexample (show a ++ " and " ++ show b ++ " differ by more than rounding, " ++ show slack) $
         (Term.isImpossible a && Term.isImpossible b) || abs (nats a - nats b) <= slack
-  where
-    sizes = map (abs . nats . findingScore) found
-    slack = fromIntegral (length sizes) * 2 ** (-53) * sum sizes
+    where
+        sizes = map (abs . nats . findingScore) found
+        slack = fromIntegral (length sizes) * 2 ** (-53) * sum sizes
 
 -- | Three figures to judge.
 type Figures = (Double, Double, Double)
@@ -165,28 +174,34 @@ specName CostSpec{} = "dear"
 
 built :: [Spec] -> Term Figures
 built = foldMap one
-  where
-    one spec = case spec of
-        MostSpec w limit -> Term.atMost (named spec) "mm" limit (figure w)
-        LeastSpec w limit -> Term.atLeast (named spec) "mm" limit (figure w)
-        GaussianSpec w (Positive sigma) -> Term.gaussian (named spec) "mm" sigma (figure w)
-        CostSpec w (NonNegative each) -> Term.cost (named spec) ((each *) . abs . figure w)
-    named spec = Name (specName spec) ("it is " ++ specName spec)
+    where
+        one spec = case spec of
+            MostSpec w limit -> Term.atMost (named spec) "mm" limit (figure w)
+            LeastSpec w limit -> Term.atLeast (named spec) "mm" limit (figure w)
+            GaussianSpec w (Positive sigma) -> Term.gaussian (named spec) "mm" sigma (figure w)
+            CostSpec w (NonNegative each) -> Term.cost (named spec) ((each *) . abs . figure w)
+        named spec = Name (specName spec) ("it is " ++ specName spec)
 
 -- | Simplest that the first figure is at most nothing; and simpler about
 -- earlier figures, with simpler limits.
 instance Arbitrary Spec where
-    arbitrary = oneof [MostSpec <$> which <*> arbitrary, LeastSpec <$> which <*> arbitrary, GaussianSpec <$> which <*> arbitrary, CostSpec <$> which <*> arbitrary]
-      where
-        which = arbitraryBoundedEnum
+    arbitrary =
+        oneof
+            [ MostSpec <$> which <*> arbitrary
+            , LeastSpec <$> which <*> arbitrary
+            , GaussianSpec <$> which <*> arbitrary
+            , CostSpec <$> which <*> arbitrary
+            ]
+        where
+            which = arbitraryBoundedEnum
     shrink = shrinkTo (MostSpec First 0) steps
-      where
-        steps (MostSpec w limit) = [MostSpec w' limit' | (w', limit') <- shrinkPair (w, limit)]
-        steps (LeastSpec w limit) = [LeastSpec w' limit' | (w', limit') <- shrinkPair (w, limit)]
-        steps (GaussianSpec w sigma) = [GaussianSpec w' sigma' | (w', sigma') <- shrinkPair (w, sigma)]
-        steps (CostSpec w each) = [CostSpec w' each' | (w', each') <- shrinkPair (w, each)]
+        where
+            steps (MostSpec w limit) = [MostSpec w' limit' | (w', limit') <- shrinkPair (w, limit)]
+            steps (LeastSpec w limit) = [LeastSpec w' limit' | (w', limit') <- shrinkPair (w, limit)]
+            steps (GaussianSpec w sigma) = [GaussianSpec w' sigma' | (w', sigma') <- shrinkPair (w, sigma)]
+            steps (CostSpec w each) = [CostSpec w' each' | (w', each') <- shrinkPair (w, each)]
 
-shrinkPair :: (Arbitrary a) => (Which, a) -> [(Which, a)]
+shrinkPair :: Arbitrary a => (Which, a) -> [(Which, a)]
 shrinkPair (w, x) = [(w', x) | w' <- shrinkBoundedEnum w] ++ [(w, x') | x' <- shrink x]
 
 -- | A way of taking figures from other figures, as what to make it from:

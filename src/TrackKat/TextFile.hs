@@ -1,9 +1,10 @@
 -- | The text files trackkat keeps and reads, as its settings: UTF-8,
 -- whatever Windows' code page, with lines ended as the system ends them.
-module TrackKat.TextFile (
-    readText,
-    writeText,
-) where
+module TrackKat.TextFile
+    ( readText
+    , writeText
+    )
+where
 
 import System.IO (IOMode (..), hGetContents', hPutStr, hSetEncoding, utf8, utf8_bom, withFile)
 

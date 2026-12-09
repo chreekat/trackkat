@@ -1,13 +1,14 @@
 -- | Decimal numbers as trackkat's text files write them.
-module TrackKat.Number (
-    parseNumber,
-    renderNumber,
-    parseExact,
-    renderExact,
-    parseNatural,
-    parseCount,
-    renderNatural,
-) where
+module TrackKat.Number
+    ( parseNumber
+    , renderNumber
+    , parseExact
+    , renderExact
+    , parseNatural
+    , parseCount
+    , renderNatural
+    )
+where
 
 import Control.Monad (guard)
 import Data.Bits (bit, shiftL, shiftR)
@@ -28,8 +29,8 @@ parseNumber str = case break (== '.') str of
         , frac == "" || not (null fracDigits) ->
             Just (digits whole + digits fracDigits / 10 ^^ length fracDigits)
     _ -> Nothing
-  where
-    digits = foldl (\acc d -> acc * 10 + fromIntegral (digitToInt d)) 0
+    where
+        digits = foldl (\acc d -> acc * 10 + fromIntegral (digitToInt d)) 0
 
 -- | The number nearest a decimal such as @660.2235@ or @-0.5@, with digits
 -- either side of its point, or, as small and large ones were once written,
@@ -50,9 +51,9 @@ parseExact str = do
         'e' : by -> upTo3 by
         _ -> Nothing
     pure (fromRational (digits % 10 ^ length decimals * 10 ^^ tens))
-  where
-    -- Numbers have exponents of up to three digits.
-    upTo3 by = guard (length by <= 3) *> parseNatural by
+    where
+        -- Numbers have exponents of up to three digits.
+        upTo3 by = guard (length by <= 3) *> parseNatural by
 
 -- | A number, not infinite or not a number, in the fewest digits that
 -- 'parseExact' reads back as the very same number, with at least one either
@@ -64,9 +65,9 @@ renderExact x
     | otherwise = case splitAt places (digits ++ replicate (places - length digits) '0') of
         (whole, "") -> whole ++ ".0"
         (whole, decimals) -> whole ++ "." ++ decimals
-  where
-    (ds, places) = floatToDigits 10 x
-    digits = map intToDigit ds
+    where
+        (ds, places) = floatToDigits 10 x
+        digits = map intToDigit ds
 
 -- | The whole number, zero or more, that one or more decimal digits spell.
 parseNatural :: String -> Maybe Integer
@@ -116,10 +117,10 @@ clearTenThousandths x
     | isNaN x || isInfinite x || power >= 0 = Nothing
     | abs (2 * past - bit places) > 10000 = Just (if 2 * past < bit places then whole else whole + 1)
     | otherwise = Nothing
-  where
-    (mantissa, power) = decodeFloat x
-    places = negate power
-    -- x * 10000 is whole + past / 2 ^ places, past under 2 ^ places.
-    scaled = mantissa * 10000
-    whole = scaled `shiftR` places
-    past = scaled - whole `shiftL` places
+    where
+        (mantissa, power) = decodeFloat x
+        places = negate power
+        -- x * 10000 is whole + past / 2 ^ places, past under 2 ^ places.
+        scaled = mantissa * 10000
+        whole = scaled `shiftR` places
+        past = scaled - whole `shiftL` places

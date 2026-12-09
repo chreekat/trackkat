@@ -3,13 +3,14 @@
 -- keeps it: what is believed of the pose tracked and the one recentered
 -- on, how clearly a frame shows the reflectors, and what a frame's pose
 -- comes to once that is weighed.
-module TrackKat.Tracker.Mirror (
-    Centre (..),
-    recenterOn,
-    clarity,
-    Told (..),
-    tellApart,
-) where
+module TrackKat.Tracker.Mirror
+    ( Centre (..)
+    , recenterOn
+    , clarity
+    , Told (..)
+    , tellApart
+    )
+where
 
 import Data.Maybe (isJust)
 
@@ -27,7 +28,7 @@ import TrackKat.World (Instant)
 -- recentered on are the head's.
 data Centre = Centre
     { centrePose :: !(Maybe Pose)
-    -- ^ the clip's pose at the last recenter
+      -- ^ the clip's pose at the last recenter
     , centreBelief :: !Branch
     }
 
@@ -43,22 +44,23 @@ clarity :: Three Size -> [Blob] -> Pose -> Three (Maybe Sight) -> Clarity
 clarity sizes blobs pose sights = case sequenceA sights of
     Just three | and (alone <$> sizes <*> three) -> Clear
     _ -> Doubtful
-  where
-    alone size s =
-        let across = 2 * sqrt (max (sizeAt (metres pose) size) (sightPixels s) / pi)
-         in sightKind s == Whole && length [() | b <- blobs, distance2 (sightAt s) (at b) <= across ^ (2 :: Int)] <= 1
+    where
+        alone size s =
+            let across = 2 * sqrt (max (sizeAt (metres pose) size) (sightPixels s) / pi)
+             in sightKind s == Whole
+                    && length [() | b <- blobs, distance2 (sightAt s) (at b) <= across ^ (2 :: Int)] <= 1
 
 -- | What a frame's pose comes to, once it is weighed which pose is the
 -- head's.
 data Told = Told
     { toldPose :: Pose
-    -- ^ the pose tracked, switched for its mirror image if it was that
+      -- ^ the pose tracked, switched for its mirror image if it was that
     , toldCentre :: Centre
-    -- ^ the centre, switched likewise, and what is now believed
+      -- ^ the centre, switched likewise, and what is now believed
     , toldCorrection :: Correction
-    -- ^ which of them were switched
+      -- ^ which of them were switched
     , toldEvidence :: Evidence
-    -- ^ what the belief went by
+      -- ^ what the belief went by
     }
 
 -- | Weigh a frame's pose, seen at the given time so clearly, with each
@@ -68,17 +70,17 @@ data Told = Told
 tellApart :: Intrinsics -> Model -> V3 -> Instant -> Clarity -> Pose -> Three (Maybe Sight) -> Centre -> Told
 tellApart k m pivot now clear seenPose sights (Centre centre believed) =
     Told pose (Centre reference (corrected fix seenPose watched)) fix (branchEvidence watched){evCorrection = fix}
-  where
-    others = if all isJust sights then Just (alternatives k m seenPose) else Nothing
-    watched = watch now pivot centre clear seenPose others believed
-    -- A pose is switched only for a mirror image it has, and what is
-    -- believed is switched only for the poses switched.
-    referenceMirror = centre >>= mirrorPose k m
-    (pose, fix) = case (correction watched, followedMirror watched, referenceMirror) of
-        (MirrorBoth, Just other, Just _) -> (other, MirrorBoth)
-        (c, Just other, _) | c `elem` [MirrorTracked, MirrorBoth] -> (other, MirrorTracked)
-        (MirrorReference, _, Just _) -> (seenPose, MirrorReference)
-        _ -> (seenPose, MirrorNeither)
-    reference
-        | fix `elem` [MirrorReference, MirrorBoth] = referenceMirror
-        | otherwise = centre
+    where
+        others = if all isJust sights then Just (alternatives k m seenPose) else Nothing
+        watched = watch now pivot centre clear seenPose others believed
+        -- A pose is switched only for a mirror image it has, and what is
+        -- believed is switched only for the poses switched.
+        referenceMirror = centre >>= mirrorPose k m
+        (pose, fix) = case (correction watched, followedMirror watched, referenceMirror) of
+            (MirrorBoth, Just other, Just _) -> (other, MirrorBoth)
+            (c, Just other, _) | c `elem` [MirrorTracked, MirrorBoth] -> (other, MirrorTracked)
+            (MirrorReference, _, Just _) -> (seenPose, MirrorReference)
+            _ -> (seenPose, MirrorNeither)
+        reference
+            | fix `elem` [MirrorReference, MirrorBoth] = referenceMirror
+            | otherwise = centre

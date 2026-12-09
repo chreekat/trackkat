@@ -22,10 +22,22 @@ tests :: TestTree
 tests = group "Match" $ do
     -- A match's cost is what its terms come to.
     let face = headSeen bentWorn 0 0 0
-        found = matches defaultIntrinsics clipBent face (pure noSize) ((findBlobs . renderDiscs) (((340, 288), 3) : pointDiscs defaultIntrinsics clipBent allLit (headSeen bentWorn 3 1 0)))
+        found =
+            matches
+                defaultIntrinsics
+                clipBent
+                face
+                (pure noSize)
+                ( (findBlobs . renderDiscs)
+                    (((340, 288), 3) : pointDiscs defaultIntrinsics clipBent allLit (headSeen bentWorn 3 1 0))
+                )
     checkShowing "a match's terms are its cost" (show (map (Term.renderFindings . matchJudged) (take 2 found))) $
         not (null found)
-            && and [abs (sum (map (nats . findingScore) (matchJudged m)) - nats (matchScore m)) < 1e-9 && nats (matchScore m) == negate (matchCost m) / 2 | m <- found]
+            && and
+                [ abs (sum (map (nats . findingScore) (matchJudged m)) - nats (matchScore m)) < 1e-9
+                    && nats (matchScore m) == negate (matchCost m) / 2
+                | m <- found
+                ]
             && map (map (brief . findingName) . matchJudged) (take 1 found) == [["places", "sizes", "unseen"]]
     tree properties
 
@@ -79,7 +91,7 @@ properties =
 data SeenClip = SeenClip
     { scenePlacing :: Placing
     , sceneOff :: [(Double, Double)]
-    -- ^ how far off each reflector's blob is; none for not at all
+      -- ^ how far off each reflector's blob is; none for not at all
     , sceneSizes :: [Int]
     , sceneStrays :: [((Double, Double), Int)]
     }
@@ -94,10 +106,14 @@ predicted scene = map (project defaultIntrinsics (scenePose scene)) [mLeft clipB
 
 blobsOf :: SeenClip -> [Blob]
 blobsOf scene =
-    zipWith3 (\(u, v) (du, dv) size -> blob (u + du, v + dv) size) (predicted scene) (sceneOff scene ++ repeat (0, 0)) (sceneSizes scene)
+    zipWith3
+        (\(u, v) (du, dv) size -> blob (u + du, v + dv) size)
+        (predicted scene)
+        (sceneOff scene ++ repeat (0, 0))
+        (sceneSizes scene)
         ++ map (uncurry blob) (sceneStrays scene)
-  where
-    blob (x, y) size = Blob x y size (200 * size) (fromIntegral size / (4 * pi)) (fromIntegral size / (4 * pi)) 0
+    where
+        blob (x, y) size = Blob x y size (200 * size) (fromIntegral size / (4 * pi)) (fromIntegral size / (4 * pi)) 0
 
 -- | A clip seen whole with its reflectors well apart in the picture, each
 -- blob within 3 pixels of where its reflector is, and up to four strays
@@ -111,7 +127,12 @@ instance Arbitrary SeenClip where
         off <- vectorOf 3 ((,) <$> choose (-3, 3) <*> choose (-3, 3))
         sizes <- vectorOf 3 (chooseInt (30, 300))
         count <- chooseInt (0, 4)
-        strays <- vectorOf count (((,) <$> ((,) <$> choose (0, 640) <*> choose (0, 480)) <*> chooseInt (30, 300)) `suchThat` (\stray -> laidOut (SeenClip placing [] [] [stray])))
+        strays <-
+            vectorOf
+                count
+                ( ((,) <$> ((,) <$> choose (0, 640) <*> choose (0, 480)) <*> chooseInt (30, 300))
+                    `suchThat` (\stray -> laidOut (SeenClip placing [] [] [stray]))
+                )
         pure (SeenClip placing off sizes strays)
     shrink =
         shrinkParts
@@ -127,8 +148,8 @@ laidOut :: SeenClip -> Bool
 laidOut scene =
     and [distance a b >= 40 | (i, a) <- zip [0 :: Int ..] places, (j, b) <- zip [0 ..] places, i < j]
         && and [distance at place >= 60 | (at, _) <- sceneStrays scene, place <- places]
-  where
-    places = predicted scene
+    where
+        places = predicted scene
 
 -- | How many pixels a blob is expected to have, up to a thousand.
 newtype Expected = Expected Double

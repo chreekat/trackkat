@@ -1,18 +1,19 @@
 -- | What trackkat's window is told to show; "TrackKat.Gui" tells it.
-module TrackKat.Display (
-    CameraState (..),
-    Sighting (..),
-    Output (..),
-    UpdateButton (..),
-    UpdateCheck (..),
-    UpdateStatus (..),
-    Notice (..),
-    Shown (..),
-    nothingShown,
-    shownHead,
-    Tracked (..),
-    tracked,
-) where
+module TrackKat.Display
+    ( CameraState (..)
+    , Sighting (..)
+    , Output (..)
+    , UpdateButton (..)
+    , UpdateCheck (..)
+    , UpdateStatus (..)
+    , Notice (..)
+    , Shown (..)
+    , nothingShown
+    , shownHead
+    , Tracked (..)
+    , tracked
+    )
+where
 
 import Data.Word (Word64)
 
@@ -65,11 +66,11 @@ data UpdateStatus
 -- | Something offered in the strip across the top of the window.
 data Notice = Notice
     { noticeText :: String
-    -- ^ what the strip says
+      -- ^ what the strip says
     , noticeButton :: String
-    -- ^ what its button says
+      -- ^ what its button says
     , noticeTray :: Maybe String
-    -- ^ its item in the tray's menu, if it has one
+      -- ^ its item in the tray's menu, if it has one
     }
     deriving (Eq, Show)
 
@@ -80,34 +81,34 @@ data Shown = Shown
     , shownCamera :: !CameraState
     , shownSighting :: !Sighting
     , shownView :: !HeadPose
-    -- ^ the pose games are sent
+      -- ^ the pose games are sent
     , shownBlobs :: ![(Blob, BlobRole)]
-    -- ^ the last frame's, heaviest first
+      -- ^ the last frame's, heaviest first
     , shownAreas :: ![((Double, Double), Double)]
-    -- ^ masked around still lights: centre and radius in the camera's image
+      -- ^ masked around still lights: centre and radius in the camera's image
     , shownClip :: !(Maybe (V3, V3, V3))
-    -- ^ the left, right and top reflectors in mm from the neck pivot along
-    -- the head's axes, once a calibration puts them
+      -- ^ the left, right and top reflectors in mm from the neck pivot along
+      -- the head's axes, once a calibration puts them
     , shownOutput :: !Output
     , shownTrim :: !Trim
     , shownAiming :: !Aiming
     , shownGames :: !Int
-    -- ^ tracking
+      -- ^ tracking
     , shownGameName :: !(Maybe String)
-    -- ^ one of them, if its name is known
+      -- ^ one of them, if its name is known
     , shownStats :: !String
     , shownUpdateButton :: !UpdateButton
     , shownCheck :: !UpdateCheck
     , shownLookEnded :: !(Maybe Word64)
-    -- ^ when the last look for a newer version ended, if one has, in
-    -- milliseconds on 'GHC.Clock.getMonotonicTimeNSec''s clock
+      -- ^ when the last look for a newer version ended, if one has, in
+      -- milliseconds on 'GHC.Clock.getMonotonicTimeNSec''s clock
     , shownStatus :: !(Maybe UpdateStatus)
-    -- ^ what the last look for a newer version found, if there was one
+      -- ^ what the last look for a newer version found, if there was one
     , shownOffer :: !(Maybe Notice)
     , shownCalibration :: !String
-    -- ^ what the window says of the calibration
+      -- ^ what the window says of the calibration
     , shownSettingsMessage :: !String
-    -- ^ whether the last change to the settings was saved, and if not, why
+      -- ^ whether the last change to the settings was saved, and if not, why
     }
     deriving (Eq, Show)
 
@@ -136,8 +137,8 @@ nothingShown =
         , shownCalibration = ""
         , shownSettingsMessage = "Changes save as you make them."
         }
-  where
-    still = HeadPose 0 0 0 0 0 0
+    where
+        still = HeadPose 0 0 0 0 0 0
 
 -- | The head the window shows: as tracked in the last frame, or as last
 -- tracked while the clip is out of sight.

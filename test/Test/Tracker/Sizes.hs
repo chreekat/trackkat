@@ -21,13 +21,13 @@ tests :: TestTree
 tests =
     testGroup
         "Sizes"
-        [ testProperty "a reflector not seen is the size reflectors are, about, and not known" $
-            once $
-                conjoin
-                    [ close 1e-9 (sizeAt 1 unlearnt) (reflectorPixels world)
-                    , close 1e-12 (sizeVariance unlearnt) (log (reflectorPixelsFactor world) ^ (2 :: Int))
-                    , sizeKnown unlearnt === False
-                    ]
+        [ testProperty "a reflector not seen is the size reflectors are, about, and not known"
+            $ once
+            $ conjoin
+                [ close 1e-9 (sizeAt 1 unlearnt) (reflectorPixels world)
+                , close 1e-12 (sizeVariance unlearnt) (log (reflectorPixelsFactor world) ^ (2 :: Int))
+                , sizeKnown unlearnt === False
+                ]
         , testProperty "a blob lights fewer pixels the further off, by the square of the distance" $
             \(ASize size) (Metres z) -> close (1e-9 * sizeAt 1 size) (sizeAt z size * z * z) (sizeAt 1 size)
         , testProperty "a blob is likeliest its reflector's when just the size expected, and no likelier the further off, bigger or smaller" $

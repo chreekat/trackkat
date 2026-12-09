@@ -91,7 +91,10 @@ tests =
 -- | Each reflector seen as a blob of its own, just where and as big as
 -- expected.
 asSeen :: Expect -> Three (Maybe Sight)
-asSeen expect = (\place size -> Just (Sight place (sizeAt (expectMetres expect) size) Whole)) <$> expectAt expect <*> expectSizes expect
+asSeen expect =
+    (\place size -> Just (Sight place (sizeAt (expectMetres expect) size) Whole))
+        <$> expectAt expect
+        <*> expectSizes expect
 
 -- | Seconds since all three reflectors showed, up to four.
 newtype Since = Since Seconds

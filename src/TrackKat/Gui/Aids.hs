@@ -53,23 +53,30 @@ aidsProc kit settings w msg wp lp
             then pointerParam <$> labelColours (RGB 107 107 107) (wordPtrToPtr (fromIntegral wp))
             else defWindowProc (Just w) msg wp lp
     | otherwise = defWindowProc (Just w) msg wp lp
-  where
-    control' = wordPtrToPtr (fromIntegral lp)
+    where
+        control' = wordPtrToPtr (fromIntegral lp)
 
 -- | The smoothing setting, its tuning enabled with it.
 smoothingField :: HWND -> Field
 smoothingField w = f{showValue = \v -> showValue f v >> tune w v}
-  where
-    f = switchField w smoothing
+    where
+        f = switchField w smoothing
 
 -- | Enable the sliders tuning smoothing, or not, for its value.
 tune :: HWND -> String -> IO ()
 tune w value = mapM_ (\sl -> child w (sliderId sl) >>= (`enableWindow` on)) sliders
-  where
-    on = toggleChecked (switchToggle smoothing) value == Checked
+    where
+        on = toggleChecked (switchToggle smoothing) value == Checked
 
 smoothing :: Switch
-smoothing = Switch 401 "smoothing" (Toggle "on" "off" Checked) "Smoothing" (58, 8, 90, 22) "Calm the view while your head is still, for a little lag when you move"
+smoothing =
+    Switch
+        401
+        "smoothing"
+        (Toggle "on" "off" Checked)
+        "Smoothing"
+        (58, 8, 90, 22)
+        "Calm the view while your head is still, for a little lag when you move"
 
 sliders :: [Slider]
 sliders =

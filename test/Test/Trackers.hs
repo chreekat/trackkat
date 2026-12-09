@@ -54,18 +54,20 @@ tests =
                         .&&. show (trackerCentre taken) === show (trackerCentre t)
                         .&&. carriedOut taken === carriedOut t
         ]
-  where
-    made o = case o of
-        Tracked{outPose = hp, outDistance = d, outFit = fit, outSeen = seen} -> Just (hp, d, fit, show seen)
-        Lost{} -> Nothing
-    madeOld o = case o of
-        Old.Tracked{Old.outPose = hp, Old.outDistance = d, Old.outFit = fit, Old.outSeen = seen} -> Just (hp, d, fit, show seen)
-        Old.Lost{} -> Nothing
-    madeNew o = case o of
-        New.Tracked{New.outPose = hp, New.outDistance = d, New.outFit = fit, New.outSeen = seen} -> Just (hp, d, fit, show seen)
-        New.Lost{} -> Nothing
-    oldAsk Recenter = Old.Recenter
-    oldAsk Calibrate = Old.Calibrate
+    where
+        made o = case o of
+            Tracked{outPose = hp, outDistance = d, outFit = fit, outSeen = seen} -> Just (hp, d, fit, show seen)
+            Lost{} -> Nothing
+        madeOld o = case o of
+            Old.Tracked{Old.outPose = hp, Old.outDistance = d, Old.outFit = fit, Old.outSeen = seen} ->
+                Just (hp, d, fit, show seen)
+            Old.Lost{} -> Nothing
+        madeNew o = case o of
+            New.Tracked{New.outPose = hp, New.outDistance = d, New.outFit = fit, New.outSeen = seen} ->
+                Just (hp, d, fit, show seen)
+            New.Lost{} -> Nothing
+        oldAsk Recenter = Old.Recenter
+        oldAsk Calibrate = Old.Calibrate
 
 simulations :: TestTree
 simulations = group "Trackers" $ do
@@ -75,12 +77,18 @@ simulations = group "Trackers" $ do
         frames = [(t, renderDiscs (pointDiscs defaultIntrinsics clipBent allLit (glancing t))) | t <- at120 6]
         tracking which = newTracker which defaultIntrinsics clipBent MaskLights defaultCalibration
         tookOver from = snd (mapAccumL frame (tracking from) frames)
-          where
-            frame t (time, stripes) =
-                let before = if time == 3 then takeOver t (tracking (other from)) else t
-                    (t', o, evs) = step (clockAt time) stripes before
-                 in (t', (time, o, evs, whichTracker t'))
-        alone which = snd (mapAccumL (\t (time, stripes) -> let (t', o, _) = step (clockAt time) stripes t in (t', (time, o))) (tracking which) frames)
+            where
+                frame t (time, stripes) =
+                    let before = if time == 3 then takeOver t (tracking (other from)) else t
+                        (t', o, evs) = step (clockAt time) stripes before
+                     in (t', (time, o, evs, whichTracker t'))
+        alone which =
+            snd
+                ( mapAccumL
+                    (\t (time, stripes) -> let (t', o, _) = step (clockAt time) stripes t in (t', (time, o)))
+                    (tracking which)
+                    frames
+                )
         -- The furthest the view is, after the other tracker takes over,
         -- from what that tracker makes of the same frames alone, centered
         -- where the first was: degrees of yaw and pitch.
@@ -88,7 +96,8 @@ simulations = group "Trackers" $ do
             maximum
                 ( 0
                     : [ max (abs (yaw hp - yaw alonePose)) (abs (pitch hp - pitch alonePose))
-                      | ((time, Tracked{outPose = hp}, _, _), (_, Tracked{outPose = alonePose})) <- zip (tookOver from) (alone (other from))
+                      | ((time, Tracked{outPose = hp}, _, _), (_, Tracked{outPose = alonePose})) <-
+                            zip (tookOver from) (alone (other from))
                       , time >= 3
                       ]
                 )
@@ -136,24 +145,28 @@ timed frames = [(clockAt (fromIntegral i / 120), stripesOf shown) | (i, shown) <
 
 stripesOf :: Shown -> [Stripe]
 stripesOf Dark = []
-stripesOf (Head y p) = concatMap (squareStripes . project defaultIntrinsics pose) [mLeft model, mRight model, mTop model]
-  where
-    pose = Pose (rotYXZ (fromIntegral y) (fromIntegral p) 0) (V3 0 0 700)
+stripesOf (Head y p) =
+    concatMap (squareStripes . project defaultIntrinsics pose) [mLeft model, mRight model, mTop model]
+    where
+        pose = Pose (rotYXZ (fromIntegral y) (fromIntegral p) 0) (V3 0 0 700)
 
 -- | A tracker of the default settings' clip that has tracked frames, and
 -- then been asked for things.
 reached :: WhichTracker -> [Shown] -> [Request] -> Tracker
-reached which frames asks = asked asks (foldl (\t (at, stripes) -> let (t', _, _) = step at stripes t in t') (fresh which) (timed frames))
+reached which frames asks =
+    asked asks (foldl (\t (at, stripes) -> let (t', _, _) = step at stripes t in t') (fresh which) (timed frames))
 
 -- | What a tracker that has tracked so many frames makes of the clip held
 -- facing the camera for the next few: each frame's pose, if it is
 -- tracked, and what happened.
 probed :: Int -> Tracker -> [(Maybe HeadPose, [String])]
 probed tracked t0 = snd (mapAccumL shown t0 (drop tracked (timed (replicate (tracked + 3) (Head 0 0)))))
-  where
-    shown t (at, stripes) =
-        let (t', o, evs) = step at stripes t
-         in (t', (case o of Tracked{outPose = hp} -> Just hp; Lost{} -> Nothing, map (takeWhile (/= ' ') . show) evs))
+    where
+        shown t (at, stripes) =
+            let (t', o, evs) = step at stripes t
+             in ( t'
+                , (case o of Tracked{outPose = hp} -> Just hp; Lost{} -> Nothing, map (takeWhile (/= ' ') . show) evs)
+                )
 
 -- | A tracker of either kind by what it has been through: the frames it
 -- has tracked, a head turning a little way from one to the next among
@@ -167,7 +180,9 @@ instance Arbitrary Reached where
     arbitrary =
         Reached
             <$> arbitrary
-            <*> scale (`div` 3) (listOf (frequency [(6, Head <$> chooseInt (-8, 8) <*> chooseInt (-5, 5)), (1, pure Dark)]))
+            <*> scale
+                (`div` 3)
+                (listOf (frequency [(6, Head <$> chooseInt (-8, 8) <*> chooseInt (-5, 5)), (1, pure Dark)]))
             <*> scale (`div` 20) (listOf (elements [Recenter, Calibrate]))
     shrink =
         shrinkParts

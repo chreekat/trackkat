@@ -7,6 +7,7 @@ module Test.Instances () where
 
 import Test.Tasty.QuickCheck
 
+import Test.Gen
 import TrackKat.Belief (Belief, Chance, chance, inChance)
 import TrackKat.Branch (Clarity (..))
 import TrackKat.CommandLine (Start (..))
@@ -24,8 +25,6 @@ import TrackKat.Tracker.Presence (Presence (..))
 import TrackKat.Updater (Looking (..))
 import TrackKat.World (Instant, Seconds, clockAt, inClockSeconds, inSeconds, seconds)
 
-import Test.Gen
-
 -- | Up to a metre each way.
 instance Arbitrary V3 where
     arbitrary = genV3 1000
@@ -41,7 +40,7 @@ instance Arbitrary Seconds where
     arbitrary = seconds <$> choose (0, 86400)
     shrink d = seconds <$> shrinkWithin (0, 86400) 0 (inSeconds d)
 
-instance (Arbitrary a) => Arbitrary (Three a) where
+instance Arbitrary a => Arbitrary (Three a) where
     arbitrary = genThree arbitrary
     shrink = shrinkThree shrink
 
@@ -66,12 +65,18 @@ instance Arbitrary Binding where
 -- | The one byte of nothing, and commands with fewer bytes, and with
 -- smaller.
 instance Arbitrary Command where
-    arbitrary = oneof [Cmd1 <$> arbitrary, Cmd2 <$> arbitrary <*> arbitrary, Cmd4 <$> arbitrary <*> arbitrary <*> arbitrary <*> arbitrary]
+    arbitrary =
+        oneof
+            [ Cmd1 <$> arbitrary
+            , Cmd2 <$> arbitrary <*> arbitrary
+            , Cmd4 <$> arbitrary <*> arbitrary <*> arbitrary <*> arbitrary
+            ]
     shrink = shrinkTo (Cmd1 0) steps
-      where
-        steps (Cmd1 op) = Cmd1 <$> shrink op
-        steps (Cmd2 op v) = Cmd1 op : [Cmd2 op' v' | (op', v') <- shrink (op, v)]
-        steps (Cmd4 op a b c) = Cmd1 op : Cmd2 op a : [Cmd4 op' a' b' c' | (op', a', b', c') <- shrink (op, a, b, c)]
+        where
+            steps (Cmd1 op) = Cmd1 <$> shrink op
+            steps (Cmd2 op v) = Cmd1 op : [Cmd2 op' v' | (op', v') <- shrink (op, v)]
+            steps (Cmd4 op a b c) =
+                Cmd1 op : Cmd2 op a : [Cmd4 op' a' b' c' | (op', a', b', c') <- shrink (op, a, b, c)]
 
 -- | A stripe within the camera's image and its fields' bits; simplest one
 -- dark point at the image's corner, and simpler nearer the corner,

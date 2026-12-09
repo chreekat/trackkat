@@ -56,25 +56,25 @@ tests =
         , testProperty "what is asked for while it is still asked for is asked for once" $
             \(Asked asked) ->
                 trackerPending (foldl (flip request) fresh asked) === nub (Recenter : asked)
-        , testProperty "a pose resumed is told of the clip showing two reflectors for no longer than since all three showed of it" $
-            once $
-                let here = Pose identity (V3 0 0 700)
-                    there = Pose identity (V3 250 0 700)
-                    seen t
-                        | t < 0.1 = pointDiscs defaultIntrinsics headset allLit here
-                        | t < 1 = pointDiscs defaultIntrinsics headset (1, 1, 0) here
-                        | t < 1.005 = pointDiscs defaultIntrinsics headset allLit there
-                        | otherwise = pointDiscs defaultIntrinsics headset (1, 1, 0) here
-                    times = [fromIntegral i / 120 | i <- [0 .. 300 :: Int]]
-                    outcomes = snd (mapAccumL (\t now -> let (t', outcome, _) = step (clockAt now) (renderDiscs (seen now)) t in (t', outcome)) fresh times)
-                    ways = [(now, way) | (now, Tracked{outChosen = Chosen way _ _ _}) <- zip times outcomes]
-                 in counterexample (show ways) $
-                        lookup 1 ways === Just Appeared
-                            .&&. property (Resumed `elem` [way | (now, way) <- ways, now > 1])
-                            .&&. [now | (now, _) <- ways, now > 1.3] === []
+        , testProperty "a pose resumed is told of the clip showing two reflectors for no longer than since all three showed of it"
+            $ once
+            $ let here = Pose identity (V3 0 0 700)
+                  there = Pose identity (V3 250 0 700)
+                  seen t
+                    | t < 0.1 = pointDiscs defaultIntrinsics headset allLit here
+                    | t < 1 = pointDiscs defaultIntrinsics headset (1, 1, 0) here
+                    | t < 1.005 = pointDiscs defaultIntrinsics headset allLit there
+                    | otherwise = pointDiscs defaultIntrinsics headset (1, 1, 0) here
+                  times = [fromIntegral i / 120 | i <- [0 .. 300 :: Int]]
+                  outcomes = snd (mapAccumL (\t now -> let (t', outcome, _) = step (clockAt now) (renderDiscs (seen now)) t in (t', outcome)) fresh times)
+                  ways = [(now, way) | (now, Tracked{outChosen = Chosen way _ _ _}) <- zip times outcomes]
+               in counterexample (show ways) $
+                    lookup 1 ways === Just Appeared
+                        .&&. property (Resumed `elem` [way | (now, way) <- ways, now > 1])
+                        .&&. [now | (now, _) <- ways, now > 1.3] === []
         ]
-  where
-    fresh = newTracker defaultIntrinsics headset MaskLights defaultCalibration
+    where
+        fresh = newTracker defaultIntrinsics headset MaskLights defaultCalibration
 
 -- | Things asked for one after another. Simplest none; simpler with
 -- fewer.
@@ -97,10 +97,18 @@ discs (Scene clip others) = maybe [] (pointDiscs defaultIntrinsics headset allLi
 -- lights, without the clip, and with it turned less.
 instance Arbitrary Scene where
     arbitrary = Scene <$> oneof [pure Nothing, Just <$> genClipApart 30 (400, 1500) headset] <*> others
-      where
-        others = do
-            n <- chooseInt (0, 4)
-            vectorOf n ((,) <$> ((,) <$> choose (20, fromIntegral frameWidth - 20) <*> choose (20, fromIntegral frameHeight - 20)) <*> choose (2, 14))
+        where
+            others = do
+                n <- chooseInt (0, 4)
+                vectorOf
+                    n
+                    ( (,)
+                        <$> ( (,)
+                                <$> choose (20, fromIntegral frameWidth - 20)
+                                <*> choose (20, fromIntegral frameHeight - 20)
+                            )
+                        <*> choose (2, 14)
+                    )
     shrink =
         shrinkParts
             [ \(Scene clip others) -> [Scene clip fewer | fewer <- shrinkList (const []) others]

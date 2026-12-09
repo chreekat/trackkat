@@ -22,7 +22,11 @@ tests = group "Frame" $ do
         checkShowing "stripe" (show s) (decodeStripe (encodeStripe s) == s)
 
     -- A synthetic frame with two blobs: one spanning three lines, one single stripe.
-    let blobA = [Stripe 100 200 4 (6 * 50) (4 * 50), Stripe 101 199 6 (15 * 50) (6 * 50), Stripe 102 200 4 (6 * 50) (4 * 50)]
+    let blobA =
+            [ Stripe 100 200 4 (6 * 50) (4 * 50)
+            , Stripe 101 199 6 (15 * 50) (6 * 50)
+            , Stripe 102 200 4 (6 * 50) (4 * 50)
+            ]
         blobB = [Stripe 300 50 5 (10 * 20) (5 * 20)]
         payload = B.concat (map encodeStripe (blobA ++ blobB))
         header = B.pack [0x07, 0x10, 0x05, 0x07 `xor` 0x10 `xor` 0x05 `xor` 0xAA]
@@ -49,9 +53,10 @@ tests = group "Frame" $ do
                     , B.pack [fromIntegral (bodyLen `shiftR` s .&. 0xFF) | s <- [24, 16, 8, 0]]
                     ]
         feed chunks = go B.empty chunks
-          where
-            go pending [] = (fst (parseStream pending), B.null (snd (parseStream pending)))
-            go pending (c : cs) = let (ps, rest) = parseStream (pending <> c); (more, done) = go rest cs in (ps ++ more, done)
+            where
+                go pending [] = (fst (parseStream pending), B.null (snd (parseStream pending)))
+                go pending (c : cs) =
+                    let (ps, rest) = parseStream (pending <> c); (more, done) = go rest cs in (ps ++ more, done)
         counters ps = [n | Frame n _ <- ps]
         corrupt ps = [why | Corrupt why _ <- ps]
         stream = B.concat [frame 0x7E blobA, frame 0x7F [], frame 0x80 blobB]
@@ -62,17 +67,29 @@ tests = group "Frame" $ do
 
     let truncated = B.take 20 (frame 0x81 blobA) <> frame 0x82 blobB
         (afterLoss, _) = feed [truncated]
-    checkShowing "frame that lost its tail" (show afterLoss) (counters afterLoss == [0x82] && length (corrupt afterLoss) == 1)
+    checkShowing
+        "frame that lost its tail"
+        (show afterLoss)
+        (counters afterLoss == [0x82] && length (corrupt afterLoss) == 1)
 
     let (afterJunk, _) = feed [B.pack [0x00, 0x99, 0x42], frame 0x10 blobB]
-    checkShowing "junk before a frame" (show afterJunk) (counters afterJunk == [0x10] && length (corrupt afterJunk) == 1)
+    checkShowing
+        "junk before a frame"
+        (show afterJunk)
+        (counters afterJunk == [0x10] && length (corrupt afterJunk) == 1)
 
     let (withReply, _) = feed [frame 0x20 blobB <> B.pack [0x07, 0x20, 0, 1, 0, 0, 0] <> frame 0x21 []]
-    checkShowing "status reply between frames" (show withReply) (counters withReply == [0x20, 0x21] && length [() | StatusReply _ <- withReply] == 1)
+    checkShowing
+        "status reply between frames"
+        (show withReply)
+        (counters withReply == [0x20, 0x21] && length [() | StatusReply _ <- withReply] == 1)
 
     forM_ [0x10, 0x1C, 0x20, 0x40] $ \t -> do
         let (withAny, _) = feed [frame 0x30 blobB <> B.pack [0x05, t, 1, 2, 3] <> frame 0x31 []]
-        checkShowing ("a reply of type " ++ show t ++ " between frames") (show withAny) (counters withAny == [0x30, 0x31] && null (corrupt withAny) && length withAny == 3)
+        checkShowing
+            ("a reply of type " ++ show t ++ " between frames")
+            (show withAny)
+            (counters withAny == [0x30, 0x31] && null (corrupt withAny) && length withAny == 3)
 
     check "status reply" $ fmap statusReady (parseStatus (B.pack [0x07, 0x20, 0, 1, 0, 0, 0])) == Just True
     tree properties
@@ -100,21 +117,21 @@ properties =
         , testProperty "stripes of blobs the camera sees are joined as checking every group's every stripe joins them" $
             \(Seen stripes) -> joinedLikeEveryGroup stripes
         ]
-  where
-    joinedLikeEveryGroup stripes = let sorted = sortOn stLine stripes in joined sorted === joinedByEveryGroup sorted
+    where
+        joinedLikeEveryGroup stripes = let sorted = sortOn stLine stripes in joined sorted === joinedByEveryGroup sorted
 
 -- | Stripes, in order of their lines, joined by checking each against every
 -- stripe of every group so far.
 joinedByEveryGroup :: [Stripe] -> [[Stripe]]
 joinedByEveryGroup = foldl' add []
-  where
-    add groups s =
-        let (touching, rest) = partition (any (touches s)) groups
-         in (s : concat touching) : rest
-    touches s t =
-        abs (stLine s - stLine t) <= 1
-            && stStart s <= stStart t + stPoints t - 1
-            && stStart t <= stStart s + stPoints s - 1
+    where
+        add groups s =
+            let (touching, rest) = partition (any (touches s)) groups
+             in (s : concat touching) : rest
+        touches s t =
+            abs (stLine s - stLine t) <= 1
+                && stStart s <= stStart t + stPoints t - 1
+                && stStart t <= stStart s + stPoints s - 1
 
 -- | Stripes on a few lines and across a narrow band, so most touch several
 -- others, overlapping or not.
@@ -122,7 +139,9 @@ newtype Crowded = Crowded [Stripe]
     deriving (Show)
 
 instance Arbitrary Crowded where
-    arbitrary = Crowded <$> listOf (Stripe <$> chooseInt (0, 7) <*> chooseInt (0, 40) <*> chooseInt (1, 10) <*> pure 0 <*> pure 1)
+    arbitrary =
+        Crowded
+            <$> listOf (Stripe <$> chooseInt (0, 7) <*> chooseInt (0, 40) <*> chooseInt (1, 10) <*> pure 0 <*> pure 1)
     shrink (Crowded stripes) = Crowded <$> shrinkList shrink stripes
 
 -- | The stripes of a few lit discs, ragged at their edges, as the camera
@@ -132,19 +151,21 @@ newtype Seen = Seen [Stripe]
 
 instance Arbitrary Seen where
     arbitrary = Seen . asSent . concat <$> listOf disc
-      where
-        disc = do
-            top <- chooseInt (0, frameHeight - 1)
-            centre <- chooseInt (0, frameWidth - 1)
-            radius <- chooseInt (1, 12)
-            sequence
-                [ (\ragged -> stripeAcross line (centre - half - ragged) (centre + half + ragged)) <$> chooseInt (0, 2)
-                | line <- [top .. min (frameHeight - 1) (top + 2 * radius)]
-                , let half = round (sqrt (fromIntegral (radius * radius - (line - top - radius) ^ (2 :: Int))) :: Double)
-                ]
-        stripeAcross line from to =
-            let start = max 0 from
-             in Stripe line start (max 1 (min (frameWidth - 1) to - start + 1)) 0 1
+        where
+            disc = do
+                top <- chooseInt (0, frameHeight - 1)
+                centre <- chooseInt (0, frameWidth - 1)
+                radius <- chooseInt (1, 12)
+                sequence
+                    [ (\ragged -> stripeAcross line (centre - half - ragged) (centre + half + ragged))
+                        <$> chooseInt (0, 2)
+                    | line <- [top .. min (frameHeight - 1) (top + 2 * radius)]
+                    , let half =
+                            round (sqrt (fromIntegral (radius * radius - (line - top - radius) ^ (2 :: Int))) :: Double)
+                    ]
+            stripeAcross line from to =
+                let start = max 0 from
+                 in Stripe line start (max 1 (min (frameWidth - 1) to - start + 1)) 0 1
     shrink (Seen stripes) = Seen . asSent <$> shrinkList shrink stripes
 
 -- | Any eight bytes; simplest all nothing, and simpler with a smaller one.
@@ -154,8 +175,12 @@ newtype EightBytes = EightBytes B.ByteString
 instance Arbitrary EightBytes where
     arbitrary = EightBytes . B.pack <$> vectorOf 8 arbitrary
     shrink (EightBytes bytes) = EightBytes <$> shrinkTo (B.replicate 8 0) smaller bytes
-      where
-        smaller bs = [B.pack (before ++ [byte'] ++ after) | (before, byte : after) <- zip (inits (B.unpack bs)) (tails (B.unpack bs)), byte' <- shrink byte]
+        where
+            smaller bs =
+                [ B.pack (before ++ [byte'] ++ after)
+                | (before, byte : after) <- zip (inits (B.unpack bs)) (tails (B.unpack bs))
+                , byte' <- shrink byte
+                ]
 
 -- | A frame as the camera sends one, with the given counter: its stripes in
 -- order down and across the image, none overlapping, and none spelling the
@@ -167,16 +192,17 @@ genFrame n = (,) n . asSent <$> listOf arbitrary `suchThat` (not . spellsNextHea
 -- | Stripes in the camera's order, without those that overlap one before.
 asSent :: [Stripe] -> [Stripe]
 asSent = foldr keep [] . sortOn (\s -> (stLine s, stStart s))
-  where
-    keep s rest = s : dropWhile (\next -> stLine next == stLine s && stStart next < stStart s + stPoints s) rest
+    where
+        keep s rest = s : dropWhile (\next -> stLine next == stLine s && stStart next < stStart s + stPoints s) rest
 
 spellsNextHeader :: Word8 -> [Stripe] -> Bool
 spellsNextHeader n stripes = any header (windows (B.unpack (B.concat (map encodeStripe stripes))))
-  where
-    windows bytes = [take 4 (drop i bytes) | i <- [0 .. length bytes - 4]]
-    header w = case w of
-        [counter, 0x10, format, checked] -> counter == n + 1 && format `elem` [0, 5] && foldl xor 0 [counter, 0x10, format, checked] == 0xAA
-        _ -> False
+    where
+        windows bytes = [take 4 (drop i bytes) | i <- [0 .. length bytes - 4]]
+        header w = case w of
+            [counter, 0x10, format, checked] ->
+                counter == n + 1 && format `elem` [0, 5] && foldl xor 0 [counter, 0x10, format, checked] == 0xAA
+            _ -> False
 
 shrinkFrame :: (Word8, [Stripe]) -> [(Word8, [Stripe])]
 shrinkFrame (n, stripes) = [(n, kept) | kept <- map asSent (shrinkList shrink stripes), not (spellsNextHeader n kept)]
@@ -203,12 +229,15 @@ instance Arbitrary CutStream where
         frames <- mapM (\i -> scale (`div` 4) (genFrame (first + fromIntegral i))) [0 .. count - 1]
         CutStream frames . sort <$> listOf (chooseInt (0, B.length (streamOf frames)))
     shrink = shrinkTo (CutStream [] []) steps
-      where
-        steps (CutStream frames cuts) =
-            [cutting cuts (take k frames) | k <- [0 .. length frames - 1]]
-                ++ [CutStream frames cuts' | cuts' <- shrinkList (const []) cuts]
-                ++ [cutting cuts (before ++ [frame'] ++ after) | (before, frame : after) <- zip (inits frames) (tails frames), frame' <- shrinkFrame frame]
-        cutting cuts frames = CutStream frames (filter (<= B.length (streamOf frames)) cuts)
+        where
+            steps (CutStream frames cuts) =
+                [cutting cuts (take k frames) | k <- [0 .. length frames - 1]]
+                    ++ [CutStream frames cuts' | cuts' <- shrinkList (const []) cuts]
+                    ++ [ cutting cuts (before ++ [frame'] ++ after)
+                       | (before, frame : after) <- zip (inits frames) (tails frames)
+                       , frame' <- shrinkFrame frame
+                       ]
+            cutting cuts frames = CutStream frames (filter (<= B.length (streamOf frames)) cuts)
 
 -- | The bytes of frames back to back.
 streamOf :: [(Word8, [Stripe])] -> B.ByteString
@@ -222,8 +251,8 @@ frameBytes (n, stripes) =
         , body
         , B.pack [fromIntegral (B.length body `shiftR` s .&. 0xFF) | s <- [24, 16, 8, 0]]
         ]
-  where
-    body = B.concat (map encodeStripe stripes)
+    where
+        body = B.concat (map encodeStripe stripes)
 
 cutAt :: [Int] -> B.ByteString -> [B.ByteString]
 cutAt cuts stream = zipWith (\from to -> B.take (to - from) (B.drop from stream)) (0 : cuts) (cuts ++ [B.length stream])
@@ -232,6 +261,7 @@ cutAt cuts stream = zipWith (\from to -> B.take (to - from) (B.drop from stream)
 -- over.
 fed :: [B.ByteString] -> ([Packet], B.ByteString)
 fed = go B.empty
-  where
-    go pending [] = parseStream pending
-    go pending (c : cs) = let (ps, rest) = parseStream (pending <> c); (more, left) = go rest cs in (ps ++ more, left)
+    where
+        go pending [] = parseStream pending
+        go pending (c : cs) =
+            let (ps, rest) = parseStream (pending <> c); (more, left) = go rest cs in (ps ++ more, left)

@@ -11,23 +11,24 @@
 -- at all.
 --
 -- See Note [Which pose is the head's].
-module TrackKat.Branch (
-    Branch,
-    newBranch,
-    Clarity (..),
-    watch,
-    foundAfresh,
-    recentered,
-    Correction (..),
-    correction,
-    corrected,
-    followedMirror,
-    settled,
-    Evidence (..),
-    branchEvidence,
-    describeEvidence,
-    branchWindows,
-) where
+module TrackKat.Branch
+    ( Branch
+    , newBranch
+    , Clarity (..)
+    , watch
+    , foundAfresh
+    , recentered
+    , Correction (..)
+    , correction
+    , corrected
+    , followedMirror
+    , settled
+    , Evidence (..)
+    , branchEvidence
+    , describeEvidence
+    , branchWindows
+    )
+where
 
 import Data.Maybe (fromMaybe)
 import Text.Printf (printf)
@@ -36,7 +37,23 @@ import TrackKat.Belief
 import TrackKat.Calibration
 import TrackKat.Linear (V3)
 import TrackKat.Pose
-import TrackKat.Term (Bound (..), LogOdds (..), Measure (..), Name (..), Tally, Term, accepts, gate, gaussian, likelihood, noTally, over, score, tally, verdict)
+import TrackKat.Term
+    ( Bound (..)
+    , LogOdds (..)
+    , Measure (..)
+    , Name (..)
+    , Tally
+    , Term
+    , accepts
+    , gate
+    , gaussian
+    , likelihood
+    , noTally
+    , over
+    , score
+    , tally
+    , verdict
+    )
 import TrackKat.World (Instant, World (..), inDegrees, inMillimetres, times, world, (.-.))
 
 -- Note [Which pose is the head's]
@@ -134,16 +151,16 @@ data Branch = Branch
     , brBelief :: !Belief
     , brCloseness :: !Closeness
     , brMirror :: !(Maybe Pose)
-    -- ^ the tracked pose's mirror image, followed from frame to frame
+      -- ^ the tracked pose's mirror image, followed from frame to frame
     , brWindows :: !(Maybe (TurnWindow, TurnWindow))
-    -- ^ the tracked poses and their mirror images in the window so far
+      -- ^ the tracked poses and their mirror images in the window so far
     , brTurned :: !(Maybe Turned)
-    -- ^ in the last frame, if there was a reference and a mirror image
+      -- ^ in the last frame, if there was a reference and a mirror image
     , brPlaces :: ![Place]
-    -- ^ where the windows that counted lately ended, the latest first, all
-    -- evaluated
+      -- ^ where the windows that counted lately ended, the latest first, all
+      -- evaluated
     , brTally :: !Tally
-    -- ^ windows that said something, and those that didn't, by why
+      -- ^ windows that said something, and those that didn't, by why
     }
 
 -- | About where windows of turning ended, and how much, together, they
@@ -238,38 +255,52 @@ watch now pivot reference clarity pose seen br = case seen of
         | otherwise -> case (mirror, brWindows br, clarity) of
             (Nothing, _, _) -> br{brMirror = Nothing, brWindows = Nothing, brTurned = Nothing}
             (Just _, _, Doubtful) -> br{brCloseness = Apart, brMirror = mirror, brWindows = Nothing, brTurned = turned}
-            (Just other, windows, Clear) -> case maybe (startWindow now pose, startWindow now other) (\(a, b) -> (addPose pose a, addPose other b)) windows of
+            (Just other, windows, Clear) -> case maybe
+                (startWindow now pose, startWindow now other)
+                (\(a, b) -> (addPose pose a, addPose other b))
+                windows of
                 (a, b)
                     | now .-. windowStart a >= windowSeconds ->
                         let (belief, places) = maybe (brBelief br, brPlaces br) counted (logOdds a b)
-                         in br{brBelief = belief, brCloseness = Apart, brMirror = mirror, brWindows = Nothing, brTurned = turned, brPlaces = places, brTally = tally (verdict telling a) (brTally br)}
-                    | otherwise -> br{brCloseness = Apart, brMirror = mirror, brWindows = Just (a, b), brTurned = turned}
-      where
-        mirror = nearestPose (fromMaybe (reflectedPose (brModel br) pose) (brMirror br)) others
-        turned = (\ref other -> Turned (turnBetweenPoses ref pose) (turnBetweenPoses ref other)) <$> reference <*> mirror
-        -- A window's log-odds, counted only as far as those of the windows
-        -- that ended near the same pose come to at most one window's worth.
-        counted odds =
-            let (further, near) = break (\(Place there _) -> turnBetweenPoses there pose < placeDegrees) (brPlaces br)
-                (Place at before, rest) = case near of
-                    p : later -> (p, further ++ later)
-                    [] -> (Place pose 0, further)
-                after = max (negate windowWeight) (min windowWeight (before + odds))
-                places = Place at after : take (placesRemembered - 1) rest
-             in (evidence (LogOdds (after - before)) (brBelief br), foldr seq places places)
-  where
-    weight = (swayMM / pivotSpreadMM) ^ (2 :: Int)
-    -- The log of a window's likelihood on its poses being the head's, given
-    -- how badly they fit turning about a point near the pivot: that of a
-    -- window that fits, or of one that fits nothing.
-    turning :: Term TurnWindow
-    turning = likelihood (Name "turning" "the head didn't turn about the neck") $ \w ->
-        logAddExp (negate (turnFit weight pivot w / (2 * swayMM * swayMM))) (negate windowWeight)
-    -- How much likelier, in nats, a window is on the mirror image's poses
-    -- than on the tracked ones, if the head turned enough to tell.
-    logOdds a b
-        | accepts telling a = Just (oddsNats (score turning b `over` score turning a))
-        | otherwise = Nothing
+                         in br
+                                { brBelief = belief
+                                , brCloseness = Apart
+                                , brMirror = mirror
+                                , brWindows = Nothing
+                                , brTurned = turned
+                                , brPlaces = places
+                                , brTally = tally (verdict telling a) (brTally br)
+                                }
+                    | otherwise ->
+                        br{brCloseness = Apart, brMirror = mirror, brWindows = Just (a, b), brTurned = turned}
+        where
+            mirror = nearestPose (fromMaybe (reflectedPose (brModel br) pose) (brMirror br)) others
+            turned =
+                (\ref other -> Turned (turnBetweenPoses ref pose) (turnBetweenPoses ref other)) <$> reference <*> mirror
+            -- A window's log-odds, counted only as far as those of the windows
+            -- that ended near the same pose come to at most one window's worth.
+            counted odds =
+                let (further, near) =
+                        break (\(Place there _) -> turnBetweenPoses there pose < placeDegrees) (brPlaces br)
+                    (Place at before, rest) = case near of
+                        p : later -> (p, further ++ later)
+                        [] -> (Place pose 0, further)
+                    after = max (negate windowWeight) (min windowWeight (before + odds))
+                    places = Place at after : take (placesRemembered - 1) rest
+                 in (evidence (LogOdds (after - before)) (brBelief br), foldr seq places places)
+    where
+        weight = (swayMM / pivotSpreadMM) ^ (2 :: Int)
+        -- The log of a window's likelihood on its poses being the head's, given
+        -- how badly they fit turning about a point near the pivot: that of a
+        -- window that fits, or of one that fits nothing.
+        turning :: Term TurnWindow
+        turning = likelihood (Name "turning" "the head didn't turn about the neck") $ \w ->
+            logAddExp (negate (turnFit weight pivot w / (2 * swayMM * swayMM))) (negate windowWeight)
+        -- How much likelier, in nats, a window is on the mirror image's poses
+        -- than on the tracked ones, if the head turned enough to tell.
+        logOdds a b
+            | accepts telling a = Just (oddsNats (score turning b `over` score turning a))
+            | otherwise = Nothing
 
 -- | Whether a window of tracked poses turned enough to say which pose is
 -- the head's.
@@ -291,7 +322,15 @@ logAddExp a b = max a b + log (1 + exp (negate (abs (a - b))))
 
 -- | The clip was found afresh, on either pose as likely.
 foundAfresh :: Branch -> Branch
-foundAfresh br = br{brBelief = crossed (chance 0.5) (brBelief br), brCloseness = Apart, brMirror = Nothing, brWindows = Nothing, brTurned = Nothing, brPlaces = []}
+foundAfresh br =
+    br
+        { brBelief = crossed (chance 0.5) (brBelief br)
+        , brCloseness = Apart
+        , brMirror = Nothing
+        , brWindows = Nothing
+        , brTurned = Nothing
+        , brPlaces = []
+        }
 
 -- | The tracked pose became the reference.
 recentered :: Branch -> Branch
@@ -303,8 +342,8 @@ judged :: Branch -> Belief
 judged br = case brTurned br of
     Nothing -> b
     Just (Turned alike unalike) -> weighed (score reaching alike) (score reaching unalike) b
-  where
-    b = brBelief br
+    where
+        b = brBelief br
 
 -- | Which poses to switch for their mirror images.
 data Correction = MirrorNeither | MirrorTracked | MirrorReference | MirrorBoth
@@ -314,11 +353,12 @@ data Correction = MirrorNeither | MirrorTracked | MirrorReference | MirrorBoth
 -- its mirror.
 correction :: Branch -> Correction
 correction br
-    | trackedMirrorChance b >= sure = if bothMirrored (brBelief br) > trackedMirrored (brBelief br) then MirrorBoth else MirrorTracked
+    | trackedMirrorChance b >= sure =
+        if bothMirrored (brBelief br) > trackedMirrored (brBelief br) then MirrorBoth else MirrorTracked
     | referenceMirrorChance b >= sure = MirrorReference
     | otherwise = MirrorNeither
-  where
-    b = judged br
+    where
+        b = judged br
 
 -- | The poses were switched as given; the given pose is the one the
 -- tracked pose was, which is now its mirror image if that was switched.
@@ -328,11 +368,12 @@ corrected c was br = case c of
     MirrorReference -> br{brBelief = swapReference (brBelief br), brTurned = swapTurned <$> brTurned br}
     MirrorTracked -> trackedSwitched (swapTracked (brBelief br)) (swapTurned <$> brTurned br)
     MirrorBoth -> trackedSwitched (swapTracked (swapReference (brBelief br))) (brTurned br)
-  where
-    -- Switching either pose for its mirror image swaps which combinations
-    -- have the head turned alike.
-    swapTurned (Turned alike unalike) = Turned unalike alike
-    trackedSwitched b turned = br{brBelief = b, brMirror = Just was, brWindows = Nothing, brTurned = turned, brPlaces = []}
+    where
+        -- Switching either pose for its mirror image swaps which combinations
+        -- have the head turned alike.
+        swapTurned (Turned alike unalike) = Turned unalike alike
+        trackedSwitched b turned =
+            br{brBelief = b, brMirror = Just was, brWindows = Nothing, brTurned = turned, brPlaces = []}
 
 -- | What a correction is made on: which poses are switched, how likely the
 -- tracked pose and the reference each are the mirror image, weighed by
@@ -355,8 +396,8 @@ branchEvidence br =
         (trackedMirrorChance b)
         (referenceMirrorChance b)
         ((\(Turned alike unalike) -> (alike, unalike)) <$> brTurned br)
-  where
-    b = judged br
+    where
+        b = judged br
 
 -- | The evidence for a correction, for a developer.
 describeEvidence :: Evidence -> String
@@ -371,7 +412,14 @@ describeEvidence (Evidence c tracked reference turned) =
         )
         (100 * inChance tracked)
         (100 * inChance reference)
-        (maybe "" (\(alike, unalike) -> printf "; the head turned %.0f degrees from center as it was, %.0f with one switched" alike unalike :: String) turned)
+        ( maybe
+            ""
+            ( \(alike, unalike) ->
+                printf "; the head turned %.0f degrees from center as it was, %.0f with one switched" alike unalike
+                    :: String
+            )
+            turned
+        )
 
 -- | Whether the tracked pose is surely the head's, so that what it shows
 -- can be learnt from.

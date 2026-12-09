@@ -5,20 +5,21 @@
 -- touching stripes into blobs and take brightness-weighted centroids.
 --
 -- Packet layout ported from linuxtrack's @tir_img.c@ (MIT licence).
-module TrackKat.Frame (
-    Stripe (..),
-    Packet (..),
-    Blob (..),
-    blobAxes,
-    blobElongation,
-    parseStream,
-    decodeStripe,
-    encodeStripe,
-    stripesToBlobs,
-    joined,
-    frameWidth,
-    frameHeight,
-) where
+module TrackKat.Frame
+    ( Stripe (..)
+    , Packet (..)
+    , Blob (..)
+    , blobAxes
+    , blobElongation
+    , parseStream
+    , decodeStripe
+    , encodeStripe
+    , stripesToBlobs
+    , joined
+    , frameWidth
+    , frameHeight
+    )
+where
 
 import Data.Bits (shiftL, shiftR, xor, (.&.), (.|.))
 import qualified Data.ByteString as B
@@ -38,9 +39,9 @@ data Stripe = Stripe
     , stStart :: !Int
     , stPoints :: !Int
     , stSumX :: !Int
-    -- ^ sum of brightness * (x - start)
+      -- ^ sum of brightness * (x - start)
     , stSum :: !Int
-    -- ^ sum of brightness
+      -- ^ sum of brightness
     }
     deriving (Eq, Show)
 
@@ -72,16 +73,16 @@ parseStream bs
     | otherwise = case replyStart bs of
         Just (n, t) -> if n > B.length bs then ([], bs) else emit (reply t (B.take n bs)) (B.drop n bs)
         Nothing -> resync "unrecognized bytes"
-  where
-    emit p rest = let (ps, r) = parseStream rest in (p : ps, r)
-    resync why = case findFrameHeader 1 (const True) bs of
-        Just j -> emit (Corrupt why (B.take j bs)) (B.drop j bs)
-        -- Keep a tail that could be the start of a header.
-        Nothing -> ([Corrupt why (B.dropEnd 3 bs)], B.takeEnd 3 bs)
-    reply t = case t of
-        0x20 -> StatusReply
-        0x40 -> DevInfoReply
-        _ -> Unknown
+    where
+        emit p rest = let (ps, r) = parseStream rest in (p : ps, r)
+        resync why = case findFrameHeader 1 (const True) bs of
+            Just j -> emit (Corrupt why (B.take j bs)) (B.drop j bs)
+            -- Keep a tail that could be the start of a header.
+            Nothing -> ([Corrupt why (B.dropEnd 3 bs)], B.takeEnd 3 bs)
+        reply t = case t of
+            0x20 -> StatusReply
+            0x40 -> DevInfoReply
+            _ -> Unknown
 
 -- Note [Camera byte stream]
 -- ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -101,9 +102,9 @@ replyStart :: B.ByteString -> Maybe (Int, Word8)
 replyStart b
     | B.length b >= 2 && t `elem` [0x10, 0x20, 0x40, 0x1C] && n > 0 = Just (n, t)
     | otherwise = Nothing
-  where
-    n = fromIntegral (B.index b 0)
-    t = B.index b 1
+    where
+        n = fromIntegral (B.index b 0)
+        t = B.index b 1
 
 maxFrameBytes :: Int
 maxFrameBytes = 65536
@@ -128,18 +129,18 @@ findFrameHeader from ok b =
 -- | Where the frame at the start of the stream ends.
 frameEnd :: B.ByteString -> FrameEnd
 frameEnd b = go 4
-  where
-    stripeBytes = if B.index b 2 == 5 then 8 else 4
-    successor = findFrameHeader 4 (== B.index b 0 + 1) b
-    limit = maybe (B.length b) id successor
-    go k
-        | k + 4 > limit = maybe Incomplete (const Interrupted) successor
-        | be32 (B.drop k b) == k - 4 =
-            let rest = B.drop (k + 4) b
-             in if B.null rest || isFrameHeader rest || isJust (replyStart rest)
-                    then Complete (k + 4)
-                    else if B.length rest < 4 then Incomplete else go (k + stripeBytes)
-        | otherwise = go (k + stripeBytes)
+    where
+        stripeBytes = if B.index b 2 == 5 then 8 else 4
+        successor = findFrameHeader 4 (== B.index b 0 + 1) b
+        limit = maybe (B.length b) id successor
+        go k
+            | k + 4 > limit = maybe Incomplete (const Interrupted) successor
+            | be32 (B.drop k b) == k - 4 =
+                let rest = B.drop (k + 4) b
+                 in if B.null rest || isFrameHeader rest || isJust (replyStart rest)
+                        then Complete (k + 4)
+                        else if B.length rest < 4 then Incomplete else go (k + stripeBytes)
+            | otherwise = go (k + stripeBytes)
 
 be32 :: B.ByteString -> Int
 be32 = foldl' (\acc w -> acc `shiftL` 8 .|. fromIntegral w) 0 . B.unpack . B.take 4
@@ -151,14 +152,14 @@ parseFrame bs
     | foldl' xor 0 (B.unpack (B.take 4 bs)) /= 0xAA = Corrupt "bad header checksum" bs
     | trailer /= len - 8 = Corrupt ("bad length " ++ show trailer ++ " /= " ++ show (len - 8)) bs
     | otherwise = Frame (B.index bs 0) (stripes (B.take (len - 8) (B.drop 4 bs)))
-  where
-    len = B.length bs
-    trailer = be32 (B.drop (len - 4) bs)
-    stripeSize = if B.index bs 2 == 5 then 8 else 4
-    decode = if stripeSize == 8 then decodeStripe else decodeShortStripe
-    stripes p
-        | B.length p < stripeSize = []
-        | otherwise = decode (B.take stripeSize p) : stripes (B.drop stripeSize p)
+    where
+        len = B.length bs
+        trailer = be32 (B.drop (len - 4) bs)
+        stripeSize = if B.index bs 2 == 5 then 8 else 4
+        decode = if stripeSize == 8 then decodeStripe else decodeShortStripe
+        stripes p
+            | B.length p < stripeSize = []
+            | otherwise = decode (B.take stripeSize p) : stripes (B.drop stripeSize p)
 
 -- | The 8-byte TrackIR 5 stripe: start(10) line(9) points(10) sumX(20) sum(15).
 decodeStripe :: B.ByteString -> Stripe
@@ -170,8 +171,8 @@ decodeStripe p =
         , stSumX = (b 3 .&. 7) `shiftL` 17 .|. b 4 `shiftL` 9 .|. b 5 `shiftL` 1 .|. b 6 `shiftR` 7
         , stSum = (b 6 .&. 0x7F) `shiftL` 8 .|. b 7
         }
-  where
-    b i = fromIntegral (B.index p i) :: Int
+    where
+        b i = fromIntegral (B.index p i) :: Int
 
 -- | Inverse of 'decodeStripe', for tests and simulation.
 encodeStripe :: Stripe -> B.ByteString
@@ -199,21 +200,21 @@ decodeShortStripe p =
         , stSumX = n * (n - 1) `div` 2
         , stSum = n
         }
-  where
-    b i = fromIntegral (B.index p i) :: Int
-    bit m v = if b 3 .&. m /= 0 then v else 0
-    stop = b 2 .|. bit 0x40 0x100 .|. bit 0x08 0x200
-    n = stop - (b 1 .|. bit 0x80 0x100 .|. bit 0x10 0x200) + 1
+    where
+        b i = fromIntegral (B.index p i) :: Int
+        bit m v = if b 3 .&. m /= 0 then v else 0
+        stop = b 2 .|. bit 0x40 0x100 .|. bit 0x08 0x200
+        n = stop - (b 1 .|. bit 0x80 0x100 .|. bit 0x10 0x200) + 1
 
 -- | Stripes that touch, taken as one bright thing in the image.
 data Blob = Blob
     { blobX :: !Double
     , blobY :: !Double
-    -- ^ brightness-weighted centroid
+      -- ^ brightness-weighted centroid
     , blobPoints :: !Int
     , blobWeight :: !Int
     , blobVarX :: !Double
-    -- ^ variance of the lit pixels' x, in pixels squared
+      -- ^ variance of the lit pixels' x, in pixels squared
     , blobVarY :: !Double
     , blobCovXY :: !Double
     }
@@ -224,9 +225,9 @@ data Blob = Blob
 -- the image's x axis toward its y axis.
 blobAxes :: Blob -> (Double, Double, Double)
 blobAxes b = (mid + half, max 0 (mid - half), 0.5 * atan2 (2 * blobCovXY b) (blobVarX b - blobVarY b))
-  where
-    mid = (blobVarX b + blobVarY b) / 2
-    half = sqrt (((blobVarX b - blobVarY b) / 2) ^ (2 :: Int) + blobCovXY b ^ (2 :: Int))
+    where
+        mid = (blobVarX b + blobVarY b) / 2
+        half = sqrt (((blobVarX b - blobVarY b) / 2) ^ (2 :: Int) + blobCovXY b ^ (2 :: Int))
 
 -- | How much longer a blob is than it is wide: 1 for a round one.
 blobElongation :: Blob -> Double
@@ -247,28 +248,28 @@ stripesToBlobs minPts maxPts =
 -- groups that stripe joined, in their order.
 joined :: [Stripe] -> [[Stripe]]
 joined = finish . foldl' add ([], [])
-  where
-    -- The groups a stripe to come may touch, latest joined first, and
-    -- after them, in the same order, those none can. A stripe touches only
-    -- groups that reach the line before its own, which are the first.
-    add (reaching, past) s =
-        let (near, far) = span (\g -> groupLine g >= stLine s - 1) reaching
-            (touching, rest) = partition (any (touches s) . groupEdge) near
-            edge = s : [t | g <- touching, t <- groupEdge g, stLine t >= stLine s - 1]
-         in (Group (stLine s) edge (Joined s (map groupStripes touching)) : rest, far ++ past)
-    touches s t =
-        abs (stLine s - stLine t) <= 1
-            && stStart s <= stStop t
-            && stStart t <= stStop s
-    finish (reaching, past) = map (\g -> flatten (groupStripes g) []) (reaching ++ past)
-    flatten (Joined s gs) rest = s : foldr flatten rest gs
+    where
+        -- The groups a stripe to come may touch, latest joined first, and
+        -- after them, in the same order, those none can. A stripe touches only
+        -- groups that reach the line before its own, which are the first.
+        add (reaching, past) s =
+            let (near, far) = span (\g -> groupLine g >= stLine s - 1) reaching
+                (touching, rest) = partition (any (touches s) . groupEdge) near
+                edge = s : [t | g <- touching, t <- groupEdge g, stLine t >= stLine s - 1]
+             in (Group (stLine s) edge (Joined s (map groupStripes touching)) : rest, far ++ past)
+        touches s t =
+            abs (stLine s - stLine t) <= 1
+                && stStart s <= stStop t
+                && stStart t <= stStop s
+        finish (reaching, past) = map (\g -> flatten (groupStripes g) []) (reaching ++ past)
+        flatten (Joined s gs) rest = s : foldr flatten rest gs
 
 -- | Stripes joined so far, as 'joined' keeps them.
 data Group = Group
     { groupLine :: !Int
-    -- ^ the line of its last stripe
+      -- ^ the line of its last stripe
     , groupEdge :: [Stripe]
-    -- ^ its stripes on that line and the one before
+      -- ^ its stripes on that line and the one before
     , groupStripes :: Joined
     }
 
@@ -288,21 +289,21 @@ toBlob ss
             covXY
     | otherwise =
         Blob meanX meanY pts 0 varX varY covXY
-  where
-    sumOf f = sum (map f ss) :: Double
-    w = sum (map stSum ss)
-    w' = fromIntegral w
-    pts = sum (map stPoints ss)
-    p' = fromIntegral pts
-    -- Moments of the lit pixels, each counted once: a stripe's pixels are
-    -- at x = start .. start + n - 1 on its line.
-    count s = fromIntegral (stPoints s)
-    first s = fromIntegral (stStart s)
-    line s = fromIntegral (stLine s)
-    xs s = let n = count s in n * first s + n * (n - 1) / 2
-    xxs s = let n = count s; a = first s in n * a * a + a * n * (n - 1) + (n - 1) * n * (2 * n - 1) / 6
-    meanX = sumOf xs / p'
-    meanY = sumOf (\s -> count s * line s) / p'
-    varX = sumOf xxs / p' - meanX * meanX
-    varY = sumOf (\s -> count s * line s * line s) / p' - meanY * meanY
-    covXY = sumOf (\s -> line s * xs s) / p' - meanX * meanY
+    where
+        sumOf f = sum (map f ss) :: Double
+        w = sum (map stSum ss)
+        w' = fromIntegral w
+        pts = sum (map stPoints ss)
+        p' = fromIntegral pts
+        -- Moments of the lit pixels, each counted once: a stripe's pixels are
+        -- at x = start .. start + n - 1 on its line.
+        count s = fromIntegral (stPoints s)
+        first s = fromIntegral (stStart s)
+        line s = fromIntegral (stLine s)
+        xs s = let n = count s in n * first s + n * (n - 1) / 2
+        xxs s = let n = count s; a = first s in n * a * a + a * n * (n - 1) + (n - 1) * n * (2 * n - 1) / 6
+        meanX = sumOf xs / p'
+        meanY = sumOf (\s -> count s * line s) / p'
+        varX = sumOf xxs / p' - meanX * meanX
+        varY = sumOf (\s -> count s * line s * line s) / p' - meanY * meanY
+        covXY = sumOf (\s -> line s * xs s) / p' - meanX * meanY

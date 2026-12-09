@@ -108,10 +108,14 @@ instance Arbitrary TwoWays where
         angle <- choose (0.01, pi - 0.01)
         pure (TwoWays from (mulMV (rodrigues (angle *^ axis)) from))
     shrink = shrinkTo (TwoWays (V3 1 0 0) (V3 0 1 0)) inPlane
-      where
-        -- Only of ways not yet so, as working out their angle again may
-        -- give another number for it.
-        inPlane (TwoWays from to@(V3 _ _ z)) = [TwoWays (V3 1 0 0) (V3 (cos angle) (sin angle) 0) | from /= V3 1 0 0 || z /= 0, let angle = angleBetween from to]
+        where
+            -- Only of ways not yet so, as working out their angle again may
+            -- give another number for it.
+            inPlane (TwoWays from to@(V3 _ _ z)) =
+                [ TwoWays (V3 1 0 0) (V3 (cos angle) (sin angle) 0)
+                | from /= V3 1 0 0 || z /= 0
+                , let angle = angleBetween from to
+                ]
 
 -- | The most to turn by, in radians, up to half a turn.
 newtype Limit = Limit Double
@@ -136,5 +140,16 @@ instance Arbitrary Dominant where
         rows <- vectorOf n (vectorOf n (choose (-1, 1)))
         signs <- vectorOf n (elements [-1, 1])
         x <- vectorOf n (choose (-100, 100))
-        pure (Dominant [[if i == j then s * (2 * sum (map abs row) + 1) else v | (j, v) <- zip [0 :: Int ..] row] | (i, row, s) <- zip3 [0 ..] rows signs] x)
-    shrink = shrinkTo (Dominant [[1]] [0]) (\(Dominant a x) -> [Dominant (map init (init a)) (init x) | length a > 1] ++ [Dominant a (map (const 0) x)])
+        pure
+            ( Dominant
+                [ [if i == j then s * (2 * sum (map abs row) + 1) else v | (j, v) <- zip [0 :: Int ..] row]
+                | (i, row, s) <- zip3 [0 ..] rows signs
+                ]
+                x
+            )
+    shrink =
+        shrinkTo
+            (Dominant [[1]] [0])
+            ( \(Dominant a x) ->
+                [Dominant (map init (init a)) (init x) | length a > 1] ++ [Dominant a (map (const 0) x)]
+            )

@@ -2,49 +2,50 @@
 -- head can be, how it got there, and what the frame shows if it is.
 --
 -- See Note [One account].
-module TrackKat.Tracker.Account (
-    -- * What is known going into a frame
-    Reach (..),
-    Known (..),
-    Origin (..),
-    Origins (..),
-    metres,
-    expecting,
+module TrackKat.Tracker.Account
+    ( -- * What is known going into a frame
+      Reach (..)
+    , Known (..)
+    , Origin (..)
+    , Origins (..)
+    , metres
+    , expecting
 
-    -- * Hypotheses
-    Candidate (..),
-    Picking (..),
-    Way (..),
-    Guess (..),
+      -- * Hypotheses
+    , Candidate (..)
+    , Picking (..)
+    , Way (..)
+    , Guess (..)
 
-    -- * Judging them
-    Judged,
-    judgedGuess,
-    judgedScore,
-    judgedFrame,
-    judgedSeen,
-    judgedFindings,
-    Part (..),
-    judgedParts,
-    judgeClip,
-    judgeAway,
+      -- * Judging them
+    , Judged
+    , judgedGuess
+    , judgedScore
+    , judgedFrame
+    , judgedSeen
+    , judgedFindings
+    , Part (..)
+    , judgedParts
+    , judgeClip
+    , judgeAway
 
-    -- * The parts of the account
-    whereItIs,
-    Came (..),
-    howItCame,
-    room,
-    roomAtMost,
-    movedAtLeast,
-    Room (..),
-    followingRoom,
-    anywhereRoom,
-    turnSpread,
-    moveSpread,
-    asideSpread,
-    nearest,
-    farthest,
-) where
+      -- * The parts of the account
+    , whereItIs
+    , Came (..)
+    , howItCame
+    , room
+    , roomAtMost
+    , movedAtLeast
+    , Room (..)
+    , followingRoom
+    , anywhereRoom
+    , turnSpread
+    , moveSpread
+    , asideSpread
+    , nearest
+    , farthest
+    )
+where
 
 import Data.Foldable (toList)
 import Data.Maybe (catMaybes)
@@ -57,7 +58,18 @@ import TrackKat.Term
 import TrackKat.Tracker.Presence
 import TrackKat.Tracker.Reflectors
 import TrackKat.Tracker.Sizes
-import TrackKat.World (Instant, Seconds, World (..), during, frameTime, inDegrees, inMillimetres, inPixels, world, (.-.))
+import TrackKat.World
+    ( Instant
+    , Seconds
+    , World (..)
+    , during
+    , frameTime
+    , inDegrees
+    , inMillimetres
+    , inPixels
+    , world
+    , (.-.)
+    )
 
 -- Note [One account]
 -- ~~~~~~~~~~~~~~~~~~
@@ -121,9 +133,9 @@ import TrackKat.World (Instant, Seconds, World (..), during, frameTime, inDegree
 -- | What says where a head can be.
 data Reach = Reach
     { reachPivot :: V3
-    -- ^ the point of the clip's axes the head turns about
+      -- ^ the point of the clip's axes the head turns about
     , reachCentre :: Maybe Pose
-    -- ^ the clip's pose at the last recenter
+      -- ^ the clip's pose at the last recenter
     }
 
 -- | What is known of the camera and the clip going into a frame.
@@ -132,19 +144,19 @@ data Known = Known
     , knownClip :: Model
     , knownReach :: Reach
     , knownSizes :: Three Size
-    -- ^ what is learnt of each reflector's size, as of when the clip was
-    -- last made out
+      -- ^ what is learnt of each reflector's size, as of when the clip was
+      -- last made out
     , knownShowed :: Maybe (Three Presence, Instant)
-    -- ^ whether each reflector showed when the clip was last made out,
-    -- and when that was
+      -- ^ whether each reflector showed when the clip was last made out,
+      -- and when that was
     , knownMadeOut :: Maybe Instant
-    -- ^ when the clip was last made out, if ever
+      -- ^ when the clip was last made out, if ever
     , knownDoubt :: Double
-    -- ^ how much likelier the frames have lately been with the clip's
-    -- reflectors seen elsewhere than where they were followed, in nats
-    -- (see Note [Doubt] in "TrackKat.Tracker.Choose")
+      -- ^ how much likelier the frames have lately been with the clip's
+      -- reflectors seen elsewhere than where they were followed, in nats
+      -- (see Note [Doubt] in "TrackKat.Tracker.Choose")
     , knownLast :: Maybe Pose
-    -- ^ the clip's pose as last tracked, however long ago
+      -- ^ the clip's pose as last tracked, however long ago
     }
 
 -- | A pose a hypothesis may continue, and how long before the frame it
@@ -182,12 +194,12 @@ expecting known now pose =
 data Candidate = Candidate
     { candidatePose :: Pose
     , candidateFit :: Double
-    -- ^ RMS reprojection error, pixels
+      -- ^ RMS reprojection error, pixels
     , candidateSights :: Three (Maybe Sight)
     , candidateStrays :: Int
-    -- ^ blobs in view that aren't its reflectors
+      -- ^ blobs in view that aren't its reflectors
     , candidateMasked :: Int
-    -- ^ blobs ignored as part of a still light
+      -- ^ blobs ignored as part of a still light
     , candidatePicking :: Picking
     }
 
@@ -224,13 +236,13 @@ data Judged = Judged
     { judgedGuess :: Guess
     , judgedScore :: !Score
     , judgedFrame :: !Score
-    -- ^ what of the score is the frame's own: where the pose is, what
-    -- shows, and how far it turned and moved if it continues a pose,
-    -- without the room it had or whether the clip was in view
+      -- ^ what of the score is the frame's own: where the pose is, what
+      -- shows, and how far it turned and moved if it continues a pose,
+      -- without the room it had or whether the clip was in view
     , judgedSeen :: Maybe Candidate
-    -- ^ what it makes of the frame, if it makes out the clip
+      -- ^ what it makes of the frame, if it makes out the clip
     , judgedParts :: [(Part, [Finding])]
-    -- ^ what each term found, part by part; worked out only if looked at
+      -- ^ what each term found, part by part; worked out only if looked at
     }
 
 -- | What each term of a hypothesis's score found.
@@ -263,15 +275,23 @@ whereItIs (Reach pivot centre) =
         (nearest, farthest)
         (norm . poseT)
         <> maybe mempty reach centre
-  where
-    reach ref =
-        gaussian (Name "turned" "turned further from where you recentered than heads mostly turn") "degrees" (inDegrees (headTurnSpread world)) (\pose -> fst (poseChange pivot ref pose))
-            <> gaussian (Name "aside" "farther to the side of where you recentered than heads mostly go") "mm" asideSpread (aside ref)
-    aside ref pose =
-        let fromCamera = normalize (poseAt ref pivot)
-            shifted = poseAt pose pivot ^-^ poseAt ref pivot
-            back = dot shifted fromCamera
-         in norm (shifted ^-^ back *^ fromCamera)
+    where
+        reach ref =
+            gaussian
+                (Name "turned" "turned further from where you recentered than heads mostly turn")
+                "degrees"
+                (inDegrees (headTurnSpread world))
+                (\pose -> fst (poseChange pivot ref pose))
+                <> gaussian
+                    (Name "aside" "farther to the side of where you recentered than heads mostly go")
+                    "mm"
+                    asideSpread
+                    (aside ref)
+        aside ref pose =
+            let fromCamera = normalize (poseAt ref pivot)
+                shifted = poseAt pose pivot ^-^ poseAt ref pivot
+                back = dot shifted fromCamera
+             in norm (shifted ^-^ back *^ fromCamera)
 
 -- | The spreads of how far a head turns (degrees) and its pivot moves (mm)
 -- in the given time: the world's 'headTurnSpeed' and 'headMoveSpeed' for
@@ -299,7 +319,11 @@ anywhereRoom = Room (inDegrees (headTurnSpread world)) asideSpread ((farthest - 
 -- | The room a head has that was at a pose so long before: 'turnSpread'
 -- and 'moveSpread', and never more than it has anywhere.
 followingRoom :: Seconds -> Room
-followingRoom dt = Room (min (turnSpread dt) (roomTurn anywhereRoom)) (min (moveSpread dt) (roomAside anywhereRoom)) (min (moveSpread dt) (roomAlong anywhereRoom))
+followingRoom dt =
+    Room
+        (min (turnSpread dt) (roomTurn anywhereRoom))
+        (min (moveSpread dt) (roomAside anywhereRoom))
+        (min (moveSpread dt) (roomAlong anywhereRoom))
 
 -- | The log of the share of the poses a head had room for that fit what
 -- was seen as well as the one that fits best (see Note [One account]):
@@ -308,10 +332,16 @@ followingRoom dt = Room (min (turnSpread dt) (roomTurn anywhereRoom)) (min (move
 -- it.
 room :: Room -> [[Double]] -> Double
 room (Room turn aside along) information =
-    negate (logDeterminant [[(if i == j then 1 else 0) + si * sj * x / (noise * noise) | (j, sj, x) <- zip3 [0 :: Int ..] spreads row] | (i, si, row) <- zip3 [0 ..] spreads information]) / 2
-  where
-    spreads = [turn, turn, turn, aside, aside, along]
-    noise = inPixels (centroidNoise world)
+    negate
+        ( logDeterminant
+            [ [(if i == j then 1 else 0) + si * sj * x / (noise * noise) | (j, sj, x) <- zip3 [0 :: Int ..] spreads row]
+            | (i, si, row) <- zip3 [0 ..] spreads information
+            ]
+        )
+        / 2
+    where
+        spreads = [turn, turn, turn, aside, aside, along]
+        noise = inPixels (centroidNoise world)
 
 -- | The most 'room' can come to for a pose so many metres from the
 -- camera, whatever the pose, with reflectors seen that count so much
@@ -321,9 +351,9 @@ room (Room turn aside along) information =
 roomAtMost :: Intrinsics -> Model -> Room -> Double -> [Double] -> Double
 roomAtMost k m (Room _ aside _) z weights =
     negate (log (1 + (aside * focal k / ((1000 * z + reach) * noise)) ^ (2 :: Int) * sum (map (^ (2 :: Int)) weights)))
-  where
-    reach = maximum (map norm [mLeft m, mRight m, mTop m]) + tabRadius (mTabs m)
-    noise = inPixels (centroidNoise world)
+    where
+        reach = maximum (map norm [mLeft m, mRight m, mTop m]) + tabRadius (mTabs m)
+        noise = inPixels (centroidNoise world)
 
 -- | The least 'howItCame' can take off for turning and moving, of a pose
 -- that continues another from so long before, given the point the head
@@ -335,26 +365,26 @@ roomAtMost k m (Room _ aside _) z weights =
 -- in the image only by moving a share of its distance from the camera.
 movedAtLeast :: Intrinsics -> Model -> V3 -> Seconds -> [(Double, Double)] -> Double
 movedAtLeast k m pivot dt offs = maximum (0 : map least offs)
-  where
-    least (pixels, depth) =
-        let shifted = max 0 (pixels * max 0 depth / (steepest * focal k + pixels) - 2 * tabRadius (mTabs m))
-         in shifted * shifted / (2 * ((lever * turning) ^ (2 :: Int) + moveSpread dt ^ (2 :: Int)))
-    lever = maximum [norm (p ^-^ pivot) | p <- [mLeft m, mRight m, mTop m]] + tabRadius (mTabs m)
-    turning = min (turnSpread dt) (roomTurn anywhereRoom) * pi / 180
-    -- How much further a point moves in the image, for its distance and
-    -- how far it moves, off to the side than straight ahead: at most
-    -- this, out to twice the picture's corners.
-    steepest = sqrt (1 + (2 * halfDiagonal / focal k) ^ (2 :: Int))
-    halfDiagonal = sqrt (fromIntegral (frameWidth * frameWidth + frameHeight * frameHeight)) / 2
+    where
+        least (pixels, depth) =
+            let shifted = max 0 (pixels * max 0 depth / (steepest * focal k + pixels) - 2 * tabRadius (mTabs m))
+             in shifted * shifted / (2 * ((lever * turning) ^ (2 :: Int) + moveSpread dt ^ (2 :: Int)))
+        lever = maximum [norm (p ^-^ pivot) | p <- [mLeft m, mRight m, mTop m]] + tabRadius (mTabs m)
+        turning = min (turnSpread dt) (roomTurn anywhereRoom) * pi / 180
+        -- How much further a point moves in the image, for its distance and
+        -- how far it moves, off to the side than straight ahead: at most
+        -- this, out to twice the picture's corners.
+        steepest = sqrt (1 + (2 * halfDiagonal / focal k) ^ (2 :: Int))
+        halfDiagonal = sqrt (fromIntegral (frameWidth * frameWidth + frameHeight * frameHeight)) / 2
 
 -- | How a pose came to be, as 'howItCame' judges it.
 data Came = Came
     { cameTurn :: Double
-    -- ^ degrees turned from the pose continued, if one is
+      -- ^ degrees turned from the pose continued, if one is
     , cameMove :: Double
-    -- ^ mm its pivot moved from that pose's
+      -- ^ mm its pivot moved from that pose's
     , cameRoom :: Double
-    -- ^ what 'room' comes to for it
+      -- ^ what 'room' comes to for it
     }
 
 -- | How likely the clip came to a pose in the given way: continuing a pose
@@ -365,15 +395,26 @@ howItCame :: Maybe Seconds -> Double -> Maybe Seconds -> Term Came
 howItCame continued doubt madeOut =
     maybe mempty moved continued
         <> likelihood (Name "room" "nothing says where the clip would be") cameRoom
-        <> (if doubt > 0 then likelihood (Name "doubt" "the pose followed has fitted worse than another") (const doubt) else mempty)
+        <> ( if doubt > 0
+                then likelihood (Name "doubt" "the pose followed has fitted worse than another") (const doubt)
+                else mempty
+           )
         <> maybe (comeAfresh madeOut) (const (inView madeOut Present)) continued
 
 -- | How likely a head turned and moved as far as a pose is from one it
 -- continues, so long before.
 moved :: Seconds -> Term Came
 moved dt =
-    gaussian (Name "turning" "the head would have turned faster than heads mostly turn") "degrees" (min (turnSpread dt) (roomTurn anywhereRoom)) cameTurn
-        <> gaussian (Name "moving" "the head would have moved faster than heads mostly move") "mm" (moveSpread dt) cameMove
+    gaussian
+        (Name "turning" "the head would have turned faster than heads mostly turn")
+        "degrees"
+        (min (turnSpread dt) (roomTurn anywhereRoom))
+        cameTurn
+        <> gaussian
+            (Name "moving" "the head would have moved faster than heads mostly move")
+            "mm"
+            (moveSpread dt)
+            cameMove
 
 -- | How likely the clip is in view, or isn't, given how long ago it was
 -- last made out, if ever: as it comes and goes over that time, or as it
@@ -395,7 +436,10 @@ inView madeOut to =
 -- doubt there is of where it was followed is for 'howItCame' to add.)
 comeAfresh :: Maybe Seconds -> Term a
 comeAfresh Nothing = inView Nothing Present
-comeAfresh (Just since) = likelihood (Name "left" "the clip would have just left where it was followed") (const (passing clipComings since Present Gone))
+comeAfresh (Just since) =
+    likelihood
+        (Name "left" "the clip would have just left where it was followed")
+        (const (passing clipComings since Present Gone))
 
 -- | How long before a time the clip was last made out, if ever: a frame
 -- at the least.
@@ -412,45 +456,59 @@ judgeClip known now origins candidate =
         , judgedAs Resumed <$> originLeft origins
         , Just (judged Appeared Nothing (Came 0 0 (room anywhereRoom information)))
         ]
-  where
-    pose = candidatePose candidate
-    sights = candidateSights candidate
-    reach = knownReach known
-    expect = expecting known now pose
-    whereTerm = whereItIs reach
-    showsTerm = whatShows expect
-    placed = score whereTerm pose
-    showing = score showsTerm sights
-    information =
-        poseInformation
-            (knownCamera known)
-            (knownClip known)
-            (reachPivot reach)
-            pose
-            [Observation which (sightWeight (sizeAt (expectMetres expect) size) s) (sightAt s) | (which, size, Just s) <- toList ((,,) <$> reflectors <*> expectSizes expect <*> sights)]
-    judgedAs way (Origin from since) =
-        let (turn, move) = poseChange (reachPivot reach) from pose
-         in judged way (Just since) (Came turn move (room (followingRoom since) information))
-    judged way since came =
-        let howTerm = howItCame since (if way == Appeared && all (maybe False ((== Whole) . sightKind)) sights then knownDoubt known else 0) (lastMadeOut known now)
-            total = placed `plus` score howTerm came `plus` showing
-            kept = placed `plus` showing `plus` maybe possible (\dt -> score (moved dt) came) since
-         in Judged
-                (InView way (candidatePicking candidate))
-                total
-                kept
-                (Just candidate)
-                [(Where, findings whereTerm pose), (How, findings howTerm came), (Shows, findings showsTerm sights)]
+    where
+        pose = candidatePose candidate
+        sights = candidateSights candidate
+        reach = knownReach known
+        expect = expecting known now pose
+        whereTerm = whereItIs reach
+        showsTerm = whatShows expect
+        placed = score whereTerm pose
+        showing = score showsTerm sights
+        information =
+            poseInformation
+                (knownCamera known)
+                (knownClip known)
+                (reachPivot reach)
+                pose
+                [ Observation which (sightWeight (sizeAt (expectMetres expect) size) s) (sightAt s)
+                | (which, size, Just s) <- toList ((,,) <$> reflectors <*> expectSizes expect <*> sights)
+                ]
+        judgedAs way (Origin from since) =
+            let (turn, move) = poseChange (reachPivot reach) from pose
+             in judged way (Just since) (Came turn move (room (followingRoom since) information))
+        judged way since came =
+            let howTerm =
+                    howItCame
+                        since
+                        ( if way == Appeared && all (maybe False ((== Whole) . sightKind)) sights
+                            then knownDoubt known
+                            else 0
+                        )
+                        (lastMadeOut known now)
+                total = placed `plus` score howTerm came `plus` showing
+                kept = placed `plus` showing `plus` maybe possible (\dt -> score (moved dt) came) since
+             in Judged
+                    (InView way (candidatePicking candidate))
+                    total
+                    kept
+                    (Just candidate)
+                    [(Where, findings whereTerm pose), (How, findings howTerm came), (Shows, findings showsTerm sights)]
 
 -- | The clip away, or anyhow not to be made out, and every blob a stray:
 -- where it was, if the given pose still says, and that it went from view
 -- or stayed away.
 judgeAway :: Known -> Instant -> Maybe Pose -> Judged
 judgeAway known now from =
-    Judged OutOfView (maybe possible (score whereTerm) from `plus` score howTerm ()) (maybe possible (score whereTerm) from) Nothing [(Where, maybe [] (findings whereTerm) from), (How, findings howTerm ())]
-  where
-    whereTerm = whereItIs (knownReach known)
-    howTerm = inView (lastMadeOut known now) Gone
+    Judged
+        OutOfView
+        (maybe possible (score whereTerm) from `plus` score howTerm ())
+        (maybe possible (score whereTerm) from)
+        Nothing
+        [(Where, maybe [] (findings whereTerm) from), (How, findings howTerm ())]
+    where
+        whereTerm = whereItIs (knownReach known)
+        howTerm = inView (lastMadeOut known now) Gone
 
 plus :: Score -> Score -> Score
 plus (Score a) (Score b) = Score (a + b)

@@ -51,12 +51,12 @@ shrinksWell name simplest inDomain =
                 let walk = take 40 (lasts (x `asTypeOf` simplest))
                  in counterexample (show walk) (and [a `notElem` later | (a, later) <- zip walk (drop 1 (iterate (drop 1) walk))])
         ]
-  where
-    law about holds = testProperty about (noShrinking . holds)
-    lasts x =
-        x : case shrink x of
-            [] -> []
-            steps -> lasts (last steps)
+    where
+        law about holds = testProperty about (noShrinking . holds)
+        lasts x =
+            x : case shrink x of
+                [] -> []
+                steps -> lasts (last steps)
 
 tests :: TestTree
 tests =
@@ -115,22 +115,36 @@ tests =
         , shrinksWell "a way the clip came to be where it is" Continued (const True)
         , shrinksWell "whether something that comes and goes is there" Present (const True)
         ]
-  where
-    straight = Points [(1, 1)]
-    unaimed = Aim NoSmoothing straight straight straight
-    plain = Response NoSmoothing straight straight straight straight straight straight LeanWithView unaimed
-    aiming a = all curve [aimYaw a, aimPitch a, aimRoll a] && smooth (aimSmoothing a)
-    smooth NoSmoothing = True
-    smooth (Smoothing cutoff b) = cutoff >= 0.2 - 1e-9 && cutoff <= 20 && b >= 0.001 && b <= 1 + 1e-9
-    turnOf most w = degreesOf w <= most + 1e-9
-    upTo size (V3 x y z) = all ((<= size) . abs) [x, y, z]
-    seen most (nearest, farthest) placing@(Placing turn at) = turnOf most turn && norm at >= nearest - 1e-9 && norm at <= farthest + 1e-9 && inView headset placing
-    inPicture (u, v) = u >= 0 && u <= fromIntegral frameWidth && v >= 0 && v <= fromIntegral frameHeight
-    blobOf most b = b == roundBlob (blobX b, blobY b) (blobPoints b) && blobPoints b >= 6 && blobPoints b <= most && inPicture (blobX b, blobY b)
-    sightOf most s = sightPixels s >= 6 && sightPixels s <= most && inPicture (sightAt s)
-    key b = case b of
-        Key _ _ -> Just b `elem` [keyFromCodes mask code | mask <- [0 .. 15], code <- [0 .. 255]]
-        JoystickButton (Joystick name index) button -> not (null (words name)) && index >= 1 && index <= 4 && button >= 1 && button <= maxButton
-    multiplier e = factor e >= 0.1 && factor e <= 20 && precision e >= 0 && precision e <= 100 && viewRange e `elem` [yawRange, pitchRange, rollRange, leanRange]
-    curve (Expo e) = multiplier e
-    curve (Points points) = not (null points) && and (zipWith (<) (0 : map fst points) (map fst points)) && all ((<= 200) . abs . snd) points
+    where
+        straight = Points [(1, 1)]
+        unaimed = Aim NoSmoothing straight straight straight
+        plain = Response NoSmoothing straight straight straight straight straight straight LeanWithView unaimed
+        aiming a = all curve [aimYaw a, aimPitch a, aimRoll a] && smooth (aimSmoothing a)
+        smooth NoSmoothing = True
+        smooth (Smoothing cutoff b) = cutoff >= 0.2 - 1e-9 && cutoff <= 20 && b >= 0.001 && b <= 1 + 1e-9
+        turnOf most w = degreesOf w <= most + 1e-9
+        upTo size (V3 x y z) = all ((<= size) . abs) [x, y, z]
+        seen most (nearest, farthest) placing@(Placing turn at) =
+            turnOf most turn && norm at >= nearest - 1e-9 && norm at <= farthest + 1e-9 && inView headset placing
+        inPicture (u, v) = u >= 0 && u <= fromIntegral frameWidth && v >= 0 && v <= fromIntegral frameHeight
+        blobOf most b =
+            b == roundBlob (blobX b, blobY b) (blobPoints b)
+                && blobPoints b >= 6
+                && blobPoints b <= most
+                && inPicture (blobX b, blobY b)
+        sightOf most s = sightPixels s >= 6 && sightPixels s <= most && inPicture (sightAt s)
+        key b = case b of
+            Key _ _ -> Just b `elem` [keyFromCodes mask code | mask <- [0 .. 15], code <- [0 .. 255]]
+            JoystickButton (Joystick name index) button ->
+                not (null (words name)) && index >= 1 && index <= 4 && button >= 1 && button <= maxButton
+        multiplier e =
+            factor e >= 0.1
+                && factor e <= 20
+                && precision e >= 0
+                && precision e <= 100
+                && viewRange e `elem` [yawRange, pitchRange, rollRange, leanRange]
+        curve (Expo e) = multiplier e
+        curve (Points points) =
+            not (null points)
+                && and (zipWith (<) (0 : map fst points) (map fst points))
+                && all ((<= 200) . abs . snd) points

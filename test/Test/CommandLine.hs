@@ -61,10 +61,10 @@ tests =
                     , ["p", "ab\" c d"]
                     ]
         ]
-  where
-    dropZeros pid = case dropWhile (== '0') pid of
-        "" -> "0"
-        rest -> rest
+    where
+        dropZeros pid = case dropWhile (== '0') pid of
+            "" -> "0"
+            rest -> rest
 
 -- | How trackkat is started to track: the ways the command line can ask,
 -- so by hand always with its window, and recorded to no file whose name
@@ -88,7 +88,14 @@ instance Arbitrary Asked where
             ]
 
 recordings :: [Recorded]
-recordings = [Unrecorded, RecordedByDate, RecordedTo "flight.txt", RecordedTo "C:\\Users\\Zoë\\a flight.txt", RecordedTo "-", RecordedTo "5"]
+recordings =
+    [ Unrecorded
+    , RecordedByDate
+    , RecordedTo "flight.txt"
+    , RecordedTo "C:\\Users\\Zoë\\a flight.txt"
+    , RecordedTo "-"
+    , RecordedTo "5"
+    ]
 
 -- | What might be given as a process's name: digits, or digits among a
 -- little else. Simpler of fewer letters, and with a nought for one.
@@ -131,21 +138,21 @@ splitCommandLine :: String -> [String]
 splitCommandLine line = case line of
     '"' : rest -> let (p, after) = break (== '"') rest in p : arguments (drop 1 after)
     _ -> let (p, after) = break (`elem` " \t") line in p : arguments after
-  where
-    arguments s = case dropWhile (`elem` " \t") s of
-        "" -> []
-        s' -> argument False "" s'
-    argument quoted acc s = case s of
-        '\\' : _
-            | (slashes, '"' : rest) <- span (== '\\') s ->
-                let n = length slashes
-                    kept = replicate (n `div` 2) '\\'
-                 in if odd n then argument quoted ('"' : kept ++ acc) rest else quote quoted (kept ++ acc) rest
-        '"' : rest -> quote quoted acc rest
-        c : rest
-            | not quoted, c `elem` " \t" -> reverse acc : arguments rest
-            | otherwise -> argument quoted (c : acc) rest
-        "" -> [reverse acc]
-    quote quoted acc s = case s of
-        '"' : rest | quoted -> argument True ('"' : acc) rest
-        _ -> argument (not quoted) acc s
+    where
+        arguments s = case dropWhile (`elem` " \t") s of
+            "" -> []
+            s' -> argument False "" s'
+        argument quoted acc s = case s of
+            '\\' : _
+                | (slashes, '"' : rest) <- span (== '\\') s ->
+                    let n = length slashes
+                        kept = replicate (n `div` 2) '\\'
+                     in if odd n then argument quoted ('"' : kept ++ acc) rest else quote quoted (kept ++ acc) rest
+            '"' : rest -> quote quoted acc rest
+            c : rest
+                | not quoted, c `elem` " \t" -> reverse acc : arguments rest
+                | otherwise -> argument quoted (c : acc) rest
+            "" -> [reverse acc]
+        quote quoted acc s = case s of
+            '"' : rest | quoted -> argument True ('"' : acc) rest
+            _ -> argument (not quoted) acc s

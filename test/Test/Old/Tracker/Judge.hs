@@ -32,7 +32,12 @@ import TrackKat.World (Seconds, inSeconds, seconds)
 tests :: TestTree
 tests = group "Judge" $ do
     checkShowing "finding afresh gives up, a frame, 0.1 s and 0.5 s after the last pose" (show (map (afreshCost . seconds) [1 / 120, 0.1, 0.5])) $
-        and (zipWith (\gave roughly -> abs (gave - roughly) < 0.05) (map (afreshCost . seconds) [1 / 120, 0.1, 0.5]) [22.4, 7.5, 1.8])
+        and
+            ( zipWith
+                (\gave roughly -> abs (gave - roughly) < 0.05)
+                (map (afreshCost . seconds) [1 / 120, 0.1, 0.5])
+                [22.4, 7.5, 1.8]
+            )
     tree gates
     tree scores
 
@@ -175,7 +180,13 @@ newtype Jump = Jump (Double, Double, Seconds)
     deriving (Show)
 
 instance Arbitrary Jump where
-    arbitrary = Jump <$> ((,,) <$> choose (0, 2 * maxTurn (seconds 0)) <*> choose (0, 2 * maxMove (seconds 0)) <*> (seconds <$> choose (0, 0.5)))
+    arbitrary =
+        Jump
+            <$> ( (,,)
+                    <$> choose (0, 2 * maxTurn (seconds 0))
+                    <*> choose (0, 2 * maxMove (seconds 0))
+                    <*> (seconds <$> choose (0, 0.5))
+                )
     shrink (Jump jump) =
         Jump
             <$> shrinkParts
@@ -218,7 +229,8 @@ newtype CentredAt = CentredAt (Maybe Placing)
 instance Arbitrary CentredAt where
     arbitrary = CentredAt <$> oneof [pure Nothing, Just <$> genSeen 60 trackedRange headset]
     shrink (CentredAt Nothing) = []
-    shrink (CentredAt (Just placing)) = CentredAt Nothing : map (CentredAt . Just) (shrinkSeen trackedRange headset placing)
+    shrink (CentredAt (Just placing)) =
+        CentredAt Nothing : map (CentredAt . Just) (shrinkSeen trackedRange headset placing)
 
 -- | How far a pose shows the reflectors from where they were seen, in pixels, up to four.
 newtype Fit = Fit Double

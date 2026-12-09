@@ -2,6 +2,7 @@
 -- from, what an installed or portable trackkat offers, and unpacking one.
 module Test.Release (tests) where
 
+import Codec.Archive.Zip (addEntryToArchive, emptyArchive, fromArchive, toEntry)
 import Control.Monad (forM_)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Char8 as C
@@ -17,8 +18,6 @@ import System.IO.Temp (withSystemTempDirectory)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase)
 import Test.Tasty.QuickCheck
-
-import Codec.Archive.Zip (addEntryToArchive, emptyArchive, fromArchive, toEntry)
 
 import Test.Check
 import Test.Gen (earlier, forAnyOrder, shrinkFrom, shrinkParts, shrinkTo)
@@ -40,11 +39,15 @@ tests = group "Release" $ do
     check "version described" $ fmap describeVersion v2 == Just "0.1.10 (abc1234)"
     check "version folder" $ fmap versionFolder v2 == Just "0.1.10"
     check "folder names have no commit" $ isNothing (folderVersion "0.1.10+abc") && folderVersion "0.1.10" == v2
-    check "not versions" $ all (isNothing . parseVersion) ["", "dev", "0..1", "1.x", "0.1+", "0.1+a b", "-1.2", "1.2.3.partial"]
+    check "not versions" $
+        all (isNothing . parseVersion) ["", "dev", "0..1", "1.x", "0.1+", "0.1+a b", "-1.2", "1.2.3.partial"]
 
     -- The metadata published with each release.
     let sha = replicate 63 'a' ++ "B"
-        meta = "{\"version\": \"0.1.10+abc1234\", \"url\": \"https://example.com/t\\u0072ackkat-windows.zip\",\n \"sha256\": \"" ++ sha ++ "\", \"size\": 123, \"notes\": [true, null]}"
+        meta =
+            "{\"version\": \"0.1.10+abc1234\", \"url\": \"https://example.com/t\\u0072ackkat-windows.zip\",\n \"sha256\": \""
+                ++ sha
+                ++ "\", \"size\": 123, \"notes\": [true, null]}"
     case parseRelease meta of
         Right r -> do
             check "release version" $ Just (releaseVersion r) == v2
@@ -52,13 +55,20 @@ tests = group "Release" $ do
             check "release digest, lower case" $ releaseSha256 r == replicate 63 'a' ++ "b"
         Left err -> checkShowing "release metadata" (err) False
     check "metadata missing a field" $ isLeft (parseRelease "{\"version\": \"0.1.2\", \"url\": \"https://x\"}")
-    check "metadata with a bad digest" $ isLeft (parseRelease ("{\"version\": \"0.1.2\", \"url\": \"https://x\", \"sha256\": \"" ++ replicate 64 'g' ++ "\"}"))
+    check "metadata with a bad digest" $
+        isLeft
+            ( parseRelease
+                ("{\"version\": \"0.1.2\", \"url\": \"https://x\", \"sha256\": \"" ++ replicate 64 'g' ++ "\"}")
+            )
     check "metadata that isn't JSON" $ all (isLeft . parseRelease) ["", "[1]", "{\"version\": }", "{\"a\": 1} x"]
     check "digests compare ignoring case" $ sameDigest "ABC" "abc" && not (sameDigest "abc" "abd")
     check "nothing published yet passes" $ httpFailure "u" 404 == Unavailable "u: HTTP status 404"
-    check "server errors pass" $ all (\s -> httpFailure "u" s == Unavailable ("u: HTTP status " ++ show s)) [500, 502, 503, 599]
-    check "other statuses don't" $ all (\s -> httpFailure "u" s == LookFailed ("u: HTTP status " ++ show s)) [400, 403, 410, 600]
-    check "no network is offline" $ all (\c -> windowsFailure "u" c == Offline ("u: Windows error " ++ show c)) [12002, 12007, 12029, 12030, 12031]
+    check "server errors pass" $
+        all (\s -> httpFailure "u" s == Unavailable ("u: HTTP status " ++ show s)) [500, 502, 503, 599]
+    check "other statuses don't" $
+        all (\s -> httpFailure "u" s == LookFailed ("u: HTTP status " ++ show s)) [400, 403, 410, 600]
+    check "no network is offline" $
+        all (\c -> windowsFailure "u" c == Offline ("u: Windows error " ++ show c)) [12002, 12007, 12029, 12030, 12031]
     check "other Windows errors aren't" $ windowsFailure "u" 12175 == LookFailed "u: Windows error 12175"
 
     check "a full path" $ parseLocation (tmp </> "x.json") == Right (LocalFile (tmp </> "x.json"))
@@ -77,24 +87,30 @@ tests = group "Release" $ do
         installedAt v = placement root (root </> v)
         vs = mapM parseVersion ["0.1.9", "0.1.10", "0.1.8"]
     check "an installed version's folder" $ fmap Installed v1 == Just (installedAt "0.1.9")
-    check "a trailing separator" $ fmap Installed v1 == Just (placement (root ++ [pathSeparator]) (root </> "0.1.9" ++ [pathSeparator]))
+    check "a trailing separator" $
+        fmap Installed v1 == Just (placement (root ++ [pathSeparator]) (root </> "0.1.9" ++ [pathSeparator]))
     check "a download is portable" $ placement root (tmp </> "Downloads" </> "trackkat-windows") == Portable
     check "the install root itself is portable" $ placement root root == Portable
     check "an unfinished folder is portable" $ installedAt "0.1.9.partial" == Portable
     check "a development build offers nothing" $ offer Nothing Portable [] == NoOffer
     check "portable, nothing installed: install" $ (offer v1 Portable <$> Just []) == fmap OfferInstall v1
-    check "portable, older installed: install" $ (offer v2 Portable <$> mapM parseVersion ["0.1.9"]) == fmap OfferInstall v2
-    check "portable, as new installed: switch" $ (offer v1 Portable <$> mapM parseVersion ["0.1.9"]) == fmap OfferInstalled v1
+    check "portable, older installed: install" $
+        (offer v2 Portable <$> mapM parseVersion ["0.1.9"]) == fmap OfferInstall v2
+    check "portable, as new installed: switch" $
+        (offer v1 Portable <$> mapM parseVersion ["0.1.9"]) == fmap OfferInstalled v1
     check "portable, newer installed: switch" $ (offer v1 Portable <$> vs) == fmap OfferInstalled v2
     check "installed, newest: nothing" $ (offer v2 (installedAt "0.1.10") <$> vs) == Just NoOffer
     check "installed, newer ready: update" $ (offer v1 (installedAt "0.1.9") <$> vs) == fmap OfferUpdate v2
-    check "a build in a newer version's folder doesn't update to it" $ (offer v1 (installedAt "0.1.10") <$> vs) == Just NoOffer
+    check "a build in a newer version's folder doesn't update to it" $
+        (offer v1 (installedAt "0.1.10") <$> vs) == Just NoOffer
     check "an old version hands over to the newest" $ (newerInstalled (installedAt "0.1.8") <$> vs) == Just v2
     check "the newest doesn't hand over" $ (newerInstalled (installedAt "0.1.10") <$> vs) == Just Nothing
     check "a portable copy doesn't hand over" $ (newerInstalled Portable <$> vs) == Just Nothing
 
     -- Cleaning up older versions, games' DLLs first.
-    let names = [(n, seconds 86400) | n <- ["0.1.8", "0.1.9", "0.1.10", "0.1.11", "0.1.11.partial", "notes", "0.1.7+x"]] ++ [("0.1.12.partial", seconds 60)]
+    let names =
+            [(n, seconds 86400) | n <- ["0.1.8", "0.1.9", "0.1.10", "0.1.11", "0.1.11.partial", "notes", "0.1.7+x"]]
+                ++ [("0.1.12.partial", seconds 60)]
     check "stale folders" $ staleFolders (installedAt "0.1.10") names == ["0.1.8", "0.1.9", "0.1.11.partial"]
     check "portable copies clean nothing" $ null (staleFolders Portable names)
     check "deletion order" $
@@ -114,7 +130,9 @@ tests = group "Release" $ do
 -- refused, nothing written outside.
 unpacking :: TestTree
 unpacking = testCase "unpacking a release's zip" $ withSystemTempDirectory "trackkat-test-unzip" $ \work -> do
-    let zipOf files = fromArchive (foldr (addEntryToArchive . (\(n, b) -> toEntry n 0 (BL.fromStrict (C.pack b)))) emptyArchive files)
+    let zipOf files =
+            fromArchive
+                (foldr (addEntryToArchive . (\(n, b) -> toEntry n 0 (BL.fromStrict (C.pack b)))) emptyArchive files)
         unpack name files = do
             BL.writeFile (work </> (name ++ ".zip")) (zipOf files)
             extractRelease (work </> (name ++ ".zip")) (work </> name)
@@ -213,15 +231,16 @@ properties =
                 property (sameDigest digest (map toUpper digest) && sameDigest (map toLower digest) digest)
                     .&&. sameDigest digest other === (map toLower digest == other)
         ]
-  where
-    root = if pathSeparator == '\\' then "C:\\Users\\zoe\\Programs\\trackkat" else "/home/zoe/Programs/trackkat"
+    where
+        root = if pathSeparator == '\\' then "C:\\Users\\zoe\\Programs\\trackkat" else "/home/zoe/Programs/trackkat"
 
 -- | A version as what to write it from: its numbers, and what built it.
-data VersionSpec = VersionSpec {specNumbers :: [Int], specBuild :: Maybe String}
+data VersionSpec = VersionSpec{specNumbers :: [Int], specBuild :: Maybe String}
     deriving (Show)
 
 versionText :: VersionSpec -> String
-versionText (VersionSpec numbers build) = intercalate "." (map (renderNatural . toInteger) numbers) ++ maybe "" ('+' :) build
+versionText (VersionSpec numbers build) =
+    intercalate "." (map (renderNatural . toInteger) numbers) ++ maybe "" ('+' :) build
 
 -- | The version a spec writes.
 version :: VersionSpec -> Version
@@ -232,8 +251,8 @@ version spec = maybe (error ("not a version: " ++ versionText spec)) id (parseVe
 -- built by nothing; and simpler of fewer and smaller numbers.
 instance Arbitrary VersionSpec where
     arbitrary = VersionSpec <$> numbers <*> oneof [pure Nothing, Just <$> listOf1 (elements "0123456789abcdef.-")]
-      where
-        numbers = chooseInt (1, 4) >>= \n -> vectorOf n (oneof [chooseInt (0, 3), chooseInt (0, 999999999)])
+        where
+            numbers = chooseInt (1, 4) >>= \n -> vectorOf n (oneof [chooseInt (0, 3), chooseInt (0, 999999999)])
     shrink =
         shrinkParts
             [ \(VersionSpec numbers build) -> [VersionSpec numbers Nothing | build /= Nothing]
@@ -255,7 +274,7 @@ suffixes = ["", ".partial", "x", " "]
 -- fewer.
 -- | How long since a folder last changed: around the hour after which
 -- unpacking is taken as abandoned. Simpler the shorter.
-newtype Untouched = Untouched {untouched :: Seconds}
+newtype Untouched = Untouched{untouched :: Seconds}
     deriving (Show)
 
 instance Arbitrary Untouched where

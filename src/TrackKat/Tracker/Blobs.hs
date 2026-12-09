@@ -1,27 +1,28 @@
 -- | A frame's blobs: which there are, which are big enough to be
 -- reflectors, which a mask hides, and what each was taken for.
-module TrackKat.Tracker.Blobs (
-    -- * The blobs in a frame
-    findBlobs,
-    minFaintPixels,
-    maxBlobPixels,
-    at,
-    whole,
+module TrackKat.Tracker.Blobs
+    ( -- * The blobs in a frame
+      findBlobs
+    , minFaintPixels
+    , maxBlobPixels
+    , at
+    , whole
 
-    -- * Those in view
-    Shown (..),
-    sortBlobs,
+      -- * Those in view
+    , Shown (..)
+    , sortBlobs
 
-    -- * Choosing among them
-    picks,
+      -- * Choosing among them
+    , picks
 
-    -- * Those near a reflector
-    reflectorReach,
-    nearTo,
-    distance2,
-    BlobRole (..),
-    roles,
-) where
+      -- * Those near a reflector
+    , reflectorReach
+    , nearTo
+    , distance2
+    , BlobRole (..)
+    , roles
+    )
+where
 
 import Data.List (partition)
 
@@ -53,16 +54,16 @@ whole b = Just (Sight (at b) (fromIntegral (blobPoints b)) Whole)
 data Shown = Shown
     { shownMask :: Mask
     , shownMasked :: [Blob]
-    -- ^ those in the mask's areas
+      -- ^ those in the mask's areas
     , shownVisible :: [Blob]
-    -- ^ the rest
+      -- ^ the rest
     }
 
 -- | Sort blobs by whether a mask hides them.
 sortBlobs :: Mask -> [Blob] -> Shown
 sortBlobs mask blobs = Shown mask masked visible
-  where
-    (masked, visible) = partition (inMask mask) blobs
+    where
+        (masked, visible) = partition (inMask mask) blobs
 
 -- | The ways to pick so many of a list, in order.
 picks :: Int -> [a] -> [[a]]
@@ -99,9 +100,9 @@ data BlobRole
 -- evaluated, so that keeping them holds on to nothing else.
 roles :: Mask -> [Sight] -> [Blob] -> [(Blob, BlobRole)]
 roles mask seen blobs = foldr (\(_, r) rest -> r `seq` rest) assigned assigned
-  where
-    assigned = [(b, role b) | b <- blobs]
-    role b
-        | any (\s -> nearTo (sightAt s) b) seen = ReflectorBlob
-        | inMask mask b = MaskedBlob
-        | otherwise = StrayBlob
+    where
+        assigned = [(b, role b) | b <- blobs]
+        role b
+            | any (\s -> nearTo (sightAt s) b) seen = ReflectorBlob
+            | inMask mask b = MaskedBlob
+            | otherwise = StrayBlob

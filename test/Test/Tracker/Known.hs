@@ -1,17 +1,18 @@
 -- | What the tests of the tracker's stages take as known going into a
 -- frame: the headset clip before the default camera, with nothing learnt
 -- or as after tracking it at a pose.
-module Test.Tracker.Known (
-    pivot,
-    facing,
-    knowing,
-    taught,
-    lastAt,
-    tracking,
-    lastTracked,
-    aFrameOn,
-    asReflectors,
-) where
+module Test.Tracker.Known
+    ( pivot
+    , facing
+    , knowing
+    , taught
+    , lastAt
+    , tracking
+    , lastTracked
+    , aFrameOn
+    , asReflectors
+    )
+where
 
 import Data.List (minimumBy)
 import Data.Ord (comparing)
@@ -48,7 +49,15 @@ knowing = Known defaultIntrinsics headset (Reach pivot Nothing) (pure unlearnt) 
 -- the reflector.
 asReflectors :: Placing -> Maybe (Three Blob)
 asReflectors placing = case clipBlobs headset placing of
-    blobs@[_, _, _] -> Just ((\which -> minimumBy (comparing (distance2 (seenAt defaultIntrinsics headset (placed placing) which) . at)) blobs) <$> reflectors)
+    blobs@[_, _, _] ->
+        Just
+            ( ( \which ->
+                    minimumBy
+                        (comparing (distance2 (seenAt defaultIntrinsics headset (placed placing) which) . at))
+                        blobs
+              )
+                <$> reflectors
+            )
     _ -> Nothing
 
 -- | What is known after tracking the clip at a pose where each reflector
@@ -62,9 +71,9 @@ taught placing =
         , knownMadeOut = Just lastTracked
         , knownLast = Just pose
         }
-  where
-    pose = placed placing
-    learn b = iterate (learntFrom (metres pose) (fromIntegral (blobPoints b))) unlearnt !! 200
+    where
+        pose = placed placing
+        learn b = iterate (learntFrom (metres pose) (fromIntegral (blobPoints b))) unlearnt !! 200
 
 -- | A pose tracked at 'lastTracked', all three reflectors showing, and
 -- tracked since the clock began.

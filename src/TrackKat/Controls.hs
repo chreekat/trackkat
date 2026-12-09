@@ -1,22 +1,22 @@
 -- | The hotkeys, which the settings bind to keys and buttons, and what
 -- joysticks do.
-module TrackKat.Controls (
-    Hotkey (..),
-    hotkeyBindings,
-    boundTo,
-    watchedKeys,
-    describeBindings,
-    KeyEdge (..),
-    JoystickEvent (..),
-    ButtonNaming,
-    nameButtons,
-    JoystickEffect (..),
-    joystickEffects,
-) where
-
-import Text.Printf (printf)
+module TrackKat.Controls
+    ( Hotkey (..)
+    , hotkeyBindings
+    , boundTo
+    , watchedKeys
+    , describeBindings
+    , KeyEdge (..)
+    , JoystickEvent (..)
+    , ButtonNaming
+    , nameButtons
+    , JoystickEffect (..)
+    , joystickEffects
+    )
+where
 
 import Data.List (nub)
+import Text.Printf (printf)
 
 import TrackKat.Config
 import TrackKat.Gesture (Edge)

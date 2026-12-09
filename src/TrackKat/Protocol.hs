@@ -6,19 +6,20 @@
 -- Commands to a v3 camera are 24-byte packets padded with random bytes, with
 -- the payload scattered through the padding. The camera's replies and frame
 -- data are not obfuscated.
-module TrackKat.Protocol (
-    -- * Commands
-    Command (..),
-    Seed,
-    newSeed,
-    encode,
-    decode,
+module TrackKat.Protocol
+    ( -- * Commands
+      Command (..)
+    , Seed
+    , newSeed
+    , encode
+    , decode
 
-    -- * Replies
-    Status (..),
-    parseStatus,
-    isDevInfo,
-) where
+      -- * Replies
+    , Status (..)
+    , parseStatus
+    , isDevInfo
+    )
+where
 
 import Control.Monad (forM_)
 import Control.Monad.ST (ST, runST)
@@ -106,9 +107,9 @@ encode seed cmd = runST $ do
     bytes <- getElems pkt
     s' <- readSTRef ref
     pure (B.pack bytes, s')
-  where
-    complementBit8 :: Int -> Word8
-    complementBit8 b = 0xFF `xor` (1 `shiftL` b)
+    where
+        complementBit8 :: Int -> Word8
+        complementBit8 b = 0xFF `xor` (1 `shiftL` b)
 
 -- | Inverse of 'encode', given which shape of command was sent. Only used to
 -- test 'encode'; the camera does its own decoding.
@@ -123,8 +124,8 @@ decode arity pkt
                 foldl
                     (\acc (i, b) -> if testBit (at i) b then acc .|. (1 `shiftL` b) else acc)
                     0
-                    (zip [1 .. 4] [3, 2, 1, 0]) ::
-                    Int
+                    (zip [1 .. 4] [3, 2, 1, 0])
+                    :: Int
          in case arity of
                 1 -> Just (Cmd1 op)
                 2 -> Just (Cmd2 op ((at r1 `xor` (at 16 .&. 0xF0)) `shiftR` 4))

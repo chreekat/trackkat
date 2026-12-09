@@ -1,19 +1,20 @@
 -- | What the response's controls show of each axis's curve, whose text, as
 -- the settings file has it, is what the user changes. Its controls are made
 -- by "TrackKat.Gui.Response".
-module TrackKat.UI.Response (
-    CurveAxis (..),
-    axisSetting,
-    axisName,
-    axisRange,
-    CurveShown (..),
-    curveShown,
-    multiplierText,
-    typedMultiplier,
-    Step (..),
-    stepMultiplier,
-    multiplierToChange,
-) where
+module TrackKat.UI.Response
+    ( CurveAxis (..)
+    , axisSetting
+    , axisName
+    , axisRange
+    , CurveShown (..)
+    , curveShown
+    , multiplierText
+    , typedMultiplier
+    , Step (..)
+    , stepMultiplier
+    , multiplierToChange
+    )
+where
 
 import Data.Char (isSpace, toLower)
 import Data.List (dropWhileEnd, unsnoc)
@@ -44,7 +45,7 @@ axisRange _ = leanRange
 -- | What a curve's controls show of it.
 data CurveShown = CurveShown
     { multiplierShown :: Maybe String
-    -- ^ the multiplier, or Nothing to leave it as it is
+      -- ^ the multiplier, or Nothing to leave it as it is
     , precisionShown :: Int
     , noteShown :: String
     }
@@ -81,11 +82,16 @@ reachNote axis f = case axis of
     Roll -> degrees "tilt rolls 90°"
     Y -> mm "rise moves 300 mm"
     _ -> mm "lean moves 300 mm"
-  where
-    reach = axisRange axis / f
-    shown = number (if reach < 10 then fromIntegral (roundHalfUp (reach * 10) :: Int) / 10 else fromIntegral (roundHalfUp reach :: Int))
-    degrees what = shown ++ "° " ++ what
-    mm what = shown ++ " mm " ++ what
+    where
+        reach = axisRange axis / f
+        shown =
+            number
+                ( if reach < 10
+                    then fromIntegral (roundHalfUp (reach * 10) :: Int) / 10
+                    else fromIntegral (roundHalfUp reach :: Int)
+                )
+        degrees what = shown ++ "° " ++ what
+        mm what = shown ++ " mm " ++ what
 
 -- | The text of a curve that is a multiplier, with a curve of 0 to 100.
 multiplierText :: Double -> Int -> String
@@ -97,8 +103,8 @@ typedMultiplier :: String -> Maybe Double
 typedMultiplier typed = case parseNumber (trim typed) of
     Just f | f > 0, f <= 1000 -> Just f
     _ -> Nothing
-  where
-    trim = dropWhileEnd isSpace . dropWhile isSpace
+    where
+        trim = dropWhileEnd isSpace . dropWhile isSpace
 
 -- | Which way an arrow steps a multiplier.
 data Step = StepUp | StepDown
@@ -107,10 +113,10 @@ data Step = StepUp | StepDown
 -- | A multiplier stepped to the next half, no lower than a half.
 stepMultiplier :: Step -> Double -> Double
 stepMultiplier step f = max 1 halves / 2
-  where
-    halves = case step of
-        StepUp -> fromIntegral (floor (f * 2 + 1e-6) :: Int) + 1
-        StepDown -> fromIntegral (ceiling (f * 2 - 1e-6) :: Int) - 1
+    where
+        halves = case step of
+            StepUp -> fromIntegral (floor (f * 2 + 1e-6) :: Int) + 1
+            StepDown -> fromIntegral (ceiling (f * 2 - 1e-6) :: Int) - 1
 
 -- | The multiplier the arrows or the curve slider change, given the one
 -- typed and the curve's text: the one typed, if it can be, else the curve's,

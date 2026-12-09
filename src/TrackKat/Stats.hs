@@ -1,12 +1,13 @@
 -- | Performance figures gathered over a short window, for the status line.
-module TrackKat.Stats (
-    Window,
-    emptyWindow,
-    sawFrame,
-    sawCorrupt,
-    sawGCs,
-    summary,
-) where
+module TrackKat.Stats
+    ( Window
+    , emptyWindow
+    , sawFrame
+    , sawCorrupt
+    , sawGCs
+    , summary
+    )
+where
 
 import Text.Printf (printf)
 
@@ -14,16 +15,16 @@ import Text.Printf (printf)
 data Window = Window
     { wFrames :: !Int
     , wLatencyTotal :: !Double
-    -- ^ seconds, summed over frames
+      -- ^ seconds, summed over frames
     , wLatencyMax :: !Double
-    -- ^ seconds
+      -- ^ seconds
     , wGapMax :: !Double
-    -- ^ seconds between frames arriving
+      -- ^ seconds between frames arriving
     , wStripesMax :: !Int
     , wCorrupt :: !Int
     , wGCs :: !Int
     , wGCPauseMax :: !Double
-    -- ^ seconds
+      -- ^ seconds
     }
     deriving (Eq, Show)
 
@@ -66,7 +67,7 @@ summary w =
         (wGCs w)
         (ms (wGCPauseMax w))
         corrupt
-  where
-    mean = if wFrames w == 0 then 0 else ms (wLatencyTotal w / fromIntegral (wFrames w))
-    ms = (* 1000)
-    corrupt = if wCorrupt w == 0 then "" else printf "  corrupt %d" (wCorrupt w) :: String
+    where
+        mean = if wFrames w == 0 then 0 else ms (wLatencyTotal w / fromIntegral (wFrames w))
+        ms = (* 1000)
+        corrupt = if wCorrupt w == 0 then "" else printf "  corrupt %d" (wCorrupt w) :: String

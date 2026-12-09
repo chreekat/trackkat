@@ -2,17 +2,18 @@
 -- a file so that a trackkat started while the game still runs serves it
 -- again: NaturalPoint's DLL tells the software about a game only once, when
 -- the game starts head tracking.
-module TrackKat.ServedGame (
-    ServedGame (..),
-    HeadTracking (..),
-    renderServedGame,
-    parseServedGame,
-    GameProcess (..),
-    stillServed,
-    describeServedAgain,
-    Note (..),
-    note,
-) where
+module TrackKat.ServedGame
+    ( ServedGame (..)
+    , HeadTracking (..)
+    , renderServedGame
+    , parseServedGame
+    , GameProcess (..)
+    , stillServed
+    , describeServedAgain
+    , Note (..)
+    , note
+    )
+where
 
 import Control.Monad (guard)
 import Data.Char (isSpace)
@@ -24,14 +25,14 @@ import TrackKat.Number (parseNatural, renderNatural)
 -- | A game served, as cbits/trackir.c's @hts_trackir_served@ reports it.
 data ServedGame = ServedGame
     { servedProcess :: Int
-    -- ^ the game's process ID
+      -- ^ the game's process ID
     , servedStarted :: Maybe Word64
-    -- ^ when the process started, as a Windows FILETIME, if Windows said
+      -- ^ when the process started, as a Windows FILETIME, if Windows said
     , servedWindow :: Word64
-    -- ^ the window the game registered
+      -- ^ the window the game registered
     , servedProfile :: Maybe Int
-    -- ^ the profile ID the game registered, which picks the key its data is
-    -- scrambled with
+      -- ^ the profile ID the game registered, which picks the key its data is
+      -- scrambled with
     , servedTracking :: HeadTracking
     }
     deriving (Eq, Show)
@@ -56,8 +57,8 @@ renderServedGame g =
             TrackingStarted -> "yes"
             TrackingStopped -> "no"
         ]
-  where
-    whole n = renderNatural (toInteger n)
+    where
+        whole n = renderNatural (toInteger n)
 
 -- | Read what 'renderServedGame' wrote, or say what is wrong with it.
 parseServedGame :: String -> Either String ServedGame
@@ -73,21 +74,21 @@ parseServedGame str = do
         <*> field "window" (between 0 (maxBound :: Word64))
         <*> field "profile" (\v -> if v == "none" then Just Nothing else Just <$> between 0 (65535 :: Int) v)
         <*> field "tracking" tracking
-  where
-    setting l = case break (== '=') l of
-        (name, '=' : value) -> Right (trim name, trim value)
-        _ -> Left ("expected name = value, not " ++ show (trim l))
-    trim = f . f where f = reverse . dropWhile isSpace
-    -- A whole number in digits, no less than the first and no more than
-    -- the second.
-    between :: (Integral a) => a -> a -> String -> Maybe a
-    between least most v = do
-        n <- parseNatural v
-        guard (n >= toInteger least && n <= toInteger most)
-        pure (fromInteger n)
-    tracking "yes" = Just TrackingStarted
-    tracking "no" = Just TrackingStopped
-    tracking _ = Nothing
+    where
+        setting l = case break (== '=') l of
+            (name, '=' : value) -> Right (trim name, trim value)
+            _ -> Left ("expected name = value, not " ++ show (trim l))
+        trim = f . f where f = reverse . dropWhile isSpace
+        -- A whole number in digits, no less than the first and no more than
+        -- the second.
+        between :: Integral a => a -> a -> String -> Maybe a
+        between least most v = do
+            n <- parseNatural v
+            guard (n >= toInteger least && n <= toInteger most)
+            pure (fromInteger n)
+        tracking "yes" = Just TrackingStarted
+        tracking "no" = Just TrackingStopped
+        tracking _ = Nothing
 
 -- | What became of the process with a remembered game's process ID.
 data GameProcess
@@ -113,11 +114,11 @@ stillServed g process windowOwner = case (process, servedStarted g) of
 -- profile has one known.
 describeServedAgain :: ServedGame -> Maybe String -> String
 describeServedAgain g name = "Serving " ++ game ++ " again, which was running before trackkat restarted."
-  where
-    game = case (servedProfile g, name) of
-        (Just i, Just n) -> printf "%s (game %d)" n i
-        (Just i, Nothing) -> "game " ++ show i
-        (Nothing, _) -> "the game in process " ++ show (servedProcess g)
+    where
+        game = case (servedProfile g, name) of
+            (Just i, Just n) -> printf "%s (game %d)" n i
+            (Just i, Nothing) -> "game " ++ show i
+            (Nothing, _) -> "the game in process " ++ show (servedProcess g)
 
 -- | What to do to the file that remembers the game served.
 data Note

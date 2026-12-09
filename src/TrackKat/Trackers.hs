@@ -3,55 +3,56 @@
 -- show it, and record it.
 --
 -- See Note [Two trackers].
-module TrackKat.Trackers (
-    -- * Which tracker
-    WhichTracker (..),
-    Tracker,
-    newTracker,
-    whichTracker,
-    takeOver,
+module TrackKat.Trackers
+    ( -- * Which tracker
+      WhichTracker (..)
+    , Tracker
+    , newTracker
+    , whichTracker
+    , takeOver
 
-    -- * What it tracks by
-    Masking (..),
-    trackerCalibration,
-    trackerModel,
-    trackerShape,
-    trackerCentre,
-    trackerPose,
-    BlobRole (..),
-    trackerBlobs,
-    trackerLights,
-    trackerWindows,
-    Request (..),
-    request,
-    setModel,
-    setMasking,
+      -- * What it tracks by
+    , Masking (..)
+    , trackerCalibration
+    , trackerModel
+    , trackerShape
+    , trackerCentre
+    , trackerPose
+    , BlobRole (..)
+    , trackerBlobs
+    , trackerLights
+    , trackerWindows
+    , Request (..)
+    , request
+    , setModel
+    , setMasking
 
-    -- * A frame
-    step,
-    Event (..),
-    Outcome (..),
-    Seen (..),
-    How (..),
-    explainHow,
-    explainUnusual,
-    Why (..),
-    sameWhy,
-    describeWhy,
-    explainWhy,
-    Absence,
-    noAbsence,
-    absence,
+      -- * A frame
+    , step
+    , Event (..)
+    , Outcome (..)
+    , Seen (..)
+    , How (..)
+    , explainHow
+    , explainUnusual
+    , Why (..)
+    , sameWhy
+    , describeWhy
+    , explainWhy
+    , Absence
+    , noAbsence
+    , absence
 
-    -- * In words
-    Evidence (..),
-    describeEvidence,
-    describeSeen,
-    describeMasked,
-    describeLightIgnored,
-    describeLightForgotten,
-    describeLightMoved,
-) where
+      -- * In words
+    , Evidence (..)
+    , describeEvidence
+    , describeSeen
+    , describeMasked
+    , describeLightIgnored
+    , describeLightForgotten
+    , describeLightMoved
+    )
+where
 
 import TrackKat.Branch (Evidence (..), describeEvidence)
 import TrackKat.Calibration (Calibration)
@@ -62,17 +63,17 @@ import qualified TrackKat.Old.Tracker as Old
 import TrackKat.Pose (HeadPose, Intrinsics, Model, Pose)
 import TrackKat.Shape (ShapeLearner)
 import TrackKat.Term (Finding, Tally, renderFindings)
-import TrackKat.Tracker (
-    BlobRole (..),
-    Event (..),
-    Request (..),
-    Seen (..),
-    describeLightForgotten,
-    describeLightIgnored,
-    describeLightMoved,
-    describeMasked,
-    describeSeen,
- )
+import TrackKat.Tracker
+    ( BlobRole (..)
+    , Event (..)
+    , Request (..)
+    , Seen (..)
+    , describeLightForgotten
+    , describeLightIgnored
+    , describeLightMoved
+    , describeMasked
+    , describeSeen
+    )
 import qualified TrackKat.Tracker as New
 import TrackKat.Tracker.Absence (Telling, noTelling, telling)
 import TrackKat.World (Instant)
@@ -201,21 +202,21 @@ data Outcome
     = Tracked
         { outPose :: HeadPose
         , outDistance :: Double
-        -- ^ mm from the camera to the clip
+          -- ^ mm from the camera to the clip
         , outFit :: Double
-        -- ^ RMS reprojection error, pixels
+          -- ^ RMS reprojection error, pixels
         , outSeen :: Seen
         , outHow :: How
-        -- ^ worked out only if looked at
+          -- ^ worked out only if looked at
         }
     | -- | The clip couldn't be made out.
       Lost
         { outBlobs :: Int
-        -- ^ blobs there were, besides those masked
+          -- ^ blobs there were, besides those masked
         , outMasked :: Int
-        -- ^ blobs ignored as part of a still light
+          -- ^ blobs ignored as part of a still light
         , outWhy :: Why
-        -- ^ worked out only if looked at
+          -- ^ worked out only if looked at
         }
     deriving (Show)
 
@@ -288,7 +289,8 @@ absence now outcome = telling sameWhy describeWhy now $ case outcome of
 -- * The old tracker's, as the new one's
 
 oldOutcome :: Old.Outcome -> Outcome
-oldOutcome (Old.Tracked hp distance fit seen judged chosen) = Tracked hp distance fit (newSeen seen) (OldHow judged chosen)
+oldOutcome (Old.Tracked hp distance fit seen judged chosen) =
+    Tracked hp distance fit (newSeen seen) (OldHow judged chosen)
 oldOutcome (Old.Lost n masked why held) = Lost n masked (OldWhy why held)
 
 newOutcome :: New.Outcome -> Outcome

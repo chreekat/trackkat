@@ -2,59 +2,60 @@
 -- accepts or rejects it can say which term did, and by how much.
 --
 -- See Note [Terms].
-module TrackKat.Term (
-    -- * Scores
-    Score (..),
-    possible,
-    impossible,
-    isImpossible,
-    LogOdds (..),
-    over,
+module TrackKat.Term
+    ( -- * Scores
+      Score (..)
+    , possible
+    , impossible
+    , isImpossible
+    , LogOdds (..)
+    , over
 
-    -- * Terms
-    Name (..),
-    Term,
-    about,
-    aboutAny,
+      -- * Terms
+    , Name (..)
+    , Term
+    , about
+    , aboutAny
 
-    -- ** Hard gates
-    Bound (..),
-    Measure (..),
-    gate,
-    atMost,
-    atLeast,
-    within,
+      -- ** Hard gates
+    , Bound (..)
+    , Measure (..)
+    , gate
+    , atMost
+    , atLeast
+    , within
 
-    -- ** Soft terms
-    gaussian,
-    cost,
-    likelihood,
-    weighing,
+      -- ** Soft terms
+    , gaussian
+    , cost
+    , likelihood
+    , weighing
 
-    -- * Judging
-    score,
-    accepts,
-    Finding (..),
-    findings,
-    explain,
-    rejections,
-    Verdict (..),
-    verdict,
-    rejectedBy,
+      -- * Judging
+    , score
+    , accepts
+    , Finding (..)
+    , findings
+    , explain
+    , rejections
+    , Verdict (..)
+    , verdict
+    , rejectedBy
 
-    -- * Counting verdicts
-    Tally,
-    noTally,
-    tally,
-    tallyCounts,
-    tallyRejected,
-    tallyLast,
-    renderTally,
+      -- * Counting verdicts
+    , Tally
+    , noTally
+    , tally
+    , tallyCounts
+    , tallyRejected
+    , tallyLast
+    , renderTally
 
-    -- * Saying
-    renderScore,
-    renderFindings,
-) where
+      -- * Saying
+    , renderScore
+    , renderFindings
+    )
+where
 
 import Data.List (intercalate)
 import Numeric (showFFloat)
@@ -106,7 +107,7 @@ import Numeric (showFFloat)
 
 -- | The log of a likelihood, or of a ratio of likelihoods, in nats: at
 -- most 0 from a gate, and minus infinity for what can't be.
-newtype Score = Score {nats :: Double}
+newtype Score = Score{nats :: Double}
     deriving (Eq, Ord)
 
 instance Show Score where
@@ -136,7 +137,7 @@ never = -1 / 0
 -- > oddsNats (a `over` a) == 0
 -- > oddsNats (a `over` b) == negate (oddsNats (b `over` a))
 -- > oddsNats (a `over` c) == oddsNats (a `over` b) + oddsNats (b `over` c)
-newtype LogOdds = LogOdds {oddsNats :: Double}
+newtype LogOdds = LogOdds{oddsNats :: Double}
     deriving (Eq, Ord)
 
 instance Show LogOdds where
@@ -239,8 +240,8 @@ gaussian name u sigma f =
     Term
         (\h -> fall (f h))
         (\h -> (Finding name (Score (fall (f h))) (Just (Measure (f h) Spread sigma u)) :))
-  where
-    fall x = negate ((x / sigma) ^ (2 :: Int)) / 2
+    where
+        fall x = negate ((x / sigma) ^ (2 :: Int)) / 2
 {-# INLINE gaussian #-}
 
 -- | A penalty in nats, taken off.
@@ -289,8 +290,8 @@ verdict :: Term h -> h -> Verdict
 verdict t h = case [f | f <- found, isImpossible (findingScore f)] of
     [] -> Accepted (Score (sum (map (nats . findingScore) found)))
     failed -> Rejected failed
-  where
-    found = findings t h
+    where
+        found = findings t h
 
 -- | What the terms that make a hypothesis impossible found; none if it is
 -- accepted.
@@ -325,13 +326,13 @@ tally v (Tally counts lastRejected) = case v of
     Rejected failed ->
         let evaluated = foldr (\f rest -> whole f `seq` rest) failed failed
          in Tally (counted (concatMap (brief . findingName) (take 1 failed))) evaluated
-  where
-    whole (Finding name _ m) = length (brief name) `seq` maybe 0 (length . measureUnit) m
-    counted name =
-        let bumped = case lookup name counts of
-                Nothing -> counts ++ [(name, 1)]
-                Just _ -> [(n, if n == name then c + 1 else c) | (n, c) <- counts]
-         in foldr (\(n, c) rest -> length n `seq` c `seq` rest) bumped bumped
+    where
+        whole (Finding name _ m) = length (brief name) `seq` maybe 0 (length . measureUnit) m
+        counted name =
+            let bumped = case lookup name counts of
+                    Nothing -> counts ++ [(name, 1)]
+                    Just _ -> [(n, if n == name then c + 1 else c) | (n, c) <- counts]
+             in foldr (\(n, c) rest -> length n `seq` c `seq` rest) bumped bumped
 
 -- | The counts: those accepted first, as "taken", then each term's
 -- rejections, in the order each first rejected.
@@ -362,8 +363,8 @@ renderMeasure (Measure x b l u) = case b of
     AtLeast -> with x ++ (if x >= l then " >= " else " < ") ++ with l
     Spread -> with x ++ " (spread " ++ figure l ++ ")"
     Expected -> with x ++ " (expected " ++ figure l ++ ")"
-  where
-    with v = if null u then figure v else figure v ++ " " ++ u
+    where
+        with v = if null u then figure v else figure v ++ " " ++ u
 
 -- | A number to four significant digits, without trailing zeros.
 figure :: Double -> String
@@ -372,21 +373,21 @@ figure v
     | isNaN v = "not a number"
     | v == 0 = "0"
     | otherwise = trim (showFFloat (Just decimals) v "")
-  where
-    decimals = max 0 (min 6 (3 - floor (logBase 10 (abs v)))) :: Int
-    trim str
-        | '.' `elem` str = case dropWhile (== '0') (reverse str) of
-            '.' : whole -> reverse whole
-            digits -> reverse digits
-        | otherwise = str
+    where
+        decimals = max 0 (min 6 (3 - floor (logBase 10 (abs v)))) :: Int
+        trim str
+            | '.' `elem` str = case dropWhile (== '0') (reverse str) of
+                '.' : whole -> reverse whole
+                digits -> reverse digits
+            | otherwise = str
 
 -- | A finding for a developer: its brief name, its figure and limit if it
 -- has them, and, of a soft term, its score.
 renderFinding :: Finding -> String
 renderFinding (Finding name s m) = unwords ([brief name] ++ maybe [] (pure . renderMeasure) m ++ [worth | soft])
-  where
-    soft = maybe True ((`elem` [Spread, Expected]) . measureBound) m
-    worth = "(" ++ renderScore s ++ ")"
+    where
+        soft = maybe True ((`elem` [Spread, Expected]) . measureBound) m
+        worth = "(" ++ renderScore s ++ ")"
 
 -- | A score, like "-3.2 nats", or "impossible".
 renderScore :: Score -> String

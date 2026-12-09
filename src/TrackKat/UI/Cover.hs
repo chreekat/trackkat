@@ -1,16 +1,17 @@
 -- | The cover over the calibration's buttons, Calibrate now and Clear
 -- calibration, against pressing them by mistake: lifted to reach them, and
 -- closing again by itself. It is drawn by "TrackKat.Gui.Calibration".
-module TrackKat.UI.Cover (
-    Cover,
-    closedCover,
-    LiftedBy (..),
-    Nearness (..),
-    Keyboard (..),
-    isLifted,
-    pressCover,
-    watchCover,
-) where
+module TrackKat.UI.Cover
+    ( Cover
+    , closedCover
+    , LiftedBy (..)
+    , Nearness (..)
+    , Keyboard (..)
+    , isLifted
+    , pressCover
+    , watchCover
+    )
+where
 
 import Data.Word (Word64)
 
@@ -54,5 +55,5 @@ watchCover now near keyboard c@(CoverLifted by since)
     | near == Near || (by, keyboard) == (ByKeyboard, KeyboardOnIt) = CoverLifted by now
     | now - since >= awayMs = CoverClosed
     | otherwise = c
-  where
-    awayMs = 4000
+    where
+        awayMs = 4000

@@ -1,13 +1,14 @@
 -- | Checks of examples, written one after another as they share what they
 -- look at, and gathered into a group of tests.
-module Test.Check (
-    Checks,
-    group,
-    check,
-    checkShowing,
-    tree,
-    near,
-) where
+module Test.Check
+    ( Checks
+    , group
+    , check
+    , checkShowing
+    , tree
+    , near
+    )
+where
 
 import System.Environment (lookupEnv)
 import Test.Tasty (TestName, TestTree, testGroup)
@@ -29,10 +30,10 @@ check name ok = ([testCase name (assertBool "" ok)], ())
 -- the figures out, so tests can be listed and chosen without running any.
 checkShowing :: TestName -> String -> Bool -> Checks ()
 checkShowing name figures ok = ([testCaseInfo name told], ())
-  where
-    told = do
-        assertBool figures ok
-        maybe "" (const figures) <$> lookupEnv "TRACKKAT_SHOW"
+    where
+        told = do
+            assertBool figures ok
+            maybe "" (const figures) <$> lookupEnv "TRACKKAT_SHOW"
 
 -- | Tests of another kind, among the checks.
 tree :: TestTree -> Checks ()

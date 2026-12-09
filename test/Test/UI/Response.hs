@@ -23,9 +23,12 @@ tests = group "Response controls" $ do
     check "a multiplier and curve are written as the settings file has them" $
         map (uncurry multiplierText) [(6, 40), (1.5, 0), (2 / 3, 10)] == ["1:6, curve 40", "1:1.5", "1:0.67, curve 10"]
     check "a typed multiplier is a number above 0, up to 1000" $
-        map typedMultiplier ["6", " 2.5 ", "0", "-1", "1001", "six", ""] == [Just 6, Just 2.5, Nothing, Nothing, Nothing, Nothing, Nothing]
+        map typedMultiplier ["6", " 2.5 ", "0", "-1", "1001", "six", ""]
+            == [Just 6, Just 2.5, Nothing, Nothing, Nothing, Nothing, Nothing]
     check "the arrows step a multiplier to the next half, no lower than a half" $
-        map (uncurry stepMultiplier) [(StepUp, 1.3), (StepDown, 1.3), (StepUp, 1.5), (StepDown, 1.5), (StepDown, 0.5), (StepDown, 0.2)]
+        map
+            (uncurry stepMultiplier)
+            [(StepUp, 1.3), (StepDown, 1.3), (StepUp, 1.5), (StepDown, 1.5), (StepDown, 0.5), (StepDown, 0.2)]
             == [1.5, 1, 2, 1, 0.5, 0.5]
     check "the multiplier to change is the one typed, else the curve's, else 1" $
         [ multiplierToChange Yaw "3" "1:6"

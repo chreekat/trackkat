@@ -16,5 +16,6 @@ tests =
             program <- B.readFile "icons/trackkat.svg"
             assertBool "" (not (B.null (catPath tray)) && catPath tray == catPath program)
         ]
-  where
-    catPath svg = B.takeWhile (/= fromIntegral (fromEnum '"')) (B.drop 4 (snd (B.breakSubstring (C.pack " d=\"") svg)))
+    where
+        catPath svg =
+            B.takeWhile (/= fromIntegral (fromEnum '"')) (B.drop 4 (snd (B.breakSubstring (C.pack " d=\"") svg)))

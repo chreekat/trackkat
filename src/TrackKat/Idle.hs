@@ -1,10 +1,11 @@
 -- | When a trackkat that a game started quits for want of use.
-module TrackKat.Idle (
-    Use (..),
-    Idle (..),
-    idleSeconds,
-    idle,
-) where
+module TrackKat.Idle
+    ( Use (..)
+    , Idle (..)
+    , idleSeconds
+    , idle
+    )
+where
 
 import Text.Printf (printf)
 
@@ -43,7 +44,9 @@ idle start now use was = case (start, use, was) of
     (ByGame, Used, Busy) -> (Busy, [])
     (ByGame, Used, IdleSince _) -> (Busy, [ForUser "A game or the window is using trackkat again; not quitting."])
     (ByGame, Unused, Busy) ->
-        (IdleSince now, [ForUser (printf "No game or window is using trackkat; quitting in %d s unless one starts." idleSeconds)])
+        ( IdleSince now
+        , [ForUser (printf "No game or window is using trackkat; quitting in %d s unless one starts." idleSeconds)]
+        )
     (ByGame, Unused, IdleSince since)
         | now .-. since >= seconds (fromIntegral idleSeconds) ->
             (Quitting, [ForUser (printf "Quitting: no game or window used trackkat for %d s." idleSeconds)])

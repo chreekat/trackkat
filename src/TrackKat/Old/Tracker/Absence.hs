@@ -1,9 +1,10 @@
 -- | Telling a user, now and then, why the clip stays out of sight.
-module TrackKat.Old.Tracker.Absence (
-    Absence,
-    noAbsence,
-    absence,
-) where
+module TrackKat.Old.Tracker.Absence
+    ( Absence
+    , noAbsence
+    , absence
+    )
+where
 
 import Data.Maybe (fromMaybe)
 
@@ -37,8 +38,8 @@ absence now Lost{outBlobs = n, outWhy = why} (Absence since told)
         , Just ("The clip is out of sight, though " ++ show n ++ " lights are in view: " ++ describeWhy why ++ ".")
         )
     | otherwise = (began `seq` Absence (Just began) told, Nothing)
-  where
-    began = fromMaybe now since
-    due = case told of
-        Nothing -> True
-        Just (at, was) -> now .-. at >= absenceQuiet && (at < began || not (sameWhy was why))
+    where
+        began = fromMaybe now since
+        due = case told of
+            Nothing -> True
+            Just (at, was) -> now .-. at >= absenceQuiet && (at < began || not (sameWhy was why))

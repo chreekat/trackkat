@@ -1,9 +1,10 @@
 -- | What the old tracker takes of the world that the tracker no longer
 -- does. See Note [The old tracker] in "TrackKat.Old.Tracker".
-module TrackKat.Old.World (
-    headTurnRate,
-    headMoveRate,
-) where
+module TrackKat.Old.World
+    ( headTurnRate
+    , headMoveRate
+    )
+where
 
 import TrackKat.World (DegreesPerSecond, MillimetresPerSecond, World, perSecond)
 
