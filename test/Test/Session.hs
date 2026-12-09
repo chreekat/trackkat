@@ -4,7 +4,7 @@
 -- "TrackKat.Session".
 module Test.Session (tests, Move (..), Asked (..), Moves (..), timeline) where
 
-import Data.List (mapAccumL)
+import Data.List (isInfixOf, mapAccumL)
 import Data.Word (Word64)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.HUnit (assertBool, testCase, (@?=))
@@ -107,6 +107,25 @@ tests =
                     , "Settings reloaded: tracker = old"
                     , "Tracking with the old tracker."
                     ]
+        , testCase "out of sight for 30 s, the head shown and the view are centred, which is logged once; for less, kept as last tracked" $
+            let away :: Double -> [Effect]
+                -- Waits pass all but the last fifth of a second or more,
+                -- which frames showing nothing pass.
+                away seconds =
+                    let waits = floor ((seconds - 0.2) / waited) :: Int
+                     in effectsOf ([Connect, See 0 0] ++ replicate 240 (See 6 3) ++ replicate waits Wait ++ replicate (round ((seconds - fromIntegral waits * waited) * 120)) Dark)
+                waited = 4 / 3 * inSeconds holdAfter
+                lastShown effects = case reverse [(shownHead nothingShown{shownSighting = sighting}, view) | ShowFrame sighting view <- effects] of
+                    shown : _ -> shown
+                    [] -> (centred, centred)
+                forgotten effects = length [() | line <- userLines effects, "out of sight for 30 seconds" `isInfixOf` line]
+                kept = away 29.9
+                gone = away 30.1
+                (keptHead, keptView) = lastShown kept
+             in do
+                    assertBool (show (keptHead, keptView)) $ yaw keptHead > 5 && yaw keptView > 5 && forgotten kept == 0
+                    lastShown gone @?= (centred, centred)
+                    forgotten gone @?= 1
         , testCase "aiming, a turn of the head turns the view a quarter as far, as the default curves have it" $
             let turned aiming = yaw (sLatest (reached ([Connect, See 0 0] ++ [Ask ToAim | aiming == Aiming] ++ [See 0 0] ++ replicate 240 (See 4 0))))
              in assertBool (show (turned NotAiming, turned Aiming)) $

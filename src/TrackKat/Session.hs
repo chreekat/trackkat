@@ -65,7 +65,7 @@ import TrackKat.Trackers (
     whichTracker,
  )
 import qualified TrackKat.Trackers as Tracker
-import TrackKat.World (Instant)
+import TrackKat.World (Instant, Seconds, inSeconds, seconds, (.-.))
 
 -- Note [What a session promises]
 -- ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -77,6 +77,10 @@ import TrackKat.World (Instant)
 --    the frame showed, until the user resumes; trimming doesn't move it.
 --
 --  * Recentering clears the trim, and ends aiming.
+--
+--  * Out of sight for 'forgottenAfter', the head is forgotten: the head
+--    shown and the view are centred, as shaped from a head at the centre,
+--    which is logged once.
 --
 --  * Whatever changes what the window says of the camera, the output, the
 --    trim, aiming or the calibration is logged for the user in the same
@@ -129,7 +133,11 @@ data Session = Session
     , sLatest :: !HeadPose
     -- ^ the view as last shaped: what games are sent unless paused
     , sHead :: !HeadPose
-    -- ^ the head as last tracked, centred since a recenter
+    -- ^ the head as last tracked, centred since a recenter or once
+    -- forgotten
+    , sTrackedAt :: !(Maybe Instant)
+    -- ^ when the clip was last tracked, unless the head has been forgotten
+    -- since
     , sAbsence :: !Absence
     -- ^ how long the clip has been out of sight, on this connection to
     -- the camera
@@ -161,6 +169,7 @@ newSession config c =
         , sGestures = newRecognizer
         , sLatest = centred
         , sHead = centred
+        , sTrackedAt = Nothing
         , sAbsence = noAbsence
         , sRecenters = 0
         , sMarks = 0
@@ -361,6 +370,7 @@ frame now stripes s =
         : told
         ++ map SaveCalibration (concatMap learnt events)
         ++ [say line | Just line <- [outOfSight]]
+        ++ [say forgottenLine | Forgotten <- [forgetting]]
         ++ [ Publish (toGamePose (sent s'))
            , ShowFrame sighting (sent s')
            , ShowBlobs (trackerBlobs tracker) (trackerLights tracker)
@@ -383,14 +393,32 @@ frame now stripes s =
     shaper
         | any resetsShaping events = newShaper
         | otherwise = sShaper s
-    (latest, shaper') = case outcome of
-        Tracked{outPose = hp} -> shape (response (sSettings s)) (sTrim s) (sAim s) now hp shaper
-        Lost{} -> (sLatest s, shaper)
+    forgetting = case (outcome, sTrackedAt s) of
+        (Lost{}, Just at) | now .-. at >= forgottenAfter -> Forgotten
+        _ -> Remembered
+    shapeHead hp = shape (response (sSettings s)) (sTrim s) (sAim s) now hp
+    (latest, shaper') = case (outcome, forgetting) of
+        (Tracked{outPose = hp}, _) -> shapeHead hp shaper
+        (Lost{}, Forgotten) -> shapeHead centred newShaper
+        (Lost{}, Remembered) -> (sLatest s, shaper)
     (absent, outOfSight) = absence now outcome (sAbsence s)
-    s' = s{sTracker = tracker, sShaper = shaper', sOutcome = Just outcome, sLatest = latest, sHead = lastHead, sAbsence = absent}
-    (sighting, lastHead) = case outcome of
-        Tracked{outPose = hp, outSeen = seen} -> (InSight hp (seenMissing seen), hp)
-        Lost{outBlobs = n} -> (OutOfSight n (sHead s), sHead s)
+    s' = s{sTracker = tracker, sShaper = shaper', sOutcome = Just outcome, sLatest = latest, sHead = lastHead, sTrackedAt = trackedAt, sAbsence = absent}
+    (sighting, lastHead, trackedAt) = case (outcome, forgetting) of
+        (Tracked{outPose = hp, outSeen = seen}, _) -> (InSight hp (seenMissing seen), hp, Just now)
+        (Lost{outBlobs = n}, Forgotten) -> (OutOfSight n centred, centred, Nothing)
+        (Lost{outBlobs = n}, Remembered) -> (OutOfSight n (sHead s), sHead s, sTrackedAt s)
+
+-- | Whether a frame forgets the head as last tracked.
+data Forgetting = Forgotten | Remembered
+
+-- | How long the clip is out of sight before the head as last tracked is
+-- forgotten.
+forgottenAfter :: Seconds
+forgottenAfter = seconds 30
+
+-- | What the log says of the head being forgotten.
+forgottenLine :: String
+forgottenLine = printf "The clip has been out of sight for %.0f seconds: the head and the view are centred." (inSeconds forgottenAfter)
 
 -- | Apply the settings file as saved. A key or button bound otherwise than
 -- it was starts afresh: what its being held down began ends, and nothing
