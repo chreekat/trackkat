@@ -1,0 +1,8 @@
+#!/bin/sh
+# Refuse to commit Haskell that tilia would format otherwise; `tilia inplace`
+# formats it. It checks the files as they are, staged or not.
+if command -v tilia >/dev/null 2>&1; then
+    exec tilia check
+else
+    exec nix develop --command tilia check
+fi

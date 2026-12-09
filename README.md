@@ -130,7 +130,9 @@ trackkat quits by itself: [docs/details.md](docs/details.md).
 
 Needs GHC 9.14, cabal, and libusb-1.0 headers; dependencies are frozen in
 `cabal.project.freeze`. With Nix, `nix develop` gives those, tilia, and
-the Wine that `tools/wine.sh` builds and runs the Windows programs with. `cabal build all --enable-tests && cabal test`. On
+the Wine that `tools/wine.sh` builds and runs the Windows programs with.
+`git config core.hooksPath .githooks` has each commit checked for formatting
+first. `cabal build all --enable-tests && cabal test`. On
 Windows, see `.github/workflows/build.yml` for pointing cabal at libusb.
 
 The tests are in two groups: `unit`, which takes a second or two, and
