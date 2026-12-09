@@ -128,6 +128,8 @@ data Session = Session
     -- ^ the bound keys' and buttons' presses not yet settled
     , sLatest :: !HeadPose
     -- ^ the view as last shaped: what games are sent unless paused
+    , sHead :: !HeadPose
+    -- ^ the head as last tracked, centred since a recenter
     , sAbsence :: !Absence
     -- ^ how long the clip has been out of sight, on this connection to
     -- the camera
@@ -158,6 +160,7 @@ newSession config c =
         , sAim = NotAiming
         , sGestures = newRecognizer
         , sLatest = centred
+        , sHead = centred
         , sAbsence = noAbsence
         , sRecenters = 0
         , sMarks = 0
@@ -340,7 +343,7 @@ aimTo wanted s
 -- ending aiming. If the clip is out of sight, games see the view centred
 -- straight away.
 recenter :: Session -> (Session, [Effect])
-recenter s = ((Record (Requested Recenter) : cleared) ++) <$> aimTo NotAiming (lost s{sTracker = request Recenter (sTracker s), sTrim = NoTrim})
+recenter s = ((Record (Requested Recenter) : cleared) ++) <$> aimTo NotAiming (lost s{sTracker = request Recenter (sTracker s), sTrim = NoTrim, sHead = centred})
   where
     cleared = case sTrim s of
         NoTrim -> []
@@ -384,10 +387,10 @@ frame now stripes s =
         Tracked{outPose = hp} -> shape (response (sSettings s)) (sTrim s) (sAim s) now hp shaper
         Lost{} -> (sLatest s, shaper)
     (absent, outOfSight) = absence now outcome (sAbsence s)
-    s' = s{sTracker = tracker, sShaper = shaper', sOutcome = Just outcome, sLatest = latest, sAbsence = absent}
-    sighting = case outcome of
-        Tracked{outPose = hp, outSeen = seen} -> InSight hp (seenMissing seen)
-        Lost{outBlobs = n} -> OutOfSight n
+    s' = s{sTracker = tracker, sShaper = shaper', sOutcome = Just outcome, sLatest = latest, sHead = lastHead, sAbsence = absent}
+    (sighting, lastHead) = case outcome of
+        Tracked{outPose = hp, outSeen = seen} -> (InSight hp (seenMissing seen), hp)
+        Lost{outBlobs = n} -> (OutOfSight n (sHead s), sHead s)
 
 -- | Apply the settings file as saved. A key or button bound otherwise than
 -- it was starts afresh: what its being held down began ends, and nothing

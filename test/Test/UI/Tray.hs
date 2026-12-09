@@ -12,7 +12,7 @@ tests :: TestTree
 tests = group "Tray" $ do
     let still = HeadPose 0 0 0 0 0 0
         tracking = nothingShown{shownCamera = Tracking, shownSighting = InSight still []}
-        lost = OutOfSight 2
+        lost = OutOfSight 2 still
         held = Paused still
         offer = Just (Notice "0.1.152 is ready." "Restart to update" (Just "Restart to update to 0.1.152"))
     check "the cat's eyes say what the camera sees" $

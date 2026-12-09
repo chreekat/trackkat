@@ -34,8 +34,8 @@ data CameraState
 data Sighting
     = -- | the head, and the reflectors out of sight
       InSight HeadPose [Reflector]
-    | -- | how many reflectors were seen
-      OutOfSight Int
+    | -- | how many reflectors were seen, and the head as last tracked
+      OutOfSight Int HeadPose
     deriving (Eq, Show)
 
 -- | Whether games see the head move.
@@ -117,7 +117,7 @@ nothingShown =
     Shown
         { shownVersion = "development build"
         , shownCamera = Searching
-        , shownSighting = OutOfSight 0
+        , shownSighting = OutOfSight 0 still
         , shownView = still
         , shownBlobs = []
         , shownAreas = []
@@ -139,12 +139,12 @@ nothingShown =
   where
     still = HeadPose 0 0 0 0 0 0
 
--- | The head the window shows: as last seen, or while the clip is out of
--- sight, the pose games are sent.
+-- | The head the window shows: as tracked in the last frame, or as last
+-- tracked while the clip is out of sight.
 shownHead :: Shown -> HeadPose
 shownHead s = case shownSighting s of
     InSight hp _ -> hp
-    OutOfSight _ -> shownView s
+    OutOfSight _ hp -> hp
 
 -- | Whether the head the window shows is the head as tracked now.
 data Tracked = TrackedNow | NotTrackedNow

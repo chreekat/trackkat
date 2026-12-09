@@ -96,7 +96,7 @@ livePane dpi (width, height) st =
         CameraDown why -> (red, if null why then "Not found" else why)
     (clipDot, clipWords)
         | not cameraOn = (grey, "\8212")
-        | OutOfSight n <- shownSighting st = (amber, "Out of sight (" ++ show n ++ " of 3)")
+        | OutOfSight n _ <- shownSighting st = (amber, "Out of sight (" ++ show n ++ " of 3)")
         | otherwise = (green, "In sight")
     -- A game by its name when it is known, and how many more.
     games = case (shownGames st, shownGameName st) of

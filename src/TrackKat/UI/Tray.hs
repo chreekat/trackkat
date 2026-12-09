@@ -23,7 +23,7 @@ trayLook :: Shown -> TrayLook
 trayLook s = case shownCamera s of
     Tracking -> case shownSighting s of
         InSight _ _ -> LookTracking
-        OutOfSight _ -> LookClipLost
+        OutOfSight _ _ -> LookClipLost
     Searching -> LookSearching
     CameraDown _ -> LookDown
 

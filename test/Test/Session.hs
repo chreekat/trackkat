@@ -25,7 +25,7 @@ import TrackKat.Recording (Did (..), trackerTime)
 import TrackKat.Response
 import TrackKat.Session
 import TrackKat.Synth (rotYXZ, squareStripes)
-import TrackKat.Trackers (Outcome (..), trackerCalibration, whichTracker)
+import TrackKat.Trackers (Outcome (..), Request (..), trackerCalibration, whichTracker)
 import TrackKat.World (clockAt, inSeconds)
 
 tests :: TestTree
@@ -178,6 +178,17 @@ tests =
                  in case sOutcome before of
                         Just Tracked{} -> sLatest after === sLatest before
                         _ -> sLatest after === centred
+        , testProperty "with the clip out of sight, the window shows the head as last tracked, or centred if recentered since" $
+            \(Moves moves) ->
+                let shown head' (_, event, _, effects)
+                        | not (null [() | Record (Requested Recenter) <- effects]) = (centred, [])
+                        | otherwise = case [(sighting, view) | ShowFrame sighting view <- effects] of
+                            [(InSight hp _, _)] -> (hp, [])
+                            [(sighting@OutOfSight{}, view)] ->
+                                let window = nothingShown{shownSighting = sighting, shownView = view}
+                                 in (head', [counterexample (show event) (shownHead window === head')])
+                            _ -> (head', [])
+                 in conjoin (concat (snd (mapAccumL shown centred (trace moves))))
         , testProperty "whatever changes what the window says of the camera, the output, the trim, aiming or the calibration is logged for the user" $
             \(Moves moves) ->
                 conjoin

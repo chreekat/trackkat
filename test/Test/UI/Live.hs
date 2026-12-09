@@ -20,8 +20,8 @@ tests = group "Live view" $ do
             == ["+12.2\176", "-0.0\176", "+2 mm", "+4 mm", "-0 mm"]
     check "the lights say what the camera, the clip and the games are doing" $
         all (`elem` says st{shownGames = 2, shownGameName = Just "DCS"}) ["Connected", "In sight", "DCS and 1 more"]
-            && all (`elem` says st{shownSighting = OutOfSight 2, shownGames = 1}) ["Out of sight (2 of 3)", "1 connected"]
-            && all (`elem` says st{shownCamera = CameraDown "", shownSighting = OutOfSight 0}) ["Not found", "\8212", "None"]
+            && all (`elem` says st{shownSighting = OutOfSight 2 still, shownGames = 1}) ["Out of sight (2 of 3)", "1 connected"]
+            && all (`elem` says st{shownCamera = CameraDown "", shownSighting = OutOfSight 0 still}) ["Not found", "\8212", "None"]
     check "the figures show only while the camera tracks" $
         "latency 0.11 ms" `elem` says st && "latency 0.11 ms" `notElem` says st{shownCamera = Searching}
     check "each switch says what it does, and what holds while it is lit" $

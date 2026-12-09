@@ -341,7 +341,7 @@ neckDrop = 0.35
 missedReflectors :: Shown -> [Reflector]
 missedReflectors scene = case shownSighting scene of
     InSight _ out -> out
-    OutOfSight _ -> [LeftReflector, RightReflector, TopReflector]
+    OutOfSight _ _ -> [LeftReflector, RightReflector, TopReflector]
 
 -- | Which reflectors the last frame missed, as "top reflector not seen",
 -- by the wearer's sides: the left reflector is the one on the left of the

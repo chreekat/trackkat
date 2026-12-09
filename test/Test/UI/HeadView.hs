@@ -42,10 +42,10 @@ tests = group "Head view" $ do
     check "without tracking, or the clip, the head views say which" $
         map (\v -> filter (`elem` ["No tracking", "Clip out of sight"]) (saysIn v scene{shownCamera = Searching})) [VirtualView, PhysicalView]
             == [["No tracking"], ["No tracking"]]
-            && "Clip out of sight" `elem` says scene{shownSighting = OutOfSight 2}
+            && "Clip out of sight" `elem` says scene{shownSighting = OutOfSight 2 still}
     check "the camera view says when there is no camera, and nothing of the clip" $
         "No camera" `elem` saysIn CameraView scene{shownCamera = Searching}
-            && "Clip out of sight" `notElem` saysIn CameraView scene{shownSighting = OutOfSight 2}
+            && "Clip out of sight" `notElem` saysIn CameraView scene{shownSighting = OutOfSight 2 still}
     check "the virtual view says when the view is held" $
         "PAUSED" `elem` saysIn VirtualView scene{shownOutput = Paused still}
             && "PAUSED" `notElem` says scene{shownOutput = Paused still}

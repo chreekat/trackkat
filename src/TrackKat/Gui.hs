@@ -411,14 +411,14 @@ showFrame sighting view =
   where
     (blobs, shown, head') = case sighting of
         InSight hp missing -> (-1, sum [bit | (which, bit) <- reflectorBits, which `notElem` missing], hp)
-        OutOfSight n -> (fromIntegral n, 0, view)
+        OutOfSight n hp -> (fromIntegral n, 0, hp)
     -- As REFLECTOR_LEFT and the rest in cbits/gui.c.
     reflectorBits = [(LeftReflector, 1), (RightReflector, 2), (TopReflector, 4)]
     f axis = realToFrac (axis head')
     g axis = realToFrac (axis view)
     sightingC = case sighting of
         InSight hp missing -> InSight (poseC hp) missing
-        OutOfSight n -> OutOfSight n
+        OutOfSight n hp -> OutOfSight n (poseC hp)
 
 -- | Show a frame's blobs, heaviest first, at their places in the camera's
 -- image with their size and shape, and what each was taken for; and the

@@ -108,7 +108,7 @@ run frames at i s
             lost = t `mod'` 12 > 10
             topHidden = t `mod'` 12 > 8
         when (i `mod` 60 == 0) $ showGames (if t `mod'` 20 > 15 then 2 else 1) (Just "DCS")
-        showFrame (if lost then OutOfSight 2 else InSight headPose [TopReflector | topHidden]) view
+        showFrame (if lost then OutOfSight 2 headPose else InSight headPose [TopReflector | topHidden]) view
         showBlobs (blobs t headPose lost topHidden) [((155, 292), 30)]
         when (i `mod` 60 == 0) $ showStats "latency 0.11 ms (max 0.42)  gap 9 ms  stripes 31  GC 3 (max 0.21 ms)"
         when (i `mod` 600 == 300) $
